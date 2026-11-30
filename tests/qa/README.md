@@ -38,3 +38,5 @@ node --require ./tests/qa/doubles/loopback-only.cjs tests/qa/stage2.mjs contract
 ```
 
 `first`는 CLI 미설치·쇼더스 키 없는 기본 정책, `settings`는 두 CLI 미설치 화면, `demo`는 격리 시드 제목 `QA_DEMO_TITLE`을 요구한다. `8ba621e`의 `login`, `claudeCancel`, `claudeBoundaries`, `claudeShutdown`은 앱 전용 폴더와 고정 복제본, 로컬 대역을 요구한다. 인증 파일 복사나 실제 승인은 수행하지 않는다.
+
+브라우저 방식의 Claude 연결은 WSL 홈의 격리 실행에서 `stage3.mjs browser`로 시험한다. 루프백 가드와 전용 포트·Compose 프로젝트·프로필을 사용한다. `QA_RUN_TAG`에는 제품 커밋을, `QA_LLM_FIXTURE_SETTINGS`에는 QA용 CLI 대역과 같은 폴더의 모드 파일을 지정한다. 서버가 제공하는 두 CLI의 버전이 대역인지 확인한 뒤 설정을 조작한다.

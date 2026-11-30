@@ -99,12 +99,13 @@ async function settings(page) {
     return [x,y,width,height].map(Math.round);
   }),selectors);
   await mkdir(output,{recursive:true});
+  const tag = process.env.QA_RUN_TAG ?? '8ba621e';
   await page.screenshot({
-    path:fileURLToPath(new URL('8ba621e-settings-sample.png',output)),
+    path:fileURLToPath(new URL(tag+'-settings-sample.png',output)),
     mask:[page.locator('.command-line code')],
     maskColor:'#e5e7eb',
   });
-  await writeFile(new URL('8ba621e-settings-layout.json',output),JSON.stringify(boxes));
+  await writeFile(new URL(tag+'-settings-layout.json',output),JSON.stringify(boxes));
   console.log('QA-24: 쇼더스 키 입력 1개, LLM 키 입력 0개; 설치 명령의 로컬 경로 가림');
 }
 

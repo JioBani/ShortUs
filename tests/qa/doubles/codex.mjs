@@ -20,6 +20,7 @@ if (args.includes('--version')) {
     process.stdin.once('error', reject);
   });
   if (mode === 'timeout') await delay(600_000);
+  if (Number.isFinite(config.delayMs) && config.delayMs > 0) await delay(config.delayMs);
   const supportedQuote = config.quote ?? '새봄도서관이 주말에 수리 교실을 엽니다.';
   const result = mode === 'unsupported' || mode === 'unclear' ? mode : 'supported';
   const quote = mode === 'bad-quote' ? 'QA fixture intentionally absent' : supportedQuote;
