@@ -44,8 +44,7 @@ const llmProblems: Partial<Record<Schema['ApiErrorCode'], string>> = {
   already_connected: '이미 연결되어 있습니다. 연동 상태를 다시 확인해 주세요.',
   no_connect_session: '진행 중인 연결을 찾을 수 없습니다.',
   provider_busy: '실행 중인 판정 또는 연결이 끝난 뒤 다시 시도해 주세요.',
-  method_not_supported: '이 공급자는 해당 연결 방식을 지원하지 않습니다.',
-  llm_auth_failed: '연결에 사용한 로그인이나 API 키를 확인해 주세요.',
+  llm_auth_failed: '연결한 계정의 로그인 상태를 확인해 주세요.',
 };
 
 export function llmErrorMessage(error: unknown) {
@@ -88,8 +87,4 @@ export const api = {
     unwrap(await client.disconnectLlm({ params: llmParams(provider) })),
   testLlm: async (provider: string) =>
     unwrap(await client.testLlm({ params: llmParams(provider), body: {} })),
-  setLlmApiKey: async (provider: string, api_key: string) =>
-    unwrap(await client.setLlmApiKey({ params: llmParams(provider), body: { api_key } })),
-  clearLlmApiKey: async (provider: string) =>
-    unwrap(await client.clearLlmApiKey({ params: llmParams(provider) })),
 };

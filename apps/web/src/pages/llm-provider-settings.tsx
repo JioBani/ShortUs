@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, llmErrorMessage, type Schema } from '../api/client';
 import { ErrorNotice, formatDate, Loading } from '../shared';
 import { providerStates, type ProviderHealth } from './new-job';
@@ -9,12 +9,12 @@ const loginFailures = {
   device_code_disabled: 'ChatGPT 보안 설정에서 기기 코드 로그인을 켠 뒤 다시 연결해 주세요.',
   expired: '연결 시간이 만료됐습니다. 다시 연결을 시작해 주세요.',
   rejected: '승인이 거부됐습니다. 계정을 확인한 뒤 다시 시도해 주세요.',
-  login_not_saved: '로그인이 저장되지 않았습니다. 다시 연결하거나 API 키를 사용해 주세요.',
+  login_not_saved: '로그인이 저장되지 않았습니다. 다시 연결해 주세요.',
   process_error: 'CLI 연결 중 오류가 발생했습니다. 설치 상태와 버전을 확인해 주세요.',
 } satisfies Record<NonNullable<Session['error_code']>, string>;
 
 const testFailures = {
-  llm_auth_failed: '인증에 실패했습니다. 연결한 계정이나 API 키를 확인해 주세요.',
+  llm_auth_failed: '인증에 실패했습니다. 연결한 계정의 로그인 상태를 확인해 주세요.',
   timeout: '시간 안에 응답하지 않았습니다. 잠시 후 다시 시도해 주세요.',
   process_error: 'CLI 실행이 실패했습니다. 설치 상태와 버전을 확인해 주세요.',
 } satisfies Record<NonNullable<Schema['LlmTestResult']['error_code']>, string>;
@@ -88,7 +88,6 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
   const isSystem = provider.profile === 'system';
   const canManage = !isSystem && provider.state !== 'not_installed';
   const subscription = canManage && (provider.methods.includes('device_code') || provider.methods.includes('terminal'));
-  const apiKey = canManage && provider.methods.includes('api_key');
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState('');
   const [revision, setRevision] = useState(0);
@@ -167,24 +166,6 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
     }
   }
 
-  function saveApiKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const key = String(new FormData(form).get('api-key') ?? '').trim();
-    form.reset();
-    if (!key) {
-      setError('API 키를 입력해 주세요.');
-      return;
-    }
-    void act('키 저장 중…', async () => {
-      await api.setLlmApiKey(id, key);
-      setSession(null);
-      setNotice('API 키를 설정했습니다. 동작 확인으로 연결을 확인할 수 있어요.');
-      refreshHealth();
-    });
-  }
-
   const active = subscription && provider.state !== 'connected' && isActive(session);
   const state = active ? 'connecting' : provider.state;
   const pendingConnection = active || state === 'connecting';
@@ -219,18 +200,12 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
       setRevision((value) => value + 1);
     }}>{pollError}</ErrorNotice>}
     {connected && <>
-      <p>{provider.auth_mode === 'api_key' ? 'API 키' : '구독 로그인'} · {provider.verified_at ? '동작 확인됨' : '설정됨'}</p>
+      <p>구독 로그인 · {provider.verified_at ? '동작 확인됨' : '설정됨'}</p>
       {provider.verified_at && <p className="su-hint">확인 시각 {formatDate(provider.verified_at)}</p>}
       <div className="provider-actions">
         <button type="button" className="su-btn" disabled={!!busy} aria-describedby={`${id}-test-help`}
           onClick={() => void act('동작 확인 중…', test)}>동작 확인</button>
-        {apiKey && provider.auth_mode === 'api_key' && <button type="button" className="su-btn su-btn--danger" disabled={!!busy}
-          onClick={() => void act('키 지우는 중…', async () => {
-            await api.clearLlmApiKey(id);
-            setNotice('이번 실행에서 API 키를 껐습니다. 환경 변수에 설정한 키는 서버를 재시작하면 다시 적용됩니다.');
-            refreshHealth();
-          })}>API 키 지우기</button>}
-        {subscription && provider.auth_mode === 'subscription' && <button type="button" className="su-btn su-btn--danger" disabled={!!busy}
+        {subscription && <button type="button" className="su-btn su-btn--danger" disabled={!!busy}
           onClick={() => void act('연결 해제 중…', async () => {
             await api.disconnectLlm(id);
             setSession(null);
@@ -238,18 +213,10 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
             refreshHealth();
           })}>연결 해제</button>}
       </div>
-      <p className="su-hint" id={`${id}-test-help`}>짧은 호출을 한 번 실행하며 구독 사용 한도나 API 비용이 발생할 수 있어요.</p>
+      <p className="su-hint" id={`${id}-test-help`}>짧은 호출을 한 번 실행하며 구독 사용 한도를 쓸 수 있어요.</p>
     </>}
     {!connected && !pendingConnection && subscription && <button type="button" className="su-btn su-btn--primary provider-action"
       disabled={!!busy} onClick={() => void act('연결 시작 중…', start)}>구독 로그인 연결</button>}
-    {apiKey && !pendingConnection && provider.auth_mode !== 'api_key' && <form className="provider-key-form" onSubmit={saveApiKey}>
-      <label className="field">
-        <span className="su-label">새 {id} API 키</span>
-        <input type="password" className="su-input" name="api-key" autoComplete="off" required disabled={!!busy} />
-      </label>
-      <button type="submit" className="su-btn" disabled={!!busy}>API 키 저장</button>
-      <p className="su-hint">API 키를 설정하면 구독 로그인보다 먼저 사용돼요.</p>
-    </form>}
     {busy && <Loading>{busy}</Loading>}
     {error && <ErrorNotice>{error}</ErrorNotice>}
     {notice && <div className="su-notice su-notice--success" role="status">{notice}</div>}

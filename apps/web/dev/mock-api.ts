@@ -27,7 +27,6 @@ export function mockApi(contractPath: URL): Plugin {
   const page: Schema['EvaluationPage'] = example('/evaluations');
   const jobs = new Map<string, MockJob>();
   const sessions = new Map<string, Schema['ConnectSession']>();
-  const subscriptionProviders = new Set(health.llm.filter((provider) => provider.auth_mode === 'subscription').map(({ provider }) => provider));
 
   function detail(jobId: string, job: MockJob): Schema['EvaluationDetail'] {
     const source = job.input.input_type !== 'shortus_script_id' && job.input.source
@@ -54,7 +53,7 @@ export function mockApi(contractPath: URL): Plugin {
         const path = url.pathname;
         try {
           if (path === '/health/integrations') return send(response, 200, { ...health, checked_at: new Date().toISOString() });
-          const llmPath = /^\/settings\/llm\/([^/]+)\/(connect|connection|test|api-key)$/.exec(path);
+          const llmPath = /^\/settings\/llm\/([^/]+)\/(connect|connection|test)$/.exec(path);
           if (llmPath) {
             const provider = health.llm.find((item) => item.provider === decodeURIComponent(llmPath[1]));
             if (!provider) return send(response, 404, { error: { code: 'provider_not_found', message: '공급자를 찾을 수 없습니다.' } });
@@ -92,18 +91,8 @@ export function mockApi(contractPath: URL): Plugin {
               provider.verified_at = new Date().toISOString();
               return send(response, 200, { ok: true, model: provider.default_model, latency_ms: 250, error_code: null });
             }
-            if (command === 'api-key' && request.method === 'PUT') {
-              await readBody(request);
-              Object.assign(provider, { auth_mode: 'api_key', state: 'connected', logged_in: true, verified_at: null });
-              return send(response, 204);
-            }
-            if (request.method === 'DELETE' && (command === 'connection' || command === 'api-key')) {
-              if (command === 'connection') subscriptionProviders.delete(id);
-              const hasSubscription = subscriptionProviders.has(id);
-              Object.assign(provider, {
-                auth_mode: hasSubscription ? 'subscription' : null, state: hasSubscription ? 'connected' : 'disconnected',
-                logged_in: hasSubscription, verified_at: null,
-              });
+            if (command === 'connection' && request.method === 'DELETE') {
+              Object.assign(provider, { state: 'disconnected', logged_in: false, verified_at: null });
               sessions.delete(id);
               return send(response, 204);
             }

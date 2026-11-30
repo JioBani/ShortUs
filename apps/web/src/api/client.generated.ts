@@ -16,7 +16,5 @@ export function createApiClient(options: ClientOptions) {
     "cancelLlmConnect": client["/settings/llm/{provider}/connect"].DELETE,
     "disconnectLlm": client["/settings/llm/{provider}/connection"].DELETE,
     "testLlm": client["/settings/llm/{provider}/test"].POST,
-    "setLlmApiKey": client["/settings/llm/{provider}/api-key"].PUT,
-    "clearLlmApiKey": client["/settings/llm/{provider}/api-key"].DELETE,
   };
 }

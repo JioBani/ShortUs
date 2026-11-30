@@ -188,32 +188,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/llm/{provider}/api-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                provider: components["parameters"]["Provider"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * LLM API 키 설정
-         * @description 서버 메모리에만 보관한다. 검증하지 않으며 동작은 test로 확인한다.
-         */
-        put: operations["setLlmApiKey"];
-        post?: never;
-        /**
-         * LLM API 키 지움
-         * @description 입력한 키와 .env 키를 이번 실행에서 쓰지 않는다. .env 키는 다시 시작하면 돌아온다.
-         */
-        delete: operations["clearLlmApiKey"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -245,7 +219,7 @@ export interface components {
         /** @enum {string} */
         DecisionReasonCode: "gate_violation" | "gate_unresolved" | "gate_not_measured" | "gate_execution_failed" | "no_gate_passed" | "all_gates_passed";
         /** @enum {string} */
-        ApiErrorCode: "invalid_input" | "job_not_found" | "job_not_done" | "job_failed" | "shortus_key_missing" | "shortus_quota_exhausted" | "shortus_auth_failed" | "llm_unavailable" | "internal_error" | "forbidden_origin" | "provider_not_found" | "cli_not_installed" | "profile_system" | "connect_in_progress" | "already_connected" | "no_connect_session" | "provider_busy" | "method_not_supported" | "llm_auth_failed";
+        ApiErrorCode: "invalid_input" | "job_not_found" | "job_not_done" | "job_failed" | "shortus_key_missing" | "shortus_quota_exhausted" | "shortus_auth_failed" | "llm_unavailable" | "internal_error" | "forbidden_origin" | "provider_not_found" | "cli_not_installed" | "profile_system" | "connect_in_progress" | "already_connected" | "no_connect_session" | "provider_busy" | "llm_auth_failed";
         SourceInput: {
             /** @description 비우면 쇼더스 요청에만 본문에서 비어 있지 않은 첫 줄의 앞 50자를 씀. 저장·판정·응답의 제목은 null */
             title?: string | null;
@@ -456,7 +430,7 @@ export interface components {
             total: number;
         };
         /** @enum {string} */
-        AuthMethod: "device_code" | "terminal" | "api_key";
+        AuthMethod: "device_code" | "terminal";
         ConnectSession: {
             provider: components["schemas"]["LlmProvider"];
             /** @enum {string} */
@@ -505,11 +479,6 @@ export interface components {
                 /** @enum {string} */
                 state: "not_installed" | "disconnected" | "connecting" | "connected" | "failed";
                 /**
-                 * @description 연결되지 않았으면 null
-                 * @enum {string|null}
-                 */
-                auth_mode: "subscription" | "api_key" | null;
-                /**
                  * Format: date-time
                  * @description 동작 확인 시각. 없으면 설정만 된 상태
                  */
@@ -551,7 +520,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description 공급자 없음(404 provider_not_found), 연결 세션 없음(404 no_connect_session), 상태 충돌(409 cli_not_installed, profile_system, connect_in_progress, already_connected, provider_busy, method_not_supported) */
+        /** @description 공급자 없음(404 provider_not_found), 연결 세션 없음(404 no_connect_session), 상태 충돌(409 cli_not_installed, profile_system, connect_in_progress, already_connected, provider_busy) */
         LlmError: {
             headers: {
                 [name: string]: unknown;
@@ -886,12 +855,10 @@ export interface operations {
                      *           "version": "2.1.330",
                      *           "error_code": null,
                      *           "state": "connected",
-                     *           "auth_mode": "subscription",
                      *           "verified_at": null,
                      *           "profile": "app",
                      *           "methods": [
-                     *             "terminal",
-                     *             "api_key"
+                     *             "terminal"
                      *           ],
                      *           "setup_command": null
                      *         },
@@ -903,12 +870,10 @@ export interface operations {
                      *           "version": "0.171.0",
                      *           "error_code": "llm_unavailable",
                      *           "state": "disconnected",
-                     *           "auth_mode": null,
                      *           "verified_at": null,
                      *           "profile": "app",
                      *           "methods": [
-                     *             "device_code",
-                     *             "api_key"
+                     *             "device_code"
                      *           ],
                      *           "setup_command": null
                      *         }
@@ -1091,55 +1056,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LlmTestResult"];
                 };
-            };
-            404: components["responses"]["LlmError"];
-            409: components["responses"]["LlmError"];
-        };
-    };
-    setLlmApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                provider: components["parameters"]["Provider"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShortusKeyRequest"];
-            };
-        };
-        responses: {
-            /** @description 저장됨 */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: components["responses"]["LlmError"];
-            409: components["responses"]["LlmError"];
-            422: components["responses"]["InvalidInput"];
-        };
-    };
-    clearLlmApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                provider: components["parameters"]["Provider"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 지움 */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             404: components["responses"]["LlmError"];
             409: components["responses"]["LlmError"];
