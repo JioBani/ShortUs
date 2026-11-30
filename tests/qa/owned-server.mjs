@@ -12,7 +12,7 @@ import { api, check, configuredKey, output, web } from './e2e-support.mjs';
 const exec = promisify(execFile);
 const workspace = process.env.QA_SERVER_CHECKOUT ?? fileURLToPath(new URL('../../', import.meta.url));
 const main = resolve(workspace, 'apps/server/dist/main.js');
-const log = fileURLToPath(new URL('owned-server.log', output));
+const log = process.env.QA_SERVER_LOG ?? fileURLToPath(new URL('owned-server.log', output));
 const shortusDouble = fileURLToPath(new URL('./doubles/shortus.cjs', import.meta.url));
 const controlled = fileURLToPath(new URL('./controlled-server.mjs', import.meta.url));
 

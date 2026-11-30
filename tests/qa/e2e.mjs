@@ -11,6 +11,8 @@ import {
 import { cleanupOrphans, closeOwnedServer, descendants, startOwnedServer, stopOwnedServer } from './owned-server.mjs';
 
 let ownedServer;
+let generatedScriptId;
+let detailJobId;
 
 const sourceText = {
   body: '가상의 새봄도서관은 12월 12일 오후 2시에 생활용품 수리 교실을 연다. 주민 16명까지 신청할 수 있으며 참가비는 없다. 신청은 도서관 안내 데스크에서 받는다.',
@@ -19,7 +21,7 @@ const selectedProvider = process.env.QA_LLM_PROVIDER ?? codex;
 check([codex, claude].includes(selectedProvider), 'QA_LLM_PROVIDER에 실제 공급자를 지정해야 함');
 
 function record(id, result, details = {}) {
-  const row = { at: new Date().toISOString(), id, result, ...details };
+  const row = { at: new Date().toISOString(), runTag: process.env.QA_RUN_TAG, id, result, ...details };
   console.log(JSON.stringify(row));
   return appendFile(new URL('run.jsonl', output), JSON.stringify(row) + '\n');
 }
@@ -165,11 +167,13 @@ const scenarios = {
     await page.reload();
     await seeVerdict(page, result.decision);
     await screenshot(page, `QA-01-${selectedProvider}`);
+    generatedScriptId = result.script.shortus_script_id;
+    detailJobId = result.job_id;
     return usage(result);
   },
 
   async 'QA-02'(page) {
-    const scriptId = process.env.QA_REUSE_SCRIPT_ID;
+    const scriptId = process.env.QA_REUSE_SCRIPT_ID ?? generatedScriptId;
     check(scriptId, 'QA-01의 대본 ID가 없음');
     const before = await creditSnapshot();
     const result = await runById(page, scriptId, claude);
@@ -227,11 +231,12 @@ const scenarios = {
     await seeVerdict(page, result.decision);
     await page.goBack();
     await page.getByRole('heading', { name: '판정 목록', exact: true }).waitFor();
+    detailJobId = result.job_id;
     return usage(result);
   },
 
   async 'QA-05'(page) {
-    const scriptId = process.env.QA_REUSE_SCRIPT_ID;
+    const scriptId = process.env.QA_REUSE_SCRIPT_ID ?? generatedScriptId;
     check(scriptId, 'QA-01의 대본 ID가 없음');
     const before = await creditSnapshot();
     const first = await runById(page, scriptId, codex);
@@ -386,9 +391,9 @@ const scenarios = {
     await notice.waitFor({ state: 'visible' });
     await seeBody(page, job.failure_detail.message);
     await seeBody(page, '쇼더스에서 대본 ID를 확인하거나 대본 JSON을 입력해 주세요.');
+    await screenshot(page, `QA-09-${selectedProvider}`);
     await page.getByRole('link', { name: '새 판정', exact: true }).last().click();
     await page.getByRole('heading', { name: '새 판정', exact: true }).waitFor();
-    await screenshot(page, 'QA-09');
     return { jobId: id, scriptId, failureCode: job.failure_code, provider: selectedProvider };
   },
 
@@ -476,9 +481,32 @@ const scenarios = {
     const secret = await configuredKey();
     check(logPath && secret, 'QA 서버 로그 경로 또는 키 비교값이 없음');
     const hasKey = value => JSON.stringify(value).includes(secret);
+    const verifyStorage = async () => {
+      const data = await page.evaluate(() => ({
+        local: { ...localStorage },
+        session: { ...sessionStorage },
+        cookies: document.cookie,
+      }));
+      check(!hasKey(data), '설정 입력 중 브라우저 저장소에 키가 있음');
+    };
     if (process.env.QA_OWNED_SERVER === '1') {
       await navigate(page, '설정');
       const field = page.getByLabel('새 쇼더스 API 키', { exact: true });
+      await field.fill(secret);
+      await verifyStorage();
+      await page.reload();
+      await page.getByRole('heading', { name: '설정', exact: true }).waitFor();
+      equal(await field.inputValue(), '', '키 입력 중 새로고침 후 키가 복원됨');
+      await verifyStorage();
+      await field.fill(secret);
+      await navigate(page, '새 판정');
+      await page.getByRole('heading', { name: '새 판정', exact: true }).waitFor();
+      equal(await field.count(), 0, '새 판정에 설정 키 입력란이 남음');
+      await verifyStorage();
+      await page.goBack();
+      await page.getByRole('heading', { name: '설정', exact: true }).waitFor();
+      equal(await field.inputValue(), '', '키 입력 중 뒤로 가기 후 키가 복원됨');
+      await verifyStorage();
       await field.fill(secret);
       const [saved] = await Promise.all([
         page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings/shortus-key' &&
@@ -524,7 +552,10 @@ const scenarios = {
       }));
       check(!hasKey(data), '대시보드 DOM 또는 브라우저 저장소에 키가 있음');
     }
-    return { jobId, checked: ['API', 'DB', '서버 로그', '대시보드', '브라우저 저장소'] };
+    return {
+      jobId, checked: ['API', 'DB', '서버 로그', '대시보드', '브라우저 저장소'],
+      ...(process.env.QA_OWNED_SERVER === '1' ? { draftReload: '키 없음', draftBack: '키 없음' } : {}),
+    };
   },
 
   async 'QA-15-double'(page) {
@@ -692,7 +723,7 @@ const scenarios = {
   },
 
   async 'QA-20'(page) {
-    const jobId = process.env.QA_DETAIL_JOB_ID;
+    const jobId = process.env.QA_DETAIL_JOB_ID ?? detailJobId;
     check(jobId, '상세 화면을 열 작업 ID가 없음');
     for (const width of [1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });

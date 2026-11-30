@@ -219,5 +219,7 @@ export async function screenshot(page, name) {
     check(!documentContains && !inputContains, '키가 화면에 노출됨. 캡처 중단');
   }
   await mkdir(output, { recursive: true });
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, output)), fullPage: true });
+  const tag = process.env.QA_RUN_TAG;
+  const filename = tag ? `${tag}-${name}.png` : `${name}.png`;
+  await page.screenshot({ path: fileURLToPath(new URL(filename, output)), fullPage: true });
 }
