@@ -25,7 +25,7 @@ export class EvaluationRepository {
       decision: Decision;
       checks: Array<{ check_id: string; status: CheckStatus; usage: CheckUsage }>;
     }[]>(`
-      SELECT e.id AS evaluation_id, e.job_id, e.decision, e.reason_codes, e.created_at,
+      SELECT e.id AS evaluation_id, e.job_id, e.decision, e.reason_codes, e.created_at, j.is_demo,
         CASE WHEN d.id IS NOT NULL THEN jsonb_build_object(
           'document_id', d.id, 'title', d.title, 'body', d.body, 'source_type', d.source_type) END AS source,
         jsonb_build_object('snapshot_id', s.id, 'shortus_script_id', j.shortus_script_id, 'sections', s.sections) AS script,
@@ -60,18 +60,19 @@ export class EvaluationRepository {
       WITH matching AS (
         SELECT e.id AS evaluation_id, e.job_id, e.decision, e.reason_codes,
           j.shortus_script_id, d.title AS source_title, d.source_type,
-          p.label AS policy_label, j.llm_provider, e.created_at
+          p.label AS policy_label, j.llm_provider, e.created_at, j.is_demo
         FROM evaluation e JOIN evaluation_job j ON j.id = e.job_id
           JOIN policy_version p ON p.id = e.policy_version_id
           LEFT JOIN source_document d ON d.id = j.source_document_id
         WHERE ($1::decision IS NULL OR e.decision = $1)
           AND ($2::timestamptz IS NULL OR e.created_at >= $2)
           AND ($3::timestamptz IS NULL OR e.created_at < $3)
+          AND ($6 = 'include' OR j.is_demo = ($6 = 'only'))
       )
       SELECT (SELECT COUNT(*)::integer FROM matching) AS total,
         COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.created_at DESC, m.evaluation_id DESC)
           FROM (SELECT * FROM matching ORDER BY created_at DESC, evaluation_id DESC LIMIT $4 OFFSET $5) m), '[]'::jsonb) AS items
-    `, [query.decision ?? null, query.from ?? null, query.to ?? null, query.page_size, (query.page - 1) * query.page_size]);
+    `, [query.decision ?? null, query.from ?? null, query.to ?? null, query.page_size, (query.page - 1) * query.page_size, query.demo]);
     return { ...result, page: query.page, page_size: query.page_size };
   }
 }

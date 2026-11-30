@@ -5,10 +5,14 @@
   "scripts": {
     "dev": "node dist/main.js",
     "start": "node dist/main.js",
+    "demo:export": "node dist/demo/cli.js export",
+    "demo:load": "node dist/demo/cli.js load",
+    "demo:clear": "node dist/demo/cli.js clear",
     "predev": "npm run build",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/*.test.cjs"
+    "test": "npm run build && node --test \"test/**/*.test.cjs\"",
+    "test:cli-isolation": "npm run build && node test/codex-isolation-probe.cjs && node test/claude-isolation-probe.cjs && node test/codex-api-key-probe.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",
@@ -17,12 +21,14 @@
     "@shortus/contract": "0.1.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
+    "express": "^5.2.1",
     "pg": "^8.16.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typeorm": "^0.3.27"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.15.0",
     "typescript": "^5.9.3"
   }

@@ -64,6 +64,7 @@ const checkQuery = ajv.compile({
   type: 'object',
   properties: {
     decision: { enum: ['PASS', 'REVISE', 'REVIEW'] },
+    demo: { enum: ['include', 'only', 'exclude'] },
     from: { ...string, format: 'date-time' },
     to: { ...string, format: 'date-time' },
     page: { ...string, pattern: '^[0-9]+$' },
@@ -106,12 +107,12 @@ export function readJob(value: unknown): JobInput {
 
 export function readEvaluationQuery(value: unknown): EvaluationQuery {
   if (!checkQuery(value)) invalid(checkQuery.errors?.[0]?.instancePath.slice(1) || 'query');
-  const query = value as Record<string, string | undefined>;
+  const query = value as Record<string, string | undefined> & { demo?: EvaluationQuery['demo'] };
   const page = Number(query.page ?? 1);
   const pageSize = Number(query.page_size ?? 20);
   if (!Number.isSafeInteger(page * pageSize) || page < 1) invalid('page');
   if (pageSize < 1 || pageSize > 100) invalid('page_size');
-  return { ...query, page, page_size: pageSize };
+  return { ...query, page, page_size: pageSize, demo: query.demo ?? 'include' };
 }
 
 export function readKey(value: unknown) {

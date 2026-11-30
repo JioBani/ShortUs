@@ -18,6 +18,11 @@ export interface PolicyVersion {
   content: Policy;
 }
 
+export interface CompiledParameters {
+  checks: ReadonlyMap<string, unknown>;
+  calls: ReadonlyMap<string, unknown>;
+}
+
 const map = { type: 'object' };
 const policyValidator = new Ajv().compile({
   type: 'object',
@@ -63,8 +68,7 @@ export function requiresLlm(policy: Policy, checks: Check<CheckContext>[]) {
   return enabledChecks(policy, checks).some(({ check }) => check instanceof LlmCheck);
 }
 
-export function getPromptVersion(checks: Check<CheckContext>[]) {
-  const files = new Set<string>();
+function registeredCalls(checks: Check<CheckContext>[]) {
   const calls = new Map<string, LlmCall>();
   function visit(call: LlmCall, ancestors: Set<LlmCall>) {
     if (ancestors.has(call)) throw new Error(`Cyclic LLM call dependency: ${call.id}`);
@@ -73,7 +77,6 @@ export function getPromptVersion(checks: Check<CheckContext>[]) {
       throw new Error(`Duplicate LLM call id: ${call.id}`);
     }
     calls.set(call.id, call);
-    for (const path of call.files) files.add(path);
     const chain = new Set([...ancestors, call]);
     for (const previous of call.after) visit(previous, chain);
   }
@@ -82,6 +85,26 @@ export function getPromptVersion(checks: Check<CheckContext>[]) {
       for (const call of check.calls) visit(call, new Set());
     }
   }
+  return Array.from(calls.values());
+}
+
+export function compileParameters(policy: Policy, checks: Check<CheckContext>[]): CompiledParameters {
+  const parse = (entries: { id: string; parseParams(raw: unknown): unknown }[], raw: Record<string, unknown>, kind: string) =>
+    new Map(entries.map((entry) => {
+      try {
+        return [entry.id, entry.parseParams(Object.hasOwn(raw, entry.id) ? raw[entry.id] : undefined)];
+      } catch (error) {
+        throw new Error(`Invalid policy params.${kind}.${entry.id}`, { cause: error });
+      }
+    }));
+  return {
+    checks: parse(checks, policy.params.checks, 'checks'),
+    calls: parse(registeredCalls(checks), policy.params.calls, 'calls'),
+  };
+}
+
+export function getPromptVersion(checks: Check<CheckContext>[]) {
+  const files = new Set(registeredCalls(checks).flatMap((call) => call.files));
   const hash = createHash('sha256');
   for (const path of Array.from(files).sort()) hash.update(readFileSync(path));
   return hash.digest('hex').slice(0, 12);

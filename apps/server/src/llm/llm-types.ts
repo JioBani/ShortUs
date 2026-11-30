@@ -24,6 +24,7 @@ export interface RawOutput {
   usage: LlmUsage | null;
   callStatus: 'ok' | 'timeout' | 'parse_error' | 'process_error';
   parsed?: unknown;
+  authenticationFailed?: boolean;
 }
 
 export interface ProviderStatus {

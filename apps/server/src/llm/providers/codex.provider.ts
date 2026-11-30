@@ -37,15 +37,24 @@ export class CodexProvider extends CliLlmProvider {
   readonly id = 'codex';
   readonly defaultModel = 'gpt-6.2-sol';
   protected readonly name = 'codex';
-  protected readonly loginArgs = ['login', 'status'];
+  protected readonly loginArgs = ['-c', 'cli_auth_credentials_store="file"', 'login', 'status'];
 
-  protected async buildCommand(request: LlmRequest, cwd: string) {
+  protected apiBaseUrl = 'https://api.openai.com/v1';
+
+  protected async buildCommand(request: LlmRequest, cwd: string, apiKeyMode = false) {
     const schema = join(cwd, 'schema.json');
     await writeFile(schema, JSON.stringify(strictSchema(request.schema)), { encoding: 'utf8', mode: 0o600 });
     return [
-      '--ask-for-approval', 'never', 'exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only',
+      '--ask-for-approval', 'never', '-c', 'cli_auth_credentials_store="file"',
+      'exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only',
       '--ignore-user-config', '--ignore-rules', '-c', 'mcp_servers={}', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
       ...disabled.flatMap((flag) => ['--disable', flag]),
+      ...(apiKeyMode ? [
+        '-c', 'model_provider="judge_openai"', '-c', 'model_providers.judge_openai.name="OpenAI API key"',
+        '-c', `model_providers.judge_openai.base_url=${JSON.stringify(this.apiBaseUrl)}`,
+        '-c', 'model_providers.judge_openai.env_key="JUDGE_OPENAI_API_KEY"',
+        '-c', 'model_providers.judge_openai.wire_api="responses"',
+      ] : []),
       '-m', request.model, '-c', `model_reasoning_effort=${JSON.stringify(request.effort)}`,
       '-c', `developer_instructions=${JSON.stringify(systemInstruction)}`,
       '--color', 'never', '--json', '--output-schema', schema, '-o', join(cwd, 'last.json'), '-',

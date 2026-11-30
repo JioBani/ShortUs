@@ -10,6 +10,7 @@ interface QueuedJob { options: JudgeOptions; input: JobInput }
 export class JobRunner {
   private readonly queue: QueuedJob[] = [];
   private draining?: Promise<void>;
+  private runningProvider?: string;
   private stopping = false;
 
   constructor(
@@ -29,6 +30,10 @@ export class JobRunner {
     await this.draining;
   }
 
+  isBusy(provider: string) {
+    return this.runningProvider === provider || this.queue.some(job => job.options.provider === provider);
+  }
+
   stop() {
     this.stopping = true;
     this.queue.length = 0;
@@ -45,6 +50,7 @@ export class JobRunner {
 
   private async run({ options, input }: QueuedJob) {
     const { jobId } = options;
+    this.runningProvider = options.provider;
     let stage: JobStatus = 'queued';
     try {
       await this.jobs.updateStatus(jobId, 'collecting');
@@ -70,6 +76,8 @@ export class JobRunner {
       } catch {
         console.error(`작업 ${jobId}의 실패 상태를 저장할 수 없습니다.`);
       }
+    } finally {
+      this.runningProvider = undefined;
     }
   }
 }

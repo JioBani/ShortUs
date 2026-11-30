@@ -6,6 +6,7 @@ import { EvaluationJob, ScriptSnapshot, SourceDocument } from '../entities';
 export interface JobView {
   job_id: string;
   input_type: InputType;
+  is_demo: boolean;
   status: JobStatus;
   failure_code: JobFailureCode | null;
   failure_detail: FailureDetail | null;
@@ -27,7 +28,7 @@ export class JobRepository {
   async findById(id: string): Promise<JobView | undefined> {
     const [job] = await this.database.query<JobView[]>(`
       SELECT j.id AS job_id, j.input_type, j.status, j.failure_code, j.failure_detail,
-             j.shortus_script_id, e.id AS evaluation_id, j.created_at
+             j.shortus_script_id, e.id AS evaluation_id, j.is_demo, j.created_at
       FROM evaluation_job j LEFT JOIN evaluation e ON e.job_id = j.id
       WHERE j.id = $1
     `, [id]);

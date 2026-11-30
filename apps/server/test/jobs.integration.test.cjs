@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { copyFile, mkdtemp, readFile, rm } = require('node:fs/promises');
+const { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -9,6 +9,8 @@ const { DataSource } = require('typeorm');
 const { createApp } = require('../dist/app');
 const { makeDatabase } = require('../dist/db/database');
 const { CodexProvider } = require('../dist/llm/providers/codex.provider');
+const { DemoRepository } = require('../dist/demo/demo.repository');
+const { runDemoCommand } = require('../dist/demo/cli');
 const fixture = require('./fixtures/shortus-script.json');
 
 test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout: 30_000 }, async () => {
@@ -20,6 +22,7 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
   let cliPids = [];
   const fixtureDir = await mkdtemp(join(tmpdir(), 'judge-cli-test-'));
   const pidsFile = join(fixtureDir, 'pids.json');
+  const webDirectory = join(fixtureDir, 'web');
   const cliPath = process.env.CODEX_CLI_PATH;
 
   const createRequests = [];
@@ -73,7 +76,7 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
   let db;
   async function start(profile, overrides = {}) {
     db = makeDatabase(name);
-    app = await createApp({ profile, database: db, shortusFetch, shortusKey: fakeKey, llmProviders: [provider], logger: false, ...overrides });
+    app = await createApp({ profile, database: db, shortusFetch, shortusKey: fakeKey, llmProviders: [provider], logger: false, webDirectory, ...overrides });
     await app.listen(0, '127.0.0.1');
     base = (await app.getUrl()) + '/api';
   }
@@ -113,6 +116,30 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     await start('dev');
     const pendingSchema = await db.driver.createSchemaBuilder().log();
     assert.deepEqual(pendingSchema.upQueries.map(query => query.query), [], 'entity metadata differs from the migrations');
+    const web = base.slice(0, -4);
+    assert.equal((await fetch(web)).status, 503);
+    await mkdir(join(webDirectory, 'assets'), { recursive: true });
+    await mkdir(join(webDirectory, 'api'));
+    await writeFile(join(webDirectory, 'index.html'), '<title>ShortUs fixture</title>');
+    await writeFile(join(webDirectory, 'assets', 'entry-12345678.js'), '/* fixture */');
+    await writeFile(join(webDirectory, 'api', 'not-found'), 'asset cannot shadow an API');
+    const home = await fetch(web + '/previous/screen', { headers: { Accept: 'text/html' } });
+    assert.equal(home.status, 200);
+    assert.equal(home.headers.get('cache-control'), 'no-cache');
+    assert.equal(home.headers.get('x-frame-options'), 'DENY');
+    assert.equal(home.headers.get('content-security-policy'), "frame-ancestors 'none'");
+    assert.match(await home.text(), /ShortUs fixture/);
+    assert.match((await fetch(web + '/assets/entry-12345678.js')).headers.get('cache-control'), /immutable/);
+    assert.equal((await fetch(base + '/not-found', { headers: { Accept: 'text/html' } })).status, 404);
+    for (const headers of [
+      { 'Content-Type': 'text/plain' },
+      { 'Content-Type': 'application/json', Origin: 'https://example.com' },
+      { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+    ]) {
+      const denied = await fetch(base + '/jobs', { method: 'POST', headers, body: '{}' });
+      assert.equal(denied.status, 403);
+      assert.equal((await denied.json()).error.code, 'forbidden_origin');
+    }
     const health = await http('/health/integrations');
     assert.equal(health.data.llm_required, true);
     assert.equal(health.data.shortus.credits, 50);
@@ -202,6 +229,35 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal((await http('/jobs', 'POST', { input_type: 'source_text', source: { body } })).data.error.code, 'shortus_key_missing');
     assert.equal(createRequests.length, 1);
     assert.equal(llmExecutions, 2);
+
+    const demos = new DemoRepository(db);
+    const seed = await demos.export(next.data.job_id);
+    assert.deepEqual(Object.keys(seed.script).sort(), ['generation_params', 'sections']);
+    assert.equal(await demos.load(seed), false);
+    await assert.rejects(demos.export(id), /예시 검사/);
+    const imported = {
+      ...seed, job: { ...seed.job, id: randomUUID() }, evaluation: { ...seed.evaluation, id: randomUUID() },
+    };
+    await assert.rejects(demos.load({ ...imported, evaluation: { ...imported.evaluation, decision: 'PASS' } }), /일치하지/);
+    assert.equal((await http('/jobs/' + imported.job.id)).status, 404);
+    assert.equal(await demos.load(imported), true);
+    assert.equal(await demos.load(imported), false);
+    assert.equal((await http('/jobs/' + imported.job.id)).data.is_demo, true);
+    assert.equal((await http('/jobs/' + imported.job.id + '/result')).data.is_demo, true);
+    assert.deepEqual((await http('/evaluations?demo=only')).data.items.map(item => item.job_id), [imported.job.id]);
+    assert.equal((await http('/evaluations?demo=exclude')).data.items.some(item => item.job_id === imported.job.id), false);
+    assert.equal(await demos.clear(), 1);
+    assert.equal((await http('/jobs/' + imported.job.id)).status, 404);
+    assert.equal((await http('/jobs/' + next.data.job_id)).data.is_demo, false);
+
+    const seedDirectory = join(fixtureDir, 'seed');
+    assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /0건/);
+    await mkdir(seedDirectory);
+    await writeFile(join(seedDirectory, 'fixture.json'), JSON.stringify(imported));
+    assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /1건/);
+    assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /0건/);
+    assert.equal((await http('/evaluations?demo=only')).data.total, 1);
+    assert.match(await runDemoCommand(demos, seedDirectory, ['clear']), /1건/);
   } finally {
     if (app) await app.close();
     for (const pid of cliPids) if (await living(pid)) process.kill(pid, 'SIGKILL');

@@ -2,6 +2,7 @@ import { DataSource } from 'typeorm';
 import { readPort } from '../config';
 import { entities } from './entities';
 import { InitialSchema1795883200000 } from './migrations/initial-schema';
+import { AddDemoFlag1795900000000 } from './migrations/add-demo-flag';
 
 export function makeDatabase(database = 'shortus_judge') {
   return new DataSource({
@@ -15,7 +16,7 @@ export function makeDatabase(database = 'shortus_judge') {
     synchronize: false,
     uuidExtension: 'pgcrypto',
     installExtensions: false,
-    migrations: [InitialSchema1795883200000],
+    migrations: [InitialSchema1795883200000, AddDemoFlag1795900000000],
     migrationsRun: true,
   });
 }

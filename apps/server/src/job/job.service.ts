@@ -3,6 +3,7 @@ import type { EvaluationRepository } from '../db/repositories/evaluation.reposit
 import type { JobRepository } from '../db/repositories/job.repository';
 import type { JudgeService } from '../judge/judge.service';
 import type { LlmService } from '../llm/llm.service';
+import type { LlmAuthService } from '../llm/auth/llm-auth.service';
 import type { ShortusService } from '../shortus/shortus.service';
 import type { JobRunner } from './job-runner';
 import type { EvaluationQuery, JobInput } from './job-types';
@@ -15,6 +16,7 @@ export class JobService {
     private readonly shortus: ShortusService,
     private readonly llm: LlmService,
     private readonly judge: JudgeService,
+    private readonly auth: LlmAuthService,
   ) {}
 
   async create(input: JobInput) {
@@ -28,7 +30,7 @@ export class JobService {
     }
 
     if (input.input_type === 'source_text') await this.requireGenerationQuota();
-    if (this.judge.llmRequired && !(await this.llm.statusOf(configured)).logged_in) {
+    if (this.judge.llmRequired && !(await this.auth.healthFor(configured)).logged_in) {
       throw new ApiError(409, 'llm_unavailable', '선택한 LLM CLI의 설치 및 로그인 상태를 확인하세요.', { provider });
     }
 

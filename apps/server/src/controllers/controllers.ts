@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { JobService } from '../job/job.service';
 import { JudgeService } from '../judge/judge.service';
-import { LlmService } from '../llm/llm.service';
+import { LlmAuthService } from '../llm/auth/llm-auth.service';
 import { ShortusService } from '../shortus/shortus.service';
 import { ApiError } from './api-error';
 import { readEvaluationQuery, readJob, readKey, requireJobId } from './dto';
@@ -39,11 +39,11 @@ export class EvaluationsController {
 
 @Controller('health')
 export class HealthController {
-  constructor(private readonly shortus: ShortusService, private readonly llm: LlmService, private readonly judge: JudgeService) {}
+  constructor(private readonly shortus: ShortusService, private readonly auth: LlmAuthService, private readonly judge: JudgeService) {}
 
   @Get('integrations')
   async integrations() {
-    const [shortus, llm] = await Promise.all([this.shortus.status(), this.llm.status()]);
+    const [shortus, llm] = await Promise.all([this.shortus.status(), this.auth.health()]);
     return {
       shortus, llm, default_provider: this.judge.policy.content.llm.provider,
       llm_required: this.judge.llmRequired, checked_at: new Date().toISOString(),

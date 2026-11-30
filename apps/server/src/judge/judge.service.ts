@@ -2,7 +2,7 @@ import type { Check, CheckRow, JudgeInput } from '@shortus/contract';
 import type { LlmPort } from '../llm/llm-types';
 import { CheckContext } from './check-context';
 import { decide, type Verdict } from './decide';
-import { enabledChecks, getPromptVersion, requiresLlm, type PolicyVersion } from './policy';
+import { compileParameters, enabledChecks, getPromptVersion, requiresLlm, type CompiledParameters, type PolicyVersion } from './policy';
 
 export interface JudgeOptions { jobId: string; provider: string; model: string }
 export interface Judgement extends Verdict {
@@ -15,6 +15,7 @@ export interface Judgement extends Verdict {
 export class JudgeService {
   private readonly active: ReturnType<typeof enabledChecks>;
   private readonly promptVersion: string;
+  private readonly params: CompiledParameters;
   readonly llmRequired: boolean;
 
   constructor(
@@ -26,10 +27,11 @@ export class JudgeService {
     this.active = enabledChecks(policy.content, checks);
     this.llmRequired = requiresLlm(policy.content, checks);
     this.promptVersion = getPromptVersion(checks);
+    this.params = compileParameters(policy.content, this.active.map(({ check }) => check));
   }
 
   async judge(input: JudgeInput, options: JudgeOptions): Promise<Judgement> {
-    const ctx = new CheckContext(input, this.policy.content, options, this.llm);
+    const ctx = new CheckContext(input, this.policy.content.llm, this.params, options, this.llm);
     const rows = await Promise.all(this.active.map(async ({ check, usage }): Promise<CheckRow> => {
       const metadata = { checkId: check.id, checkName: check.name, usage };
       try {

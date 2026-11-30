@@ -1,12 +1,14 @@
 import type { Check, CheckOutcome } from '@shortus/contract';
 import type { CallOutputs, LlmCall } from '../calls/llm-call';
 import { LlmCallFailed, type CheckContext } from '../check-context';
+import { ResourceMissingError, resourceMissingOutcome } from '../shared/resources';
 
-export abstract class LlmCheck implements Check<CheckContext> {
+export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
   abstract readonly id: string;
   abstract readonly name: string;
   abstract readonly reasonCodes: string[];
   abstract readonly calls: readonly LlmCall[];
+  abstract parseParams(raw: unknown): P;
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
     if (ctx.input.source === null && this.calls.some((call) => call.inputs.includes('source'))) {
@@ -20,6 +22,7 @@ export abstract class LlmCheck implements Check<CheckContext> {
     const outputs: CallOutputs = Object.create(null);
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {
+        if (result.reason instanceof ResourceMissingError) return resourceMissingOutcome(result.reason);
         if (!(result.reason instanceof LlmCallFailed)) throw result.reason;
         return {
           status: 'execution_failed', provenance: 'unmeasured', reasonCode: 'llm_call_failed',
@@ -28,8 +31,13 @@ export abstract class LlmCheck implements Check<CheckContext> {
       }
       outputs[this.calls[index].id] = result.value;
     }
-    return this.interpret(outputs, ctx);
+    try {
+      return await this.interpret(outputs, ctx, ctx.paramsOf(this.id) as P);
+    } catch (error) {
+      if (error instanceof ResourceMissingError) return resourceMissingOutcome(error);
+      throw error;
+    }
   }
 
-  protected abstract interpret(outputs: CallOutputs, ctx: CheckContext): CheckOutcome;
+  protected abstract interpret(outputs: CallOutputs, ctx: CheckContext, params: P): CheckOutcome | Promise<CheckOutcome>;
 }

@@ -1,14 +1,22 @@
 import type { Check, CheckOutcome, JudgeInput } from '@shortus/contract';
 import type { CheckContext } from '../check-context';
+import { ResourceMissingError, resourceMissingOutcome } from '../shared/resources';
 
-export abstract class CodeCheck implements Check<CheckContext> {
+export abstract class CodeCheck<P = unknown> implements Check<CheckContext> {
   abstract readonly id: string;
   abstract readonly name: string;
   abstract readonly reasonCodes: string[];
 
-  async run(ctx: CheckContext) {
-    return this.inspect(ctx.input, ctx.paramsOf(this.id));
+  abstract parseParams(raw: unknown): P;
+
+  async run(ctx: CheckContext): Promise<CheckOutcome> {
+    try {
+      return await this.inspect(ctx.input, ctx.paramsOf(this.id) as P);
+    } catch (error) {
+      if (error instanceof ResourceMissingError) return resourceMissingOutcome(error);
+      throw error;
+    }
   }
 
-  protected abstract inspect(input: JudgeInput, params: unknown): CheckOutcome | Promise<CheckOutcome>;
+  protected abstract inspect(input: JudgeInput, params: P): CheckOutcome | Promise<CheckOutcome>;
 }

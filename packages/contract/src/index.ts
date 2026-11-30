@@ -8,6 +8,7 @@ export interface Check<Ctx> {
   id: string;
   name: string;
   reasonCodes: string[];
+  parseParams(raw: unknown): unknown;
   run(ctx: Ctx): Promise<CheckOutcome>;
 }
 

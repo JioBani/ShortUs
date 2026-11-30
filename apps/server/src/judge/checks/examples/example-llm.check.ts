@@ -5,11 +5,15 @@ import type { CheckContext } from '../../check-context';
 import { verifyScriptSection, verifySourceQuote } from '../../shared/evidence-verifier';
 import { LlmCheck } from '../llm-check';
 
-export class ExampleLlmCheck extends LlmCheck {
+export class ExampleLlmCheck extends LlmCheck<undefined> {
   readonly id = 'example_llm';
   readonly name = '예시 LLM 검사';
   readonly reasonCodes = ['example_unsupported', 'example_unclear', 'evidence_not_found'];
   readonly calls = [new ExampleCall()];
+
+  parseParams(raw: unknown): undefined {
+    if (raw !== undefined) throw new Error('example_llm has no parameters');
+  }
 
   protected interpret(outputs: CallOutputs, ctx: CheckContext): CheckOutcome {
     const output = outputs.example_call as ExampleOutput;

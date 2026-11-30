@@ -2,12 +2,13 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
-const { existsSync } = require('node:fs');
 const { mkdir, mkdtemp, readdir, rm, writeFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
-const { homedir, tmpdir } = require('node:os');
-const { join, resolve } = require('node:path');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { ClaudeCodeProvider } = require('../dist/llm/providers/claude-code.provider');
+const { resolveCli } = require('../dist/llm/providers/cli-llm-provider');
+const { requireOfflineDocker } = require('./cli-network-guard.cjs');
 
 function reply(response, calls, sequence) {
   const message = {
@@ -28,16 +29,11 @@ function reply(response, calls, sequence) {
   response.end(events.map(event => 'event: ' + event.type + '\ndata: ' + JSON.stringify(event) + '\n\n').join(''));
 }
 
-function binary() {
-  if (process.env.CLAUDE_CLI_PATH) return resolve(process.env.CLAUDE_CLI_PATH);
-  if (process.platform !== 'win32') return 'claude';
-  const native = join(homedir(), '.local/bin/claude.exe');
-  return existsSync(native) ? native : join(process.env.APPDATA, 'npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe');
-}
-
 function execute(args, cwd, env) {
   return new Promise((result, reject) => {
-    const child = spawn(binary(), args, { cwd, env, shell: false, windowsHide: true, timeout: 15000 });
+    const cli = resolveCli('claude');
+    assert.ok(cli, 'Install the repository-pinned Claude Code CLI first.');
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, env, shell: false, windowsHide: true, timeout: 15000 });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
@@ -128,11 +124,14 @@ async function run() {
       assert.equal(match?.is_error, true, name);
       assert.match(JSON.stringify(match.content), /disabled for this session|no such tool available/i, name);
     }
-    console.log(JSON.stringify({ toolNames, rejectedForcedCalls: calls.map(call => call.name), readCanaryReturned: false, spawnedAgents: 0 }, null, 2));
+    console.log(JSON.stringify({
+      toolNames, rejectedForcedCalls: calls.map(call => call.name), readCanaryReturned: false, spawnedAgents: 0,
+      target: '127.0.0.1', requests, mockStatus: 200,
+    }, null, 2));
   } finally {
     await new Promise(resolve => server.close(resolve));
     await rm(scratch, { recursive: true, force: true });
   }
 }
 
-run().catch(error => { console.error(error.message); process.exitCode = 1; });
+requireOfflineDocker().then(run).catch(error => { console.error(error.message); process.exitCode = 1; });

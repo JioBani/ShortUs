@@ -4,12 +4,13 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
 import { projectDirectory, serverDirectory } from './config';
+import { configureHttp } from './http';
 import { ApiErrorFilter } from './controllers/api-error';
 import { EvaluationsController, HealthController, JobsController, SettingsController } from './controllers/controllers';
+import { LlmSettingsController } from './controllers/llm-settings.controller';
 import { makeDatabase } from './db/database';
 import { EvaluationRepository } from './db/repositories/evaluation.repository';
 import { JobRepository } from './db/repositories/job.repository';
@@ -22,7 +23,10 @@ import { JudgeService } from './judge/judge.service';
 import { loadPolicy } from './judge/policy';
 import { LlmService } from './llm/llm.service';
 import type { LlmProvider } from './llm/providers/llm-provider';
-import { providers } from './llm/providers/provider-list';
+import { makeProviders } from './llm/providers/provider-list';
+import { ProfileStore } from './llm/auth/cli-profile';
+import { LlmAuthService } from './llm/auth/llm-auth.service';
+import { cliEnvironment } from './llm/providers/cli-llm-provider';
 import { ShortusClient } from './shortus/shortus.client';
 import { ShortusService } from './shortus/shortus.service';
 
@@ -33,12 +37,14 @@ interface AppOptions {
   shortusKey?: string;
   llmProviders?: LlmProvider[];
   logger?: false;
+  webDirectory?: string;
+  profileDirectory?: string;
 }
 
 function judgeVersion() {
   const metadata = JSON.parse(readFileSync(join(serverDirectory, 'package.json'), 'utf8'));
   const result = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
-    cwd: projectDirectory, timeout: 2000, windowsHide: true, encoding: 'utf8',
+    cwd: projectDirectory, timeout: 2000, windowsHide: true, encoding: 'utf8', env: cliEnvironment('codex', false),
   });
   const commit = result.status === 0 ? result.stdout.trim() : 'unknown';
   return `${metadata.version}+${commit}`;
@@ -53,29 +59,43 @@ export async function createApp(options: AppOptions = {}) {
   const shutdown = new AbortController();
   const client = new ShortusClient(options.shortusFetch, shutdown.signal);
   const shortus = new ShortusService(client, options.shortusKey ?? process.env.SHORTUS_API_KEY, shutdown.signal);
-  const llm = new LlmService(options.llmProviders ?? providers, new LlmCallRepository(database), shutdown.signal);
+  const mode = process.env.LLM_PROFILE ?? 'app';
+  if (mode !== 'app' && mode !== 'system') throw new Error('Invalid LLM_PROFILE');
+  const profileStore = !options.llmProviders && mode === 'app' ? new ProfileStore(options.profileDirectory) : undefined;
+  const { providers, auth } = options.llmProviders
+    ? { providers: options.llmProviders, auth: new Map() }
+    : makeProviders(mode, profileStore);
+  const llm = new LlmService(providers, new LlmCallRepository(database), shutdown.signal);
   if (!llm.getProvider(policy.content.llm.provider)) throw new Error('Unknown policy LLM provider');
   const judge = new JudgeService(policy, registered, llm, judgeVersion());
   const jobs = new JobRepository(database);
   const evaluations = new EvaluationRepository(database);
   const runner = new JobRunner(jobs, evaluations, shortus, judge);
-  const jobService = new JobService(jobs, evaluations, runner, shortus, llm, judge);
+  const llmAuth = new LlmAuthService(providers, auth, provider => runner.isBusy(provider), shutdown.signal);
+  const jobService = new JobService(jobs, evaluations, runner, shortus, llm, judge, llmAuth);
+  let releaseProfile: (() => void) | undefined;
 
   @Module({
-    controllers: [JobsController, EvaluationsController, HealthController, SettingsController],
+    controllers: [JobsController, EvaluationsController, HealthController, SettingsController, LlmSettingsController],
     providers: [
       { provide: JobService, useValue: jobService },
       { provide: ShortusService, useValue: shortus },
       { provide: LlmService, useValue: llm },
+      { provide: LlmAuthService, useValue: llmAuth },
       { provide: JudgeService, useValue: judge },
       { provide: 'databaseShutdown', useValue: {
-        onModuleDestroy: () => {
+        onModuleDestroy: async () => {
           runner.stop();
           shutdown.abort();
+          await llmAuth.stop();
         },
         onApplicationShutdown: async () => {
-          await runner.waitForIdle();
-          await database.destroy();
+          try {
+            await runner.waitForIdle();
+            await database.destroy();
+          } finally {
+            releaseProfile?.();
+          }
         },
       } },
     ],
@@ -83,22 +103,21 @@ export async function createApp(options: AppOptions = {}) {
   class AppModule {}
 
   try {
+    releaseProfile = profileStore?.acquire();
+    await profileStore?.cleanUnselected();
     if (!database.isInitialized) await database.initialize();
     await jobs.interruptUnfinished();
     await new PolicyVersionRepository(database).register(policy);
     const app = await NestFactory.create<NestExpressApplication>(AppModule, {
       abortOnError: false, logger: options.logger, bodyParser: false,
     });
-    app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
-      if (/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(request.headers.host ?? '')) return next();
-      response.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-      response.end(JSON.stringify({ error: { code: 'invalid_input', message: '로컬 주소로 접속하세요.' } }));
-    });
+    configureHttp(app, options.webDirectory ?? join(projectDirectory, 'apps/web/dist'));
     app.useBodyParser('json', { limit: '2mb' });
     app.setGlobalPrefix('api');
     app.useGlobalFilters(new ApiErrorFilter());
     return app;
   } catch (error) {
+    releaseProfile?.();
     if (database.isInitialized) await database.destroy();
     throw error;
   }

@@ -1,14 +1,18 @@
 import type { CheckOutcome, JudgeInput } from '@shortus/contract';
 import { CodeCheck } from '../code-check';
 
-export class ExampleCodeCheck extends CodeCheck {
+export class ExampleCodeCheck extends CodeCheck<{ token: string }> {
   readonly id = 'example_code';
   readonly name = '예시 코드 검사';
   readonly reasonCodes = ['example_token_found'];
 
-  protected inspect(input: JudgeInput, params: unknown): CheckOutcome {
-    const configured = (params as { token?: unknown } | null)?.token;
-    const token = typeof configured === 'string' && configured.length ? configured : '[테스트]';
+  parseParams(raw: unknown) {
+    const token = (raw as { token?: unknown } | null)?.token;
+    if (typeof token !== 'string' || !token.length) throw new Error('example_code requires a nonempty token');
+    return { token };
+  }
+
+  protected inspect(input: JudgeInput, { token }: { token: string }): CheckOutcome {
     const evidence = input.script.sections.filter((section) => section.text.includes(token))
       .map((section) => ({ kind: 'script' as const, section: section.index, quote: token }));
     return {

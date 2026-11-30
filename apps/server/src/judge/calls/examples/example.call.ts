@@ -14,14 +14,18 @@ export interface ExampleOutput {
   reason: string;
 }
 
-export class ExampleCall extends LlmCall {
+export class ExampleCall extends LlmCall<undefined> {
   readonly id = 'example_call';
   readonly inputs = ['source', 'script'] as const;
   readonly files = [promptFile, schemaFile];
   readonly schema = JSON.parse(readFileSync(schemaFile, 'utf8'));
   private readonly prompt = readFileSync(promptFile, 'utf8').trim();
 
-  buildPrompt(input: CallInput) {
+  parseParams(raw: unknown): undefined {
+    if (raw !== undefined) throw new Error('example_call has no parameters');
+  }
+
+  buildPrompt(input: CallInput<undefined>) {
     const payload = { source: input.source, section: input.script?.sections[0] };
     return this.prompt + '\n\n입력 자료 (JSON)\n' + JSON.stringify(payload);
   }

@@ -10,9 +10,19 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "db:start": "docker compose up -d --wait",
+    "start": "npm run db:start && npm run build && npm run start -w @shortus/server",
+    "demo": "npm run db:start && npm run build && npm run demo:load && npm run start -w @shortus/server",
+    "demo:export": "npm run demo:export -w @shortus/server --",
+    "demo:load": "npm run demo:load -w @shortus/server",
+    "demo:clear": "npm run demo:clear -w @shortus/server",
+    "setup:codex": "npm --prefix tools/codex ci",
+    "setup:claude": "npm --prefix tools/claude ci",
+    "login:claude": "node apps/server/dist/llm/auth/claude-login.js",
     "dev:server": "npm run dev -w @shortus/server",
     "dev:web": "npm run dev -w @shortus/web",
     "build": "npm run build --workspaces --if-present",
-    "test": "npm test -w @shortus/server"
+    "test": "npm test -w @shortus/server",
+    "test:cli-isolation": "npm run test:cli-isolation -w @shortus/server"
   }
 }

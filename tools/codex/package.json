@@ -1,0 +1,8 @@
+{
+  "name": "shortus-codex-cli",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@openai/codex": "0.171.0"
+  }
+}

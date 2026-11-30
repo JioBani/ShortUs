@@ -7,6 +7,7 @@ const { CodeCheck } = require('../dist/judge/checks/code-check');
 const { LlmCheck } = require('../dist/judge/checks/llm-check');
 const { CheckContext } = require('../dist/judge/check-context');
 const { LlmService } = require('../dist/llm/llm.service');
+const { lazyResource } = require('../dist/judge/shared/resources');
 
 const input = {
   source: { title: null, sourceType: 'other', body: '새봄도서관이 주말에 무료 수리 교실을 엽니다.' },
@@ -18,7 +19,7 @@ const policy = {
   id: 'policy-hash',
   content: {
     label: 'test', usage: { example_code: 'gate', example_llm: 'gate' },
-    params: { checks: {}, calls: {} },
+    params: { checks: { example_code: { token: '[테스트]' } }, calls: {} },
     llm: { provider: 'codex', model: 'gpt-6.2-sol', effort: 'low', timeout_ms: 1000 },
   },
 };
@@ -69,6 +70,7 @@ test('check registration supports addition, same-ID replacement, and removal via
       this.status = status;
       this.reasonCodes = [];
     }
+    parseParams() {}
     inspect() {
       return { status: this.status, provenance: 'code', reasonCode: null, summary: null, evidence: [], value: null };
     }
@@ -95,6 +97,7 @@ test('concurrent checks share a call only inside a judgement', async () => {
     name = 'another';
     reasonCodes = [];
     calls = calls;
+    parseParams() {}
     interpret() { return { status: 'pass', provenance: 'model', evidence: [], reasonCode: null, value: null, summary: null }; }
   }
   const selection = { ...policy, content: { ...policy.content, usage: { example_llm: 'gate', another: 'diagnostic' } } };
@@ -114,11 +117,12 @@ test('declared predecessor runs first and missing or failed output stays out of 
     sent.push(request);
     return request.callId === 'first' ? { ok: false, callStatus: 'timeout' } : { ok: true, output: 'last' };
   } };
-  assert.equal(await new CheckContext(input, policy.content, options, llm).callLlm(last), 'last');
+  const emptyParams = { checks: new Map(), calls: new Map([['last', {}]]) };
+  assert.equal(await new CheckContext(input, policy.content.llm, emptyParams, options, llm).callLlm(last), 'last');
   assert.deepEqual(sent.map(request => request.callId), ['first', 'last']);
   assert.deepEqual(JSON.parse(sent[1].prompt), { targetSec: 35, outputs: {}, params: {} });
   sent.length = 0;
-  await new CheckContext({ ...input, source: null }, policy.content, options, llm).callLlm(last);
+  await new CheckContext({ ...input, source: null }, policy.content.llm, emptyParams, options, llm).callLlm(last);
   assert.deepEqual(sent.map(request => request.callId), ['last']);
 });
 
@@ -143,13 +147,14 @@ test('a failed call does not finish its judgement before sibling calls are recor
   const { setTimeout: delay } = require('node:timers/promises');
   const recorded = [];
   const calls = ['failed', 'sibling'].map(id => ({
-    id, inputs: [], after: [], files: [], schema: {}, buildPrompt: () => 'test',
+    id, inputs: [], after: [], files: [], schema: {}, parseParams() {}, buildPrompt: () => 'test',
   }));
   class MultiCallCheck extends LlmCheck {
     id = 'multiple';
     name = 'multiple';
     reasonCodes = [];
     calls = calls;
+    parseParams() {}
     interpret() { assert.fail('interpret should not be called'); }
   }
   const llm = { run: async ({ callId }) => {
@@ -163,4 +168,41 @@ test('a failed call does not finish its judgement before sibling calls are recor
   const judgement = await judge.judge(input, options);
   assert.deepEqual(judgement.reasonCodes, ['gate_execution_failed']);
   assert.deepEqual(recorded, ['sibling']);
+});
+
+test('invalid enabled check and call parameters fail policy startup', () => {
+  const llm = { run: async () => assert.fail('unexpected LLM execution') };
+  const invalidCheck = { ...policy, content: { ...policy.content, params: { checks: {}, calls: {} } } };
+  const invalidCall = { ...policy, content: {
+    ...policy.content, params: { ...policy.content.params, calls: { example_call: { unknown: true } } },
+  } };
+  assert.throws(() => new JudgeService(invalidCheck, devChecks, llm, 'test'), /params.checks.example_code/);
+  assert.throws(() => new JudgeService(invalidCall, devChecks, llm, 'test'), /params.calls.example_call/);
+});
+
+test('code and LLM checks report missing lazy resources without calling a model', async () => {
+  const missing = lazyResource('absent-test-resource', () => assert.fail('resource fixture should be absent'));
+  class MissingCode extends CodeCheck {
+    id = 'missing_code';
+    name = 'missing code';
+    reasonCodes = [];
+    parseParams() {}
+    async inspect() { await missing(); }
+  }
+  class MissingLlm extends LlmCheck {
+    id = 'missing_llm';
+    name = 'missing llm';
+    reasonCodes = [];
+    calls = [{ id: 'missing_call', inputs: [], after: [], files: [], schema: {},
+      parseParams() {}, async buildPrompt() { await missing(); } }];
+    parseParams() {}
+    interpret() { assert.fail('unexpected interpretation'); }
+  }
+  const selection = { ...policy, content: { ...policy.content, usage: { missing_code: 'gate', missing_llm: 'gate' } } };
+  const llm = { run: async () => assert.fail('unexpected LLM execution') };
+  const judge = new JudgeService(selection, [new MissingCode(), new MissingLlm()], llm, 'test');
+  const result = await judge.judge(input, options);
+  assert.deepEqual(result.rows.map(row => [row.status, row.reasonCode]), [
+    ['not_measured', 'resource_missing'], ['not_measured', 'resource_missing'],
+  ]);
 });

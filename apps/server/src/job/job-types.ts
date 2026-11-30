@@ -38,4 +38,5 @@ export interface EvaluationQuery {
   to?: string;
   page: number;
   page_size: number;
+  demo: 'include' | 'only' | 'exclude';
 }

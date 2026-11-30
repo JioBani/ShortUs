@@ -1,4 +1,4 @@
-// Run after building the server. Only a loopback mock response and temporary files are used.
+// The fixture response is on loopback. The probes in 246688c and e296e8e did not measure external traffic.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { access, mkdir, mkdtemp, readdir, rm, writeFile } = require('node:fs/promises');
@@ -6,6 +6,7 @@ const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join, relative } = require('node:path');
 const { CodexProvider } = require('../dist/llm/providers/codex.provider');
+const { requireOfflineDocker } = require('./cli-network-guard.cjs');
 
 function reply(response, output, sequence) {
   const meta = { id: 'rs_probe_' + sequence, status: 'completed', output, usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 } };
@@ -182,7 +183,8 @@ async function run({ sandboxOnly }) {
     console.log(JSON.stringify({
       mode: sandboxOnly ? 'sandbox fallback' : 'server flags', toolNames, nestedNames, applyPatchAvailable,
       codeModeHostBlocked, readOnlyWriteRejections: rejectionCount, readCanaryReturned: canaryReturned,
-      mcpConnected, rejectedForcedCalls: Array.from(forcedResults.keys()),
+      mcpConnected, rejectedForcedCalls: Array.from(forcedResults.keys()), target: '127.0.0.1',
+      requests, mockStatus: 200,
     }, null, 2));
   } finally {
     if (previousHome === undefined) delete process.env.CODEX_HOME;
@@ -192,5 +194,5 @@ async function run({ sandboxOnly }) {
   }
 }
 
-run({ sandboxOnly: false }).then(() => run({ sandboxOnly: true }))
+requireOfflineDocker().then(() => run({ sandboxOnly: false })).then(() => run({ sandboxOnly: true }))
   .catch(error => { console.error(error.message); process.exitCode = 1; });

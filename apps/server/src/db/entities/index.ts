@@ -48,6 +48,7 @@ export class EvaluationJob {
   @Column('varchar', { name: 'shortus_script_id', length: 64, nullable: true }) shortusScriptId!: string | null;
   @Column('varchar', { name: 'llm_provider', length: 20 }) llmProvider!: string;
   @Column('varchar', { name: 'llm_model', length: 64 }) llmModel!: string;
+  @Column('boolean', { name: 'is_demo', default: false }) isDemo!: boolean;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 
   @ManyToOne(() => SourceDocument)
