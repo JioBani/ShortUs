@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대본 품질 판정 · 화면 QA 표본 5장</title>
+<style>
+  /* 시각 토큰 출처: packages/ui-tokens/shortus.css · 로컬 열기를 위해 필요한 값만 포함 */
+  :root {
+    --su-bg:#f7f8fa; --su-card:#fff; --su-line:#e5e7eb; --su-ink:#1a1a1a; --su-ink-600:#57606f;
+    --su-navy-900:#0f1117; --su-accent:#e8112d; --su-accent-tint:#fce8eb;
+    --su-success-text:#187534; --su-success-bg:#e3f4e9;
+    --design:#365987; --design-bg:#e9eff9;
+    font:16px Pretendard,'Segoe UI','Malgun Gothic',sans-serif; color:var(--su-ink);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--su-navy-900); }
+  #viewport { position:relative; display:grid; place-items:center; height:calc(100dvh - 54px); }
+  #deck { position:absolute; width:1280px; height:720px; transform:scale(var(--scale,1)); }
+  .slide { width:1280px; height:720px; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:12px; padding:21px 32px 17px; border-top:5px solid var(--su-accent); background:var(--su-bg); word-break:keep-all; overflow-wrap:anywhere; }
+  .slide[hidden] { display:none; }
+  h1, p, figure, ol { margin:0; }
+  .scenario { color:var(--su-ink-600); font-size:14px; font-weight:700; }
+  h1 { font-size:30px; line-height:1.22; letter-spacing:-.035em; margin-top:2px; }
+  .content { display:grid; grid-template-columns:minmax(0,1fr) 306px; gap:16px; min-height:0; }
+  figure { min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:6px; }
+  .stage { display:grid; place-items:center; min-height:0; background:#edf0f5; border-radius:10px; }
+  .artifact { position:relative; display:block; width:min(100%,var(--fit)); line-height:0; box-shadow:0 0 0 1px var(--su-line); }
+  .artifact img { width:100%; height:auto; }
+  .artifact svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  .outline { fill:none; stroke:currentColor; stroke-width:3; vector-effect:non-scaling-stroke; }
+  .marker { fill:currentColor; stroke:#fff; stroke-width:2; vector-effect:non-scaling-stroke; }
+  .marker-number { fill:#fff; font:800 24px 'Segoe UI',sans-serif; text-anchor:middle; dominant-baseline:central; }
+  .function { color:var(--su-success-text); --tone-bg:var(--su-success-bg); }
+  .design { color:var(--design); --tone-bg:var(--design-bg); }
+  .defect { color:#a02a36; --tone-bg:var(--su-accent-tint); }
+  figcaption { display:flex; justify-content:space-between; gap:8px; color:var(--su-ink-600); font-size:12px; }
+  figcaption a { color:inherit; }
+  .brief { display:flex; flex-direction:column; gap:11px; background:var(--su-card); border:1px solid var(--su-line); border-radius:10px; padding:14px; min-height:0; }
+  .purpose { font-size:17px; line-height:1.35; font-weight:750; letter-spacing:-.015em; }
+  .checks { padding:0; list-style:none; display:grid; gap:9px; }
+  .checks li { font-size:14px; line-height:1.35; }
+  .label { display:inline-flex; align-items:center; gap:5px; padding:2px 7px; background:var(--tone-bg); margin-bottom:4px; border-radius:999px; font-size:12px; font-weight:800; }
+  .label b { min-width:11px; text-align:center; }
+  .comparison { display:grid; gap:8px; margin-top:auto; border-top:1px solid var(--su-line); padding-top:9px; font-size:13px; line-height:1.35; }
+  .comparison strong { display:block; margin-bottom:2px; color:var(--su-ink-600); }
+  .result { font-weight:800; }
+  .footer { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--su-line); padding-top:8px; color:var(--su-ink-600); font-size:13px; }
+  nav { display:flex; align-items:center; justify-content:center; gap:12px; height:54px; color:#fff; }
+  nav button { font:inherit; border:0; border-radius:6px; padding:6px 13px; color:var(--su-ink); background:#fff; cursor:pointer; }
+  nav button:disabled { opacity:.4; cursor:default; }
+  #position { min-width:55px; text-align:center; }
+  :focus-visible { outline:3px solid var(--su-accent); outline-offset:2px; }
+  @page { size:13.333333in 7.5in; margin:0; }
+  @media print {
+    body { background:#fff; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    #viewport,#deck { display:block; position:static; width:1280px; height:auto; transform:none; }
+    .slide,.slide[hidden] { display:grid; break-inside:avoid; break-after:page; }
+    .slide:last-child { break-after:auto; }
+    nav { display:none; }
+  }
+</style>
+</head>
+<body>
+<main id="viewport"><div id="deck"></div></main>
+<nav aria-label="슬라이드 탐색">
+  <button id="previous" type="button">← 이전</button>
+  <output id="position" aria-live="polite"></output>
+  <button id="next" type="button">다음 →</button>
+</nav>
+<script>
+  const categories = { function:'기능 QA', design:'디자인 QA', defect:'결함' };
+  const slides = [
+    {
+      id:'QA-04 · QA-20', title:'새 판정', image:'new', height:980, job:'작업 생성 전',
+      purpose:'어떤 자료를 넣을 수 있는지, 지금 시작할 수 있는지 알고 싶다.',
+      checks:[
+        { kind:'design', rect:[265,363,509,42], label:'제목 입력', detail:'키보드 포커스에서 회색 테두리가 보인다. 제목 입력 42px과 문서의 36px 차이는 제안으로 기록했다.' },
+        { kind:'design', rect:[265,452,776,190], label:'원문 입력', detail:'높이 190px, 여백 12×14px. 1280px·1440px에서 가로 넘침 0px.' },
+        { kind:'function', rect:[240,876,826,40], label:'시작 안내와 버튼', detail:'키 미설정 안내를 표시하고 주 버튼 1개를 비활성화했다. 안내 글자 12px, 대비 5.07:1.' },
+      ],
+      expected:'원문을 넣기 전에 필요한 조건을 확인하고, 준비되면 한 행동으로 시작할 수 있다.',
+      observed:'원문 모드는 키가 없어 멈췄고 입력 방식이나 설정으로 이동할 수 있었다.',
+      outcome:'기능 통과 · 디자인 제안 1건',
+    },
+    {
+      id:'QA-17 · QA-19', title:'판정 진행 중', image:'progress', height:900, job:'작업 20d591a0',
+      purpose:'제출 뒤 어느 단계인지 보고 기다리고 싶다.',
+      checks:[
+        { kind:'design', rect:[708,190,66,26], label:'현재 단계', detail:'현재 단계에 24px 빨간 원과 ‘판정’ 글자가 함께 보인다. 흰 숫자와 빨강의 대비 4.62:1.' },
+        { kind:'function', rect:[264,241,83,18], label:'진행 상태', detail:'저장 JSON을 실제 Codex로 검사 중일 때 ‘검사 실행 중’을 표시했다. 완료 뒤 상세로 이동했다.' },
+        { kind:'design', rect:[264,273,295,18], label:'작업 ID', detail:'36자 UUID가 1440px 화면 안에서 한 줄로 보인다. 1280px의 이 진행 장면은 미측정.' },
+      ],
+      expected:'상태와 다음 화면을 알 수 있고 마칠 때까지 작업 ID를 읽을 수 있다.',
+      observed:'진행 화면을 실행 중 촬영했다. 24개 대본 구절 결과와 CLI 성공 행 1건을 확인했다.',
+      outcome:'통과 · 새 쇼더스 생성 0회',
+    },
+    {
+      id:'QA-18 · QA-20', title:'판정 상세 · 수정 필요', image:'revise', height:1119, job:'작업 a6c086c7',
+      purpose:'왜 수정해야 하는지 이해하고 대본의 문제 구절을 찾고 싶다.',
+      checks:[
+        { kind:'design', rect:[1109,232,185,31], label:'수정 배지', detail:'16px 흰 글자와 빨간 바탕의 대비 4.62:1. X 아이콘과 ‘수정 필요’를 함께 표시한다.' },
+        { kind:'function', rect:[671,343,357,74], label:'근거가 있는 구절', detail:'T2 근거를 누르자 대본의 [테스트]를 밑줄과 바탕색으로 강조했다.' },
+        { kind:'design', rect:[1084,160,300,317], label:'요약 카드', detail:'열 너비 300px, 카드 안쪽 20×24px. 긴 원문과 24구절은 별도 저장 작업에서 두 폭 모두 넘침 0px.' },
+      ],
+      expected:'판정 요약과 대본을 함께 읽고 검사 근거에서 해당 구절로 갈 수 있다.',
+      observed:'근거가 강조됐다. 두 화면 너비에서 상세 페이지의 가로 넘침은 없었다.',
+      outcome:'통과 · 저장된 실제 결과 다시 열기',
+    },
+    {
+      id:'QA-16 · QA-D01', title:'판정 목록', image:'list', height:1404, job:'작업 20d591a0 · 5c696381',
+      purpose:'통과한 판정을 목록에서 훑고 대본을 다시 열고 싶다.',
+      checks:[
+        { kind:'function', rect:[265,181,625,69], label:'결정과 날짜', detail:'PASS를 선택하자 결과 13건을 표시했다. 날짜 입력과 목록 아래 페이지 버튼으로 이동할 수 있다.' },
+        { kind:'defect', rect:[997,313,111,158], label:'판정 배지 줄바꿈', detail:'긴 제목이 있는 목록에서 짧은 제목 행까지 PASS 배지가 두 줄이 됐다. QA-D01 · 불편.' },
+        { kind:'design', rect:[277,1018,252,17], label:'긴 대본 ID', detail:'36자 대본 ID는 12px, 흰 바탕과 대비 5.78:1. 두 폭 모두 페이지 가로 넘침 0px.' },
+      ],
+      expected:'긴 제목이 있어도 각 행의 판단 상태를 같은 형태로 읽을 수 있다.',
+      observed:'필터는 작동했다. 긴 제목을 포함하면 상태 배지가 일관되게 한 줄을 유지하지 못했다.',
+      outcome:'기능 통과 · 디자인 결함 1건',
+      defect:true,
+    },
+    {
+      id:'QA-13 · QA-20', title:'설정', image:'settings', height:900, job:'작업 생성 전',
+      purpose:'키를 입력하고 연동 확인이 진행 중인지 알고 싶다.',
+      checks:[
+        { kind:'design', rect:[265,251,776,42], label:'키 입력', detail:'비밀번호 입력은 비어 있다. 높이 42px, 글자 14px. 제목 입력과 같은 높이다.' },
+        { kind:'design', rect:[967,350,74,36], label:'저장 버튼', detail:'주 버튼 1개, 높이 36px, 글자 14px. 색 대비 4.62:1.' },
+        { kind:'function', rect:[1109,230,153,20], label:'연동 상태', detail:'로딩 아이콘과 ‘연동 상태 확인 중…’이 함께 표시됐다. 빈 키와 안내를 그대로 읽을 수 있다.' },
+      ],
+      expected:'키를 입력할 곳과 저장할 곳이 분명하고, 상태 확인 중에도 작업할 수 있다.',
+      observed:'빈 입력과 로딩을 촬영했다. 1280px·1440px에서 가로 넘침은 없었다. 이번 촬영에서 키는 입력하지 않았다.',
+      outcome:'통과 · 기존 빌드의 설정 화면',
+    },
+  ];
+
+  function mark(check, index) {
+    const [x,y,w,h] = check.rect;
+    const badgeX = Math.max(20, x - 22);
+    const badgeY = Math.max(20, y);
+    return '<g class="' + check.kind + '"><rect class="outline" x="' + (x-5) + '" y="' + (y-5) + '" width="' + (w+10) + '" height="' + (h+10) + '" rx="7"/><circle class="marker" cx="' + badgeX + '" cy="' + badgeY + '" r="15"/><text class="marker-number" x="' + badgeX + '" y="' + badgeY + '">' + (index+1) + '</text></g>';
+  }
+
+  function render(slide, index) {
+    const asset = 'images/' + slide.image + '.png';
+    const marks = slide.checks.map(mark).join('');
+    const checks = slide.checks.map((check, n) => '<li><span class="label ' + check.kind + '"><b>' + (n+1) + '</b>' + categories[check.kind] + '</span><p><b>' + check.label + '</b> · ' + check.detail + '</p></li>').join('');
+    const fit = Math.min(884, 1440 / slide.height * 542);
+    return '<section class="slide" aria-label="' + slide.title + '"' + (index ? ' hidden' : '') + '><header><p class="scenario">' + slide.id + ' · 2026-12-01 KST · 서버 e296e8e / 웹 cb3fc80</p><h1>' + slide.title + '</h1></header><div class="content"><figure><div class="stage"><a class="artifact" style="--fit:' + fit + 'px" href="' + asset + '" target="_blank" rel="noopener" aria-label="' + slide.title + ' 원본 전체 화면"><img src="' + asset + '" width="1440" height="' + slide.height + '" alt="' + slide.title + ' 전체 화면"><svg viewBox="0 0 1440 ' + slide.height + '" aria-hidden="true">' + marks + '</svg></a></div><figcaption><span>Headless Chromium · 1440px · ' + slide.job + '</span><a href="' + asset + '" target="_blank" rel="noopener">원본 크기로 열기 ↗</a></figcaption></figure><aside class="brief"><p class="purpose">' + slide.purpose + '</p><ol class="checks">' + checks + '</ol><div class="comparison"><p><strong>기대</strong>' + slide.expected + '</p><p><strong>실제</strong>' + slide.observed + '</p><p class="result ' + (slide.defect ? 'defect' : 'function') + '">' + slide.outcome + '</p></div></aside></div><footer class="footer"><span>화면 QA 표본 · Windows · 1440px 전체 화면</span><span>' + (index+1) + ' / ' + slides.length + '</span></footer></section>';
+  }
+
+  const deck = document.querySelector('#deck');
+  const viewport = document.querySelector('#viewport');
+  const previous = document.querySelector('#previous');
+  const next = document.querySelector('#next');
+  const position = document.querySelector('#position');
+  deck.innerHTML = slides.map(render).join('');
+  const pages = [...deck.querySelectorAll('.slide')];
+  let current = 0;
+  function show(index) {
+    current = Math.max(0, Math.min(index, pages.length - 1));
+    pages.forEach((page, number) => { page.hidden = number !== current; });
+    previous.disabled = current === 0;
+    next.disabled = current === pages.length - 1;
+    position.textContent = (current + 1) + ' / ' + pages.length;
+  }
+  function resize() {
+    deck.style.setProperty('--scale', Math.min((viewport.clientWidth - 16) / 1280, (viewport.clientHeight - 10) / 720, 1));
+  }
+  previous.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(current + (event.key === 'ArrowRight' ? 1 : -1));
+  });
+  window.addEventListener('resize', resize);
+  resize();
+  show(0);
+</script>
+</body>
+</html>
