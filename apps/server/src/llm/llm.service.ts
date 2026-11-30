@@ -10,14 +10,22 @@ export class LlmService implements LlmPort {
   private readonly waiting: Array<() => void> = [];
   private readonly validator = addFormats(new Ajv({ strict: true }));
 
-  constructor(private readonly providers: LlmProvider[], private readonly calls: Pick<LlmCallRepository, 'append'>) {}
+  constructor(
+    private readonly providers: LlmProvider[],
+    private readonly calls: Pick<LlmCallRepository, 'append'>,
+    private readonly signal?: AbortSignal,
+  ) {}
 
   getProvider(id: string) {
     return this.providers.find((provider) => provider.id === id);
   }
 
   status() {
-    return Promise.all(this.providers.map((provider) => provider.status()));
+    return Promise.all(this.providers.map((provider) => this.statusOf(provider)));
+  }
+
+  statusOf(provider: LlmProvider) {
+    return provider.status(this.signal);
   }
 
   async run(request: LlmRequest): Promise<LlmResult> {
@@ -31,13 +39,15 @@ export class LlmService implements LlmPort {
     try {
       let lastStatus: CallRecord['status'] = 'process_error';
       for (let attempt = 1; attempt <= 2; attempt++) {
+        if (this.signal?.aborted) return { ok: false, callStatus: 'process_error' };
         const started = performance.now();
         let raw: RawOutput;
         try {
-          raw = await provider.execute(request);
+          raw = await provider.execute(request, this.signal);
         } catch {
           raw = { callStatus: 'process_error', text: null, usage: null };
         }
+        if (this.signal?.aborted) return { ok: false, callStatus: 'process_error' };
         lastStatus = raw.callStatus;
         if (lastStatus === 'ok' && !validate(raw.parsed)) lastStatus = 'schema_error';
         await this.calls.append(request, {

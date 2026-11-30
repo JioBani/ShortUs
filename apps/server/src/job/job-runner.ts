@@ -10,6 +10,7 @@ interface QueuedJob { options: JudgeOptions; input: JobInput }
 export class JobRunner {
   private readonly queue: QueuedJob[] = [];
   private draining?: Promise<void>;
+  private stopping = false;
 
   constructor(
     private readonly jobs: JobRepository,
@@ -19,12 +20,18 @@ export class JobRunner {
   ) {}
 
   enqueue(options: JudgeOptions, input: JobInput) {
+    if (this.stopping) return;
     this.queue.push({ options, input });
     this.draining ??= this.drain();
   }
 
   async waitForIdle() {
     await this.draining;
+  }
+
+  stop() {
+    this.stopping = true;
+    this.queue.length = 0;
   }
 
   private async drain() {
@@ -43,8 +50,10 @@ export class JobRunner {
       await this.jobs.updateStatus(jobId, 'collecting');
       stage = 'collecting';
       const { source, script } = await this.shortus.collect(input, jobId, (id) => this.jobs.saveScriptId(jobId, id));
+      if (this.stopping) return;
       await this.jobs.saveCollected(jobId, { source, script });
       stage = 'judging';
+      if (this.stopping) return;
 
       const targetSec = script.generationParams?.target_sec;
       const judgeInput: JudgeInput = {
@@ -53,8 +62,9 @@ export class JobRunner {
         targetSec: typeof targetSec === 'number' ? targetSec : null,
       };
       const judgement = await this.judge.judge(judgeInput, options);
-      await this.evaluations.saveAndFinish(jobId, judgement);
+      if (!this.stopping) await this.evaluations.saveAndFinish(jobId, judgement);
     } catch (error) {
+      if (this.stopping) return;
       try {
         await this.jobs.fail(jobId, stage, error instanceof CollectionError ? error : undefined);
       } catch {

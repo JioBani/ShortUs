@@ -2,26 +2,21 @@ import type { CheckStatus, CheckUsage, Decision } from '@shortus/contract';
 import type { DataSource } from 'typeorm';
 import type { EvaluationQuery } from '../../job/job-types';
 import type { Judgement } from '../../judge/judge.service';
+import { CheckResult, Evaluation, EvaluationJob } from '../entities';
 
 export class EvaluationRepository {
   constructor(private readonly database: DataSource) {}
 
   async saveAndFinish(jobId: string, judgement: Judgement) {
     await this.database.transaction(async (manager) => {
-      const [evaluation] = await manager.query(`
-        INSERT INTO evaluation (job_id, decision, reason_codes, policy_version_id, prompt_version, judge_version)
-        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
-      `, [jobId, judgement.decision, judgement.reasonCodes, judgement.policyVersionId, judgement.promptVersion, judgement.judgeVersion]);
-
-      for (const row of judgement.rows) {
-        await manager.query(`
-          INSERT INTO check_result (evaluation_id, check_id, check_name, usage, status, provenance, reason_code, summary, evidence, value)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        `, [evaluation.id, row.checkId, row.checkName, row.usage, row.status, row.provenance,
-          row.reasonCode, row.summary, JSON.stringify(row.evidence), JSON.stringify(row.value ?? null)]);
-      }
-
-      await manager.query("UPDATE evaluation_job SET status = 'done' WHERE id = $1", [jobId]);
+      const evaluation = await manager.save(Evaluation, {
+        jobId, decision: judgement.decision, reasonCodes: judgement.reasonCodes,
+        policyVersionId: judgement.policyVersionId, promptVersion: judgement.promptVersion, judgeVersion: judgement.judgeVersion,
+      });
+      await manager.save(CheckResult, judgement.rows.map((row) => ({
+        ...row, evaluationId: evaluation.id, value: row.value ?? null,
+      })));
+      await manager.update(EvaluationJob, jobId, { status: 'done' });
     });
   }
 

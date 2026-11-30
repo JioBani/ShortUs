@@ -1,8 +1,9 @@
 import type { DataSource } from 'typeorm';
 import type { Collected, CollectionError } from '../../shortus/shortus.service';
 import type { FailureDetail, InputType, JobFailureCode, JobStatus } from '../../job/job-types';
+import { EvaluationJob, ScriptSnapshot, SourceDocument } from '../entities';
 
-export interface EvaluationJob {
+export interface JobView {
   job_id: string;
   input_type: InputType;
   status: JobStatus;
@@ -17,15 +18,14 @@ export class JobRepository {
   constructor(private readonly database: DataSource) {}
 
   async create(inputType: InputType, provider: string, model: string, scriptId: string | null) {
-    const [row] = await this.database.query<{ id: string }[]>(`
-      INSERT INTO evaluation_job (input_type, status, llm_provider, llm_model, shortus_script_id)
-      VALUES ($1, 'queued', $2, $3, $4) RETURNING id
-    `, [inputType, provider, model, scriptId]);
+    const row = await this.database.manager.save(EvaluationJob, {
+      inputType, status: 'queued', llmProvider: provider, llmModel: model, shortusScriptId: scriptId,
+    });
     return row.id;
   }
 
-  async findById(id: string): Promise<EvaluationJob | undefined> {
-    const [job] = await this.database.query<EvaluationJob[]>(`
+  async findById(id: string): Promise<JobView | undefined> {
+    const [job] = await this.database.query<JobView[]>(`
       SELECT j.id AS job_id, j.input_type, j.status, j.failure_code, j.failure_detail,
              j.shortus_script_id, e.id AS evaluation_id, j.created_at
       FROM evaluation_job j LEFT JOIN evaluation e ON e.job_id = j.id
@@ -35,11 +35,11 @@ export class JobRepository {
   }
 
   async updateStatus(id: string, status: JobStatus) {
-    await this.database.query('UPDATE evaluation_job SET status = $2 WHERE id = $1', [id, status]);
+    await this.database.manager.update(EvaluationJob, id, { status });
   }
 
   async saveScriptId(id: string, scriptId: string) {
-    await this.database.query('UPDATE evaluation_job SET shortus_script_id = $2 WHERE id = $1', [id, scriptId]);
+    await this.database.manager.update(EvaluationJob, id, { shortusScriptId: scriptId });
   }
 
   async fail(id: string, stage: JobStatus, failure?: CollectionError) {
@@ -67,23 +67,16 @@ export class JobRepository {
 
   async saveCollected(id: string, { source, script }: Collected) {
     await this.database.transaction(async (manager) => {
-      let sourceId: string | null = null;
-      if (source) {
-        const [row] = await manager.query(
-          'INSERT INTO source_document (shortus_text_source_id, title, body, source_type) VALUES ($1, $2, $3, $4) RETURNING id',
-          [source.textSourceId, source.title, source.body, source.sourceType],
-        );
-        sourceId = row.id;
-      }
-      const [snapshot] = await manager.query(
-        'INSERT INTO script_snapshot (raw_response, sections, generation_params) VALUES ($1, $2, $3) RETURNING id',
-        [JSON.stringify(script.raw), JSON.stringify(script.sections), script.generationParams && JSON.stringify(script.generationParams)],
-      );
-      await manager.query(`
-        UPDATE evaluation_job SET source_document_id = $2, script_snapshot_id = $3,
-          shortus_script_id = $4, status = 'judging'
-        WHERE id = $1
-      `, [id, sourceId, snapshot.id, script.scriptId]);
+      const document = source && await manager.save(SourceDocument, {
+        shortusTextSourceId: source.textSourceId, title: source.title, body: source.body, sourceType: source.sourceType,
+      });
+      const snapshot = await manager.save(ScriptSnapshot, {
+        rawResponse: script.raw, sections: script.sections, generationParams: script.generationParams,
+      });
+      await manager.update(EvaluationJob, id, {
+        sourceDocumentId: document?.id ?? null, scriptSnapshotId: snapshot.id,
+        shortusScriptId: script.scriptId, status: 'judging',
+      });
     });
   }
 }

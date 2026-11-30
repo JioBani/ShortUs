@@ -50,8 +50,10 @@ export async function createApp(options: AppOptions = {}) {
   const policy = loadPolicy(join(serverDirectory, 'config', isDev ? 'policy.dev.json' : 'policy.json'), registered);
 
   const database = options.database ?? makeDatabase();
-  const shortus = new ShortusService(new ShortusClient(options.shortusFetch), options.shortusKey ?? process.env.SHORTUS_API_KEY);
-  const llm = new LlmService(options.llmProviders ?? providers, new LlmCallRepository(database));
+  const shutdown = new AbortController();
+  const client = new ShortusClient(options.shortusFetch, shutdown.signal);
+  const shortus = new ShortusService(client, options.shortusKey ?? process.env.SHORTUS_API_KEY, shutdown.signal);
+  const llm = new LlmService(options.llmProviders ?? providers, new LlmCallRepository(database), shutdown.signal);
   if (!llm.getProvider(policy.content.llm.provider)) throw new Error('Unknown policy LLM provider');
   const judge = new JudgeService(policy, registered, llm, judgeVersion());
   const jobs = new JobRepository(database);
@@ -67,6 +69,10 @@ export async function createApp(options: AppOptions = {}) {
       { provide: LlmService, useValue: llm },
       { provide: JudgeService, useValue: judge },
       { provide: 'databaseShutdown', useValue: {
+        onModuleDestroy: () => {
+          runner.stop();
+          shutdown.abort();
+        },
         onApplicationShutdown: async () => {
           await runner.waitForIdle();
           await database.destroy();

@@ -28,7 +28,7 @@ export class JobService {
     }
 
     if (input.input_type === 'source_text') await this.requireGenerationQuota();
-    if (this.judge.llmRequired && !(await configured.status()).logged_in) {
+    if (this.judge.llmRequired && !(await this.llm.statusOf(configured)).logged_in) {
       throw new ApiError(409, 'llm_unavailable', '선택한 LLM CLI의 설치 및 로그인 상태를 확인하세요.', { provider });
     }
 

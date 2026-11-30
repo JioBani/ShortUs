@@ -1,12 +1,13 @@
 import type { DataSource } from 'typeorm';
-import type { PolicyVersion } from '../../judge/policy';
+import type { PolicyVersion as PolicySnapshot } from '../../judge/policy';
+import { PolicyVersion } from '../entities';
 
 export class PolicyVersionRepository {
   constructor(private readonly database: DataSource) {}
 
-  async register(policy: PolicyVersion) {
-    await this.database.query(`
-      INSERT INTO policy_version (id, label, content) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING
-    `, [policy.id, policy.content.label, JSON.stringify(policy.content)]);
+  async register(policy: PolicySnapshot) {
+    await this.database.manager.createQueryBuilder().insert().into(PolicyVersion)
+      .values({ id: policy.id, label: policy.content.label, content: policy.content })
+      .orIgnore().execute();
   }
 }

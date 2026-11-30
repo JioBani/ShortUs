@@ -45,18 +45,29 @@ function resolveCli(name: 'claude' | 'codex'): CliCommand {
   return command(existsSync(native) ? native : join(npm, 'node_modules/@anthropic-ai/claude-code/bin/claude.exe'));
 }
 
-function killTree(pid: number) {
+async function killTree(pid: number) {
   if (windows) {
     const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/taskkill.exe');
-    const killer = spawn(taskkill, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-    killer.on('error', () => { try { process.kill(pid, 'SIGKILL'); } catch {} });
+    await new Promise<void>((resolveKilled) => {
+      const killer = spawn(taskkill, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      killer.on('error', () => { try { process.kill(pid, 'SIGKILL'); } catch {} });
+      killer.on('close', () => resolveKilled());
+    });
   } else {
     try { process.kill(-pid, 'SIGKILL'); } catch {}
   }
 }
 
-function subprocess(cli: CliCommand, args: string[], cwd: string, timeout: number, prompt = ''): Promise<ProcessResult> {
+function subprocess(
+  cli: CliCommand, args: string[], cwd: string, timeout: number, prompt: string, signal?: AbortSignal,
+): Promise<ProcessResult> {
   return new Promise((resolveResult) => {
+    const result: ProcessResult = { code: null, stdout: '', stderr: '', timedOut: false, spawnFailed: false };
+    if (signal?.aborted) {
+      resolveResult(result);
+      return;
+    }
+
     const env = { ...process.env };
     delete env.SHORTUS_API_KEY;
     delete env.NODE_OPTIONS;
@@ -66,18 +77,22 @@ function subprocess(cli: CliCommand, args: string[], cwd: string, timeout: numbe
     const child = spawn(cli.executable, [...cli.prefix, ...args], {
       cwd, env, shell: false, windowsHide: true, detached: !windows,
     });
-    const result: ProcessResult = { code: null, stdout: '', stderr: '', timedOut: false, spawnFailed: false };
+    let termination: Promise<void> | undefined;
+    const abort = () => { if (child.pid) termination ??= killTree(child.pid); };
     const timer = setTimeout(() => {
       result.timedOut = true;
-      if (child.pid) killTree(child.pid);
+      abort();
     }, timeout);
+    signal?.addEventListener('abort', abort, { once: true });
 
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => { result.stdout += chunk; });
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => { result.stderr += chunk; });
     child.on('error', () => { result.spawnFailed = true; });
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
       result.code = code;
+      await termination;
       resolveResult(result);
     });
     child.stdin.on('error', () => {});
@@ -94,12 +109,12 @@ export abstract class CliLlmProvider implements LlmProvider {
   protected abstract checkLogin(result: ProcessResult): boolean;
   protected abstract readonly loginArgs: string[];
 
-  async execute(request: LlmRequest): Promise<RawOutput> {
+  async execute(request: LlmRequest, signal?: AbortSignal): Promise<RawOutput> {
     const cwd = await mkdtemp(join(tmpdir(), 'shortus-judge-'));
     try {
       const cli = resolveCli(this.name);
       const args = await this.buildCommand(request, cwd);
-      const result = await subprocess(cli, args, cwd, request.timeoutMs, request.prompt);
+      const result = await subprocess(cli, args, cwd, request.timeoutMs, request.prompt, signal);
       if (result.timedOut || result.spawnFailed || result.code !== 0) {
         return {
           text: [result.stdout, result.stderr].filter(Boolean).join('\n') || null,
@@ -113,7 +128,7 @@ export abstract class CliLlmProvider implements LlmProvider {
     }
   }
 
-  async status(): Promise<ProviderStatus> {
+  async status(signal?: AbortSignal): Promise<ProviderStatus> {
     const status: ProviderStatus = {
       provider: this.id,
       default_model: this.defaultModel,
@@ -125,12 +140,12 @@ export abstract class CliLlmProvider implements LlmProvider {
     const cwd = await mkdtemp(join(tmpdir(), 'shortus-health-'));
     try {
       const cli = resolveCli(this.name);
-      const version = await subprocess(cli, ['--version'], cwd, 5000);
+      const version = await subprocess(cli, ['--version'], cwd, 5000, '', signal);
       if (version.timedOut || version.code !== 0) return status;
       status.installed = true;
       const line = (version.stdout || version.stderr).trim().split(/\r?\n/)[0];
       status.version = line || null;
-      const login = await subprocess(cli, this.loginArgs, cwd, 5000);
+      const login = await subprocess(cli, this.loginArgs, cwd, 5000, '', signal);
       status.logged_in = !login.timedOut && this.checkLogin(login);
       status.error_code = status.logged_in ? null : 'llm_unavailable';
       return status;

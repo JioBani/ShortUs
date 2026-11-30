@@ -10,8 +10,9 @@ class RateLimits {
   private readonly all: number[] = [];
   private readonly create: number[] = [];
 
-  async acquire(isCreate: boolean, deadline: number) {
+  async acquire(isCreate: boolean, deadline: number, signal?: AbortSignal) {
     for (;;) {
+      signal?.throwIfAborted();
       const now = Date.now();
       for (const timestamps of [this.all, this.create]) {
         while (timestamps.length && timestamps[0] <= now - windowMs) timestamps.shift();
@@ -24,7 +25,7 @@ class RateLimits {
         if (isCreate) this.create.push(now);
         return;
       }
-      await delay(allowedAt - now);
+      await delay(allowedAt - now, undefined, { signal });
     }
   }
 }
@@ -72,13 +73,13 @@ export function quotaExhausted(error: ShortusHttpError) {
 export class ShortusClient {
   private readonly limits = new RateLimits();
 
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
+  constructor(private readonly fetchImpl: typeof fetch = fetch, private readonly signal?: AbortSignal) {}
 
   async request(path: string, key: string, options: { body?: unknown; jobId?: string; deadline?: number } = {}) {
     const isCreate = options.body !== undefined;
     const deadline = options.deadline ?? Date.now() + 90_000;
     for (let attempt = 0; ; attempt++) {
-      await this.limits.acquire(isCreate, deadline);
+      await this.limits.acquire(isCreate, deadline, this.signal);
       const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
       if (isCreate) {
         headers['Content-Type'] = 'application/json';
@@ -88,18 +89,20 @@ export class ShortusClient {
       let retryAfter: string | null = null;
       let error: ShortusHttpError;
       try {
+        const timeout = AbortSignal.timeout(Math.max(1, Math.min(requestTimeout, deadline - Date.now())));
         const response = await this.fetchImpl(new URL(path, origin), {
           method: isCreate ? 'POST' : 'GET',
           headers,
           body: isCreate ? JSON.stringify(options.body) : undefined,
           redirect: 'error',
-          signal: AbortSignal.timeout(Math.max(1, Math.min(requestTimeout, deadline - Date.now()))),
+          signal: this.signal ? AbortSignal.any([timeout, this.signal]) : timeout,
         });
         const upstream = safeResponse(await response.text(), key);
         if (response.ok) return upstream;
         error = new ShortusHttpError(response.status, upstream);
         retryAfter = response.headers.get('Retry-After');
       } catch (cause) {
+        this.signal?.throwIfAborted();
         error = new ShortusHttpError(null, null, cause instanceof Error && cause.name === 'TimeoutError');
       }
 
@@ -111,7 +114,7 @@ export class ShortusClient {
         if (options.deadline) throw new ShortusHttpError(error.status, error.upstream, true);
         throw error;
       }
-      await delay(wait);
+      await delay(wait, undefined, { signal: this.signal });
     }
   }
 }

@@ -53,7 +53,7 @@ function formatError(error: ShortusHttpError): CollectionError {
 }
 
 export class ShortusService {
-  constructor(private readonly client: ShortusClient, private key = '') {}
+  constructor(private readonly client: ShortusClient, private key = '', private readonly signal?: AbortSignal) {}
 
   async status() {
     const key = this.key;
@@ -181,7 +181,7 @@ export class ShortusService {
         throw new CollectionError('shortus_generation_failed', '쇼더스 대본 생성이 실패했습니다.', null, latest);
       }
       const seconds = asCount(result.poll_after_seconds);
-      await delay(Math.max(0, Math.min(deadline - Date.now(), 1000 * (seconds || 5))));
+      await delay(Math.max(0, Math.min(deadline - Date.now(), 1000 * (seconds || 5))), undefined, { signal: this.signal });
     }
     throw new CollectionError('shortus_timeout', '3분 안에 대본 생성이 끝나지 않았습니다.', null, latest);
   }

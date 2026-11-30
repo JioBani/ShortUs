@@ -1,10 +1,14 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const { DataSource } = require('typeorm');
 const { createApp } = require('../dist/app');
 const { makeDatabase } = require('../dist/db/database');
+const { CodexProvider } = require('../dist/llm/providers/codex.provider');
 const fixture = require('./fixtures/shortus-script.json');
 
 test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout: 30_000 }, async () => {
@@ -13,6 +17,11 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
   await admin.initialize();
   await admin.query('CREATE DATABASE ' + name);
   let app;
+  let cliPids = [];
+  const fixtureDir = await mkdtemp(join(tmpdir(), 'judge-cli-test-'));
+  const pidsFile = join(fixtureDir, 'pids.json');
+  const cliPath = process.env.CODEX_CLI_PATH;
+  const cliPidsPath = process.env.JUDGE_TEST_CLI_PIDS;
 
   const createRequests = [];
   let polls = 0;
@@ -87,8 +96,24 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.fail('Job did not reach a terminal state');
   }
 
+  async function living(pid) {
+    try {
+      process.kill(pid, 0);
+      if (process.platform === 'linux') {
+        const status = await readFile('/proc/' + pid + '/stat', 'utf8');
+        if (status.split(') ').at(-1).startsWith('Z ')) return false;
+      }
+      return true;
+    } catch (error) {
+      if (error.code === 'ESRCH' || error.code === 'ENOENT') return false;
+      throw error;
+    }
+  }
+
   try {
     await start('dev');
+    const pendingSchema = await db.driver.createSchemaBuilder().log();
+    assert.deepEqual(pendingSchema.upQueries.map(query => query.query), [], 'entity metadata differs from the migrations');
     const health = await http('/health/integrations');
     assert.equal(health.data.llm_required, true);
     assert.equal(health.data.shortus.credits, 50);
@@ -146,8 +171,30 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     await app.close();
     app = undefined;
 
+    process.env.CODEX_CLI_PATH = join(__dirname, 'fixtures/cli-wait.cjs');
+    process.env.JUDGE_TEST_CLI_PIDS = pidsFile;
+    await start('dev', { llmProviders: [new CodexProvider()] });
+    const active = await http('/jobs', 'POST', { input_type: 'script_json', script: fixture, source: { body } });
+    assert.equal(active.status, 202);
+    for (let i = 0; i < 50 && !cliPids.length; i++) {
+      cliPids = await readFile(pidsFile, 'utf8').then(JSON.parse, error => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      });
+      if (!cliPids.length) await delay(100);
+    }
+    assert.equal(cliPids.length, 2);
+    assert.deepEqual(await Promise.all(cliPids.map(living)), [true, true]);
+    assert.equal((await http('/jobs/' + active.data.job_id)).data.status, 'judging');
+    await app.close();
+    app = undefined;
+    assert.deepEqual(await Promise.all(cliPids.map(living)), [false, false]);
+    cliPids = [];
+
     await start('default', { llmProviders: [{ ...provider, status: async () => status(false) }], shortusKey: '' });
     assert.equal((await http('/jobs/' + queued.id)).data.failure_code, 'interrupted');
+    const stopped = (await http('/jobs/' + active.data.job_id)).data;
+    assert.deepEqual([stopped.status, stopped.failure_code, stopped.evaluation_id], ['failed', 'interrupted', null]);
     const next = await http('/jobs', 'POST', { input_type: 'script_json', script: fixture });
     assert.equal((await settled(next.data.job_id)).status, 'done');
     const blank = (await http('/jobs/' + next.data.job_id + '/result')).data;
@@ -158,6 +205,12 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal(llmExecutions, 2);
   } finally {
     if (app) await app.close();
+    for (const pid of cliPids) if (await living(pid)) process.kill(pid, 'SIGKILL');
+    if (cliPath === undefined) delete process.env.CODEX_CLI_PATH;
+    else process.env.CODEX_CLI_PATH = cliPath;
+    if (cliPidsPath === undefined) delete process.env.JUDGE_TEST_CLI_PIDS;
+    else process.env.JUDGE_TEST_CLI_PIDS = cliPidsPath;
+    await rm(fixtureDir, { recursive: true, force: true });
     await admin.query('DROP DATABASE ' + name);
     await admin.destroy();
   }
