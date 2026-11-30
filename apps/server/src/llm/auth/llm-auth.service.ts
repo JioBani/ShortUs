@@ -13,7 +13,6 @@ export interface ConnectSession {
   method: ConnectMethod;
   verification_url: string | null;
   user_code: string | null;
-  command: string | null;
   expires_at: string;
   error_code: SessionError | null;
 }
@@ -78,7 +77,7 @@ export class LlmAuthService {
     const expires = new Date(Date.now() + auth.limitMs).toISOString();
     const session: ConnectSession = {
       provider: id, state: 'starting', method: auth.method,
-      verification_url: null, user_code: null, command: null, expires_at: expires, error_code: null,
+      verification_url: null, user_code: null, expires_at: expires, error_code: null,
     };
     const candidate = auth.profile.begin(expires);
     const controller = new AbortController();
@@ -158,14 +157,14 @@ export class LlmAuthService {
   ) {
     const signal = handle.controller.signal;
     try {
-      const saved = await auth.login(candidate, signal, (fields: WaitingFields) => {
+      await auth.login(candidate, signal, (fields: WaitingFields) => {
         if (signal.aborted) return;
         this.transition(session, 'waiting');
         Object.assign(session, fields);
       });
       signal.throwIfAborted();
       this.transition(session, 'verifying');
-      if (!saved) await auth.verify(candidate, signal);
+      await auth.verify(candidate, signal);
       signal.throwIfAborted();
       auth.profile.promote(candidate);
       this.transition(session, 'connected');
@@ -182,7 +181,7 @@ export class LlmAuthService {
   private transition(session: ConnectSession, state: SessionState, code: SessionError | null = null) {
     session.state = state;
     session.error_code = code;
-    session.verification_url = session.user_code = session.command = null;
+    session.verification_url = session.user_code = null;
   }
 
   private changed(id: string) {

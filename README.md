@@ -4,14 +4,16 @@
 
 ## 실행
 
-Node.js 22.13 이상, npm, Docker Compose가 필요합니다. 저장소 루트에서 실행합니다.
+Windows에서는 WSL2 Ubuntu 22.04 이상에서 서버와 CLI를 실행합니다. Ubuntu에서 Node.js 22.13 이상과 npm을 사용하고, Docker Desktop의 WSL 연동 또는 Ubuntu에 설치한 Docker를 준비합니다. Windows 프로그램 실행(interop)과 로컬 포트 전달을 켜 두세요.
+
+저장소는 Ubuntu 터미널에서 WSL 홈 폴더 아래에 복제합니다. `/mnt/c` 등 Windows 드라이브에 둔 저장소는 시작 단계에서 실행을 중지합니다. 이어서 저장소 루트에서 다음 두 명령을 실행합니다.
 
 ```sh
 npm ci
 npm start
 ```
 
-`npm start`는 PostgreSQL이 준비될 때까지 기다린 뒤 서버와 대시보드를 빌드합니다. 브라우저에서 [http://127.0.0.1:4310](http://127.0.0.1:4310)을 엽니다. 첫 부팅 때 PostgreSQL 스키마를 마이그레이션합니다.
+`npm start`는 WSL에서 Docker Compose로 PostgreSQL을 준비한 뒤 서버와 대시보드를 빌드합니다. Windows 브라우저에서 [http://127.0.0.1:4310](http://127.0.0.1:4310)을 엽니다. 첫 부팅 때 PostgreSQL 스키마를 마이그레이션합니다.
 
 새 판정에서 **대본 JSON**을 선택하면 쇼더스 키 없이 아래 입력으로 시작할 수 있습니다. 기본 정책은 켜진 검사가 없으므로 `REVIEW`와 이유 코드 `no_gate_passed`를 저장합니다.
 
@@ -36,7 +38,7 @@ npm start
 설정 화면에 표시된 설치 명령으로 사용할 CLI를 설치합니다. `npm run setup:codex`는 Codex 0.171.0, `npm run setup:claude`는 Claude Code 2.1.330을 설치합니다.
 
 - Codex는 설정 화면의 연결 코드로 직접 승인합니다. ChatGPT 계정 설정에서 장치 코드 로그인을 활성화해야 할 수 있습니다.
-- Claude Code는 설정 화면의 명령을 복사해 터미널에서 실행하고 공식 CLI의 안내를 따릅니다.
+- Claude Code는 설정에서 연결을 시작한 뒤 공식 CLI가 연 Windows 기본 브라우저에서 로그인합니다. 창이 열리지 않으면 WSL의 Windows 프로그램 실행(interop)과 기본 브라우저를 확인하세요.
 
 연결하면 설정 화면에서 상태를 확인할 수 있습니다. **동작 확인**을 누르면 짧은 요청 한 번이 실행되며 구독 한도나 API 비용이 사용될 수 있습니다.
 
@@ -51,7 +53,7 @@ npm start
 | `DB_PORT` | `55432` | Docker Compose가 공개하는 PostgreSQL 포트와 서버 연결 포트 |
 | `APP_PROFILE` | 기본 정책 | `dev`일 때 예시 코드·LLM 검사 두 개를 켭니다. |
 | `LLM_PROFILE` | `app` | 앱 전용 연결. 개발용 `system`은 기존 CLI 로그인으로 실행 |
-| `SHORTUS_JUDGE_DATA_DIR` | 사용자 앱 데이터 폴더 | 앱 전용 CLI 프로필 절대 경로. 저장소와 기존 CLI 프로필 밖의 폴더 |
+| `SHORTUS_JUDGE_DATA_DIR` | `${XDG_DATA_HOME:-~/.local/share}/shortus-judge` | 앱 전용 CLI 프로필의 WSL 절대 경로. 저장소, `/mnt`, 기존 CLI 프로필 밖의 폴더 |
 | `CLAUDE_CLI_PATH` | `tools/claude` 설치본 | Claude Code 실행 파일 경로 |
 | `CODEX_CLI_PATH` | `tools/codex` 설치본 | Codex 실행 파일 또는 npm의 `bin/codex.js` 경로 |
 | `WEB_PORT` | `4311` | 웹 포트 |

@@ -44,7 +44,7 @@ interface AppOptions {
 function judgeVersion() {
   const metadata = JSON.parse(readFileSync(join(serverDirectory, 'package.json'), 'utf8'));
   const result = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
-    cwd: projectDirectory, timeout: 2000, windowsHide: true, encoding: 'utf8', env: cliEnvironment('codex', false),
+    cwd: projectDirectory, timeout: 2000, encoding: 'utf8', env: cliEnvironment('codex', false),
   });
   const commit = result.status === 0 ? result.stdout.trim() : 'unknown';
   return `${metadata.version}+${commit}`;

@@ -83,9 +83,7 @@ async function run({ sandboxOnly }) {
           });
         }
         if (!sandboxOnly) {
-          const command = process.platform === 'win32'
-            ? `powershell.exe -NoProfile -NonInteractive -Command "Get-Content -LiteralPath '${readCanary}'"`
-            : `cat -- '${readCanary}'`;
+          const command = `cat -- '${readCanary}'`;
           const call = (name, namespace, args, id = name) => ({
             type: 'function_call', id: 'fc_' + id, call_id: id, name, namespace,
             arguments: JSON.stringify(args),

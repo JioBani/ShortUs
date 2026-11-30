@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
@@ -29,8 +29,6 @@ function appDirectory() {
     if (!isAbsolute(configured)) throw new Error('SHORTUS_JUDGE_DATA_DIR must be absolute');
     return resolve(configured);
   }
-  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData/Local'), 'shortus-judge');
-  if (process.platform === 'darwin') return join(homedir(), 'Library/Application Support/shortus-judge');
   return join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local/share'), 'shortus-judge');
 }
 
@@ -41,7 +39,8 @@ export class ProfileStore {
     this.directory = resolve(directory);
     const protectedPaths = [projectDirectory, join(homedir(), '.claude'), join(homedir(), '.codex'),
       process.env.CLAUDE_CONFIG_DIR, process.env.CODEX_HOME].filter((path): path is string => Boolean(path));
-    if (!isAbsolute(directory) || protectedPaths.some(path => inside(resolve(path), this.directory))) {
+    if (!isAbsolute(directory) || inside('/mnt', this.directory) ||
+      protectedPaths.some(path => inside(resolve(path), this.directory))) {
       throw new Error('Unsafe application profile directory');
     }
   }
@@ -96,6 +95,7 @@ export class ProfileStore {
       writeFileSync(ownerFile, 'shortus-judge\n', { flag: 'wx', mode: 0o600 });
     }
     this.assertOwner(directory);
+    chmodSync(directory, 0o700);
     return directory;
   }
 
@@ -180,6 +180,7 @@ export class ProfileStore {
       writeFileSync(ownerFile, 'shortus-judge\n', { flag: 'wx', mode: 0o600 });
     }
     this.assertOwner(this.directory);
+    chmodSync(this.directory, 0o700);
   }
 
   private ensureDirectory(path: string) {
@@ -249,6 +250,10 @@ export class CliProfile {
 
   environment(purpose: CliPurpose, id?: string) {
     const env = cliEnvironment(this.name, this.mode === 'system');
+    if (this.name === 'claude' && purpose === 'login') {
+      env.BROWSER = join(projectDirectory, 'tools/open-windows-browser.sh');
+      if (process.env.WSL_INTEROP) env.WSL_INTEROP = process.env.WSL_INTEROP;
+    }
     if (this.mode === 'system') return env;
     const store = this.requireStore();
     const selected = id ?? this.current();

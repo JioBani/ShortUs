@@ -33,7 +33,7 @@ function execute(args, cwd, env) {
   return new Promise((result, reject) => {
     const cli = resolveCli('claude');
     assert.ok(cli, 'Install the repository-pinned Claude Code CLI first.');
-    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, env, shell: false, windowsHide: true, timeout: 15000 });
+    const child = spawn(cli.executable, [...cli.prefix, ...args], { cwd, env, shell: false, timeout: 15000 });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
@@ -51,9 +51,7 @@ async function run() {
   const profile = join(scratch, 'profile');
   const file = join(scratch, 'read-canary.txt');
   const marker = randomUUID();
-  const command = process.platform === 'win32'
-    ? 'powershell.exe -NoProfile -NonInteractive -Command "Get-Content -LiteralPath \'' + file.replaceAll("'", "''") + '\'"'
-    : "cat -- '" + file.replaceAll("'", "'\\''") + "'";
+  const command = "cat -- '" + file.replaceAll("'", "'\\''") + "'";
   const calls = [
     { name: 'Read', input: { file_path: file } },
     { name: 'Grep', input: { path: file, pattern: '.' } },
@@ -99,7 +97,7 @@ async function run() {
     assert.deepEqual(await readdir(cwd), []);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const env = Object.fromEntries(
-      ['PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR']
+      ['PATH', 'HOME', 'TMPDIR']
         .filter(name => process.env[name] !== undefined).map(name => [name, process.env[name]]),
     );
     env.CLAUDE_CONFIG_DIR = profile;

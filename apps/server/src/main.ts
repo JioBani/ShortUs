@@ -1,7 +1,18 @@
 import { createApp } from './app';
-import { loadEnvironment, readPort } from './config';
+import { join } from 'node:path';
+import { loadEnvironment, projectDirectory, readPort } from './config';
 
 async function main() {
+  const { checkHost } = require(join(projectDirectory, 'tools/check-host.cjs')) as {
+    checkHost(): { error?: string; warning?: string };
+  };
+  const { error, warning } = checkHost();
+  if (error) {
+    console.error(error);
+    process.exitCode = 1;
+    return;
+  }
+  if (warning) console.warn(warning);
   loadEnvironment();
   const port = readPort('SERVER_PORT', 4310);
   const app = await createApp();

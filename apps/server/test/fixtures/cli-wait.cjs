@@ -8,7 +8,7 @@ if (process.argv.includes('--version')) {
   console.log('Logged in to test CLI');
 } else {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-    stdio: 'ignore', windowsHide: true,
+    stdio: 'ignore',
   });
   const pidsPath = join(__dirname, 'pids.json');
   writeFileSync(pidsPath + '.tmp', JSON.stringify([process.pid, child.pid]));

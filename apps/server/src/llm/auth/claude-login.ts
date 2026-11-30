@@ -20,7 +20,7 @@ async function main() {
   try {
     const child = spawn(cli.executable, [...cli.prefix, 'auth', 'login', '--claudeai'], {
       cwd, env: profile.environment('login', pending.id), stdio: 'inherit', shell: false,
-      detached: process.platform !== 'win32',
+      detached: true,
     });
     let ending: Promise<void> | undefined;
     const stop = () => {

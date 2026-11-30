@@ -8,7 +8,7 @@ import { killTree, resolveCli } from '../providers/cli-llm-provider';
 import type { CliProfile } from './cli-profile';
 
 export class ConnectFailure extends Error {
-  constructor(readonly code: 'device_code_disabled' | 'rejected' | 'login_not_saved' | 'process_error') {
+  constructor(readonly code: 'device_code_disabled' | 'browser_unavailable' | 'rejected' | 'login_not_saved' | 'process_error') {
     super(code);
   }
 }
@@ -39,7 +39,7 @@ export async function codexDeviceLogin(
     const running = spawn(cli.executable, [...cli.prefix,
       '-c', 'cli_auth_credentials_store="file"', '-c', 'mcp_servers={}', 'app-server',
     ], {
-      cwd, env: profile.environment('login', id), shell: false, windowsHide: true, detached: process.platform !== 'win32',
+      cwd, env: profile.environment('login', id), shell: false, detached: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     child = running;

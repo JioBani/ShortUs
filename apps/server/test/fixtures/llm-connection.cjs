@@ -20,7 +20,7 @@ if (args.includes('--version')) {
   else console.error(loggedIn ? 'Logged in using ChatGPT' : 'Not logged in');
   process.exitCode = loggedIn ? 0 : 1;
 } else if (args.includes('app-server')) {
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
   writeFileSync(join(profile, 'pids.fixture.json'), JSON.stringify([process.pid, child.pid]));
   let approval;
   createInterface({ input: process.stdin }).on('line', line => {
@@ -47,12 +47,23 @@ if (args.includes('--version')) {
     }
   });
 } else if (args.includes('auth') && args.includes('login')) {
+  if (process.env.ANTHROPIC_API_KEY || !process.env.BROWSER?.endsWith('/tools/open-windows-browser.sh')
+    || !args.includes('--claudeai')) process.exit(91);
+  process.stdin.once('data', () => process.exit(92));
+  process.stdin.once('end', () => process.exit(93));
+  process.stdin.resume();
+  console.log('https://example.invalid/fixture-browser-sign-in');
+  console.error('FIXTURE-BROWSER-CONFIDENTIAL');
   if (settings.claude === 'wait') {
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
     writeFileSync(join(profile, 'pids.fixture.json'), JSON.stringify([process.pid, child.pid]));
     setInterval(() => {}, 1000);
   } else {
-    writeFileSync(connected, 'fixture');
+    setTimeout(() => {
+      if (settings.claude === 'reject') process.exit(2);
+      if (settings.claude !== 'not_saved') writeFileSync(connected, 'fixture');
+      process.exit(0);
+    }, settings.delay ?? 450);
   }
 } else {
   let prompt = '';

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } = require('node:fs/promises');
+const { chmod, copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
@@ -9,6 +9,8 @@ const { DataSource } = require('typeorm');
 const { createApp } = require('../dist/app');
 const { makeDatabase } = require('../dist/db/database');
 const { CliProfile, ProfileStore } = require('../dist/llm/auth/cli-profile');
+const { LlmAuthService } = require('../dist/llm/auth/llm-auth.service');
+const { wslBrowserAvailable } = require('../dist/llm/auth/claude-browser');
 
 async function processRunning(pid) {
   try {
@@ -43,7 +45,7 @@ test('profile removal checks ownership, path, links and active selection', async
       await writeFile(join(outside, '.shortus-judge-profile'), 'shortus-judge\n');
       await writeFile(join(outside, 'safe.txt'), 'fixture');
       const linkedId = randomUUID();
-      await symlink(outside, join(store.directory, 'codex', linkedId), process.platform === 'win32' ? 'junction' : 'dir');
+      await symlink(outside, join(store.directory, 'codex', linkedId), 'dir');
       const unmarkedId = randomUUID();
       await mkdir(join(store.directory, 'codex', unmarkedId));
       assert.equal(await store.remove('codex', unmarkedId), false);
@@ -72,6 +74,7 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
   const overrides = {
     LLM_PROFILE: 'app', CODEX_CLI_PATH: binary, CLAUDE_CLI_PATH: binary,
     OPENAI_API_KEY: openAiKey, ANTHROPIC_API_KEY: claudeKey,
+    PATH: process.env.PATH ?? '/usr/bin:/bin', BROWSER: 'untrusted-fixture-browser',
     CODEX_HOME: join(scratch, 'old-codex'), CLAUDE_CONFIG_DIR: join(scratch, 'old-claude'),
   };
   const original = Object.fromEntries(Object.keys(overrides).map(name => [name, process.env[name]]));
@@ -111,6 +114,34 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     return new ProfileStore(data);
   }
 
+  async function waitForClaudeCleanup() {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      if ((await lookup('claude-code')).state !== 'connecting') return;
+      await delay(50);
+    }
+    assert.fail('Claude connection did not finish cleaning up');
+  }
+
+  async function startClaudeWait() {
+    assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
+    const session = await until('claude-code', 'waiting');
+    assert.equal(session.data.method, 'browser');
+    assert.equal(Object.hasOwn(session.data, 'command'), false);
+    assert.equal(session.data.verification_url, null);
+    assert.equal(session.data.user_code, null);
+    const { id } = store().select('claude').pending;
+    const pidFile = join(data, 'claude', id, 'pids.fixture.json');
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        return JSON.parse(await readFile(pidFile, 'utf8'));
+      } catch (error) {
+        if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
+        await delay(25);
+      }
+    }
+    assert.fail('Claude child process did not start');
+  }
+
   const codex = '/settings/llm/codex';
   const claude = '/settings/llm/claude-code';
   try {
@@ -120,7 +151,7 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.deepEqual((await lookup('codex')).methods, ['device_code']);
     assert.equal((await lookup('codex')).state, 'disconnected');
     assert.equal(Object.hasOwn(await lookup('codex'), 'auth_mode'), false);
-    assert.deepEqual((await lookup('claude-code')).methods, ['terminal']);
+    assert.deepEqual((await lookup('claude-code')).methods, ['browser']);
     assert.equal((await lookup('claude-code')).state, 'disconnected');
     for (const provider of [codex, claude]) {
       assert.equal((await call(provider + '/api-key', 'PUT', { api_key: 'fixture-only' })).status, 404);
@@ -169,11 +200,35 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.equal(store().select('codex').current, undefined);
     await assert.rejects(readFile(join(data, 'codex', committed, 'connected.fixture')), { code: 'ENOENT' });
 
+    process.env.PATH = '/usr/bin:/bin';
     assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
-    assert.match((await until('claude-code', 'waiting')).data.command, /npm --prefix ".+" run login:claude$/);
-    const claudeProfile = store().select('claude').pending.id;
-    await writeFile(join(data, 'claude', claudeProfile, 'connected.fixture'), 'fixture');
-    await until('claude-code', 'connected');
+    assert.equal((await until('claude-code', 'failed')).data.error_code, 'browser_unavailable');
+    await waitForClaudeCleanup();
+    const fakeBridge = join(scratch, 'rundll32.exe');
+    await writeFile(fakeBridge, '#!/bin/sh\nexit 99\n');
+    await chmod(fakeBridge, 0o700);
+    process.env.PATH = scratch + ':' + overrides.PATH;
+    const browser = join(__dirname, '../../../tools/open-windows-browser.sh');
+    if (!wslBrowserAvailable({ BROWSER: browser, PATH: process.env.PATH })) {
+      if (/microsoft.*wsl2/i.test(require('node:os').release())) assert.fail('WSL browser prerequisites are missing');
+      return;
+    }
+    for (const [scenario, reason] of [['reject', 'process_error'], ['not_saved', 'login_not_saved']]) {
+      await writeFile(settings, JSON.stringify({ claude: scenario }));
+      assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
+      const failed = (await until('claude-code', 'failed')).data;
+      assert.equal(failed.error_code, reason);
+      assert.equal(failed.verification_url, null);
+      assert.equal(failed.user_code, null);
+      assert.equal(JSON.stringify(failed).includes('FIXTURE-BROWSER-CONFIDENTIAL'), false);
+      await waitForClaudeCleanup();
+    }
+    await writeFile(settings, '{"claude":"approve"}');
+    assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
+    const claudeConnection = (await until('claude-code', 'connected')).data;
+    assert.equal(claudeConnection.verification_url, null);
+    assert.equal(claudeConnection.user_code, null);
+    assert.ok(store().select('claude').current);
     assert.equal((await lookup('claude-code')).verified_at, null);
     assert.equal((await lookup('claude-code')).state, 'connected');
     assert.equal((await call(claude + '/test', 'POST', {})).data.ok, true);
@@ -193,12 +248,28 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.equal((await call(claude + '/connection', 'DELETE')).status, 204);
     assert.equal((await lookup('claude-code')).state, 'disconnected');
 
-    assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
-    assert.match((await until('claude-code', 'waiting')).data.command, /npm --prefix ".+" run login:claude$/);
-    assert.ok(store().select('claude').pending);
+    await writeFile(settings, '{"claude":"wait"}');
+    const cancelPids = await startClaudeWait();
+    assert.deepEqual(await Promise.all(cancelPids.map(processRunning)), [true, true]);
+    assert.equal((await call(claude + '/connect', 'DELETE')).status, 204);
+    assert.equal((await until('claude-code', 'canceled')).data.user_code, null);
+    assert.deepEqual(await Promise.all(cancelPids.map(processRunning)), [false, false]);
+
+    const claudeAuth = app.get(LlmAuthService).auth.get('claude-code');
+    const originalLimit = claudeAuth.limitMs;
+    claudeAuth.limitMs = 1400;
+    const expiringPids = await startClaudeWait();
+    assert.equal((await until('claude-code', 'expired')).data.error_code, 'expired');
+    await waitForClaudeCleanup();
+    assert.equal(store().select('claude').pending, undefined);
+    assert.deepEqual(await Promise.all(expiringPids.map(processRunning)), [false, false]);
+    claudeAuth.limitMs = originalLimit;
+
+    const shutdownPids = await startClaudeWait();
     await app.close();
     app = undefined;
     assert.equal(store().select('claude').pending, undefined);
+    assert.deepEqual(await Promise.all(shutdownPids.map(processRunning)), [false, false]);
     await start('system');
     assert.deepEqual((await lookup('codex')).methods, []);
     assert.equal((await lookup('codex')).profile, 'system');
