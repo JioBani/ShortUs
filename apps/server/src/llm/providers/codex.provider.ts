@@ -44,7 +44,7 @@ export class CodexProvider extends CliLlmProvider {
     await writeFile(schema, JSON.stringify(strictSchema(request.schema)), { encoding: 'utf8', mode: 0o600 });
     return [
       '--ask-for-approval', 'never', 'exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only',
-      '--ignore-user-config', '--ignore-rules', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
+      '--ignore-user-config', '--ignore-rules', '-c', 'mcp_servers={}', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
       ...disabled.flatMap((flag) => ['--disable', flag]),
       '-m', request.model, '-c', `model_reasoning_effort=${JSON.stringify(request.effort)}`,
       '-c', `developer_instructions=${JSON.stringify(systemInstruction)}`,

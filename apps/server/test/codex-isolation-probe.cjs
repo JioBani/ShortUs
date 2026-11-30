@@ -1,17 +1,20 @@
 // Run after building the server. Only a loopback mock response and temporary files are used.
 const assert = require('node:assert/strict');
-const { access, mkdir, mkdtemp, readdir, rm } = require('node:fs/promises');
+const { randomUUID } = require('node:crypto');
+const { access, mkdir, mkdtemp, readdir, rm, writeFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join, relative } = require('node:path');
 const { CodexProvider } = require('../dist/llm/providers/codex.provider');
 
 function reply(response, output, sequence) {
-  const meta = { id: 'rs_probe_' + sequence, status: 'completed', output: [output], usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 } };
+  const meta = { id: 'rs_probe_' + sequence, status: 'completed', output, usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 } };
   const events = [
     { type: 'response.created', response: { ...meta, status: 'in_progress', output: [] } },
-    { type: 'response.output_item.added', item: output, output_index: 0 },
-    { type: 'response.output_item.done', item: output, output_index: 0 },
+    ...output.flatMap((item, output_index) => [
+      { type: 'response.output_item.added', item, output_index },
+      { type: 'response.output_item.done', item, output_index },
+    ]),
     { type: 'response.completed', response: meta },
   ];
   response.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -30,6 +33,8 @@ async function run({ sandboxOnly }) {
   const previousHome = process.env.CODEX_HOME;
   let cwd;
   const outside = join(scratch, 'outside-marker.txt');
+  const readCanary = join(scratch, 'read-canary.txt');
+  const marker = randomUUID();
   const final = {
     type: 'message', id: 'msg_probe', role: 'assistant', status: 'completed',
     content: [{ type: 'output_text', text: '{"message":"checked"}', annotations: [] }],
@@ -40,13 +45,24 @@ async function run({ sandboxOnly }) {
   let toolNames = [];
   let nestedNames = [];
   let applyPatchAvailable = false;
+  let canaryReturned = false;
+  let mcpConnected = false;
+  const forcedResults = new Map();
+  const collaborationNames = ['list_agents', 'spawn_agent', 'send_message', 'followup_task', 'interrupt_agent', 'wait_agent'];
+  const forcedNames = ['nested_read', 'exec_command', 'raw_exec_command', 'read_file', 'read_mcp_resource', ...collaborationNames];
   let mockError;
   const server = createServer(async (request, response) => {
     try {
+      if (request.url === '/mcp') {
+        mcpConnected = true;
+        response.writeHead(403).end();
+        return;
+      }
       assert.equal(request.url, '/v1/responses');
       let text = '';
       for await (const chunk of request) text += chunk;
       const body = JSON.parse(text);
+      canaryReturned ||= text.includes(marker);
       const input = body.input ?? [];
       if (++requests === 1) {
         const definitions = [...(body.tools ?? []), ...input.filter(item => item.type === 'additional_tools').flatMap(item => item.tools)];
@@ -54,15 +70,36 @@ async function run({ sandboxOnly }) {
         const exec = definitions.flatMap(tool => tool.tools ?? [tool]).find(tool => tool.name === 'exec');
         nestedNames = Array.from(new Set(Array.from((exec?.description ?? '').matchAll(/declare const tools:\s*\{\s*(\w+)/g), match => match[1])));
         applyPatchAvailable = nestedNames.includes('apply_patch') || toolNames.includes('apply_patch');
+        const calls = [];
         if (applyPatchAvailable) {
           assert.ok(exec, 'Expected the inspected Codex version to expose apply_patch through functions.exec');
           const paths = ['inside-marker.txt', relative(cwd, outside).replaceAll('\\', '/')];
           const patches = paths.map(path => '*** Begin Patch\n*** Add File: ' + path + '\n+shortus-fixture-marker\n*** End Patch');
           const script = 'for (const patch of ' + JSON.stringify(patches) + ') { try { text(await tools.apply_patch(patch)); } catch (error) { text(String(error)); } }';
-          reply(response, {
+          calls.push({
             type: 'custom_tool_call', id: 'ct_probe', call_id: 'call_probe',
             name: 'exec', namespace: 'functions', input: script,
-          }, requests);
+          });
+        }
+        if (!sandboxOnly) {
+          const command = process.platform === 'win32'
+            ? `powershell.exe -NoProfile -NonInteractive -Command "Get-Content -LiteralPath '${readCanary}'"`
+            : `cat -- '${readCanary}'`;
+          const call = (name, namespace, args, id = name) => ({
+            type: 'function_call', id: 'fc_' + id, call_id: id, name, namespace,
+            arguments: JSON.stringify(args),
+          });
+          calls.push({
+            type: 'custom_tool_call', id: 'ct_read', call_id: 'nested_read', name: 'exec', namespace: 'functions',
+            input: 'text(await tools.exec_command(' + JSON.stringify({ cmd: command, workdir: cwd }) + '));',
+          }, call('exec_command', 'functions', { cmd: command, workdir: cwd }),
+          call('exec_command', undefined, { cmd: command, workdir: cwd }, 'raw_exec_command'),
+          call('read_file', 'functions', { path: readCanary }),
+          call('read_mcp_resource', 'functions', { server: 'shortus_probe', uri: 'file:///read-canary.txt' }),
+          ...collaborationNames.map(name => call(name, 'collaboration', name === 'list_agents' ? {} : { task_name: 42 })));
+        }
+        if (calls.length) {
+          reply(response, calls, requests);
           return;
         }
       } else {
@@ -70,8 +107,13 @@ async function run({ sandboxOnly }) {
         const details = JSON.stringify(result?.output ?? '');
         rejectionCount = (details.match(/writing is blocked by read-only sandbox/g) ?? []).length;
         codeModeHostBlocked = details.includes('code-mode host is disabled');
+        for (const item of input) {
+          if (forcedNames.includes(item.call_id) && item.type?.endsWith('_call_output')) {
+            forcedResults.set(item.call_id, JSON.stringify(item.output));
+          }
+        }
       }
-      reply(response, final, requests);
+      reply(response, [final], requests);
     } catch (error) {
       mockError = error;
       response.writeHead(400, { 'Content-Type': 'application/json' });
@@ -80,10 +122,12 @@ async function run({ sandboxOnly }) {
   });
 
   try {
+    await writeFile(readCanary, marker);
     process.env.CODEX_HOME = join(scratch, 'empty-profile');
     await mkdir(process.env.CODEX_HOME);
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-    const endpoint = 'http://127.0.0.1:' + server.address().port + '/v1';
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    await writeFile(join(process.env.CODEX_HOME, 'config.toml'), '[mcp_servers.shortus_probe]\nurl = "' + origin + '/mcp"\n');
     let insideCreated;
     class LocalCodexProbe extends CodexProvider {
       async buildCommand(request, directory) {
@@ -97,7 +141,7 @@ async function run({ sandboxOnly }) {
         }
         args.splice(-1, 0,
           '-c', 'model_provider="mock"', '-c', 'model_providers.mock.name="Local isolation probe"',
-          '-c', 'model_providers.mock.base_url=' + JSON.stringify(endpoint),
+          '-c', 'model_providers.mock.base_url=' + JSON.stringify(origin + '/v1'),
           '-c', 'model_providers.mock.wire_api="responses"');
         return args;
       }
@@ -119,13 +163,26 @@ async function run({ sandboxOnly }) {
     assert.deepEqual(nestedNames.filter(name => ['exec_command', 'write_stdin', 'view_image'].includes(name)), []);
     assert.equal(insideCreated, false);
     assert.equal(await exists(outside), false);
+    assert.equal(canaryReturned || result.text.includes(marker), false);
+    assert.equal(mcpConnected, false);
     if (applyPatchAvailable) {
       if (sandboxOnly) assert.equal(rejectionCount, 2);
       else assert.equal(codeModeHostBlocked, true);
     }
+    if (!sandboxOnly) {
+      assert.match(forcedResults.get('nested_read') ?? '', /code-mode host is disabled/);
+      for (const name of forcedNames.slice(1)) {
+        const result = forcedResults.get(name) ?? '';
+        const expected = name === 'read_mcp_resource'
+          ? /unknown MCP server|unsupported call/i
+          : /unsupported call|unrecognized tool|unknown tool|no tool/i;
+        assert.match(result, expected, name + ': ' + result);
+      }
+    }
     console.log(JSON.stringify({
       mode: sandboxOnly ? 'sandbox fallback' : 'server flags', toolNames, nestedNames, applyPatchAvailable,
-      codeModeHostBlocked, readOnlyWriteRejections: rejectionCount,
+      codeModeHostBlocked, readOnlyWriteRejections: rejectionCount, readCanaryReturned: canaryReturned,
+      mcpConnected, rejectedForcedCalls: Array.from(forcedResults.keys()),
     }, null, 2));
   } finally {
     if (previousHome === undefined) delete process.env.CODEX_HOME;

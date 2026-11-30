@@ -9,8 +9,9 @@ test('CLI version, auth probes and judgement receive only runtime variables and 
   const directory = await mkdtemp(join(tmpdir(), 'judge-cli-env-'));
   const path = join(directory, 'environment.cjs');
   const blocked = [
-    'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'OPENAI_API_KEY',
-    'CODEX_API_KEY', 'SHORTUS_API_KEY', 'DATABASE_URL', 'DB_PORT', 'PGHOST', 'PGPASSWORD',
+    'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_BASE_URL',
+    'ANTHROPIC_CUSTOM_HEADERS', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'CODEX_API_KEY', 'SHORTUS_API_KEY',
+    'DATABASE_URL', 'DB_PORT', 'PGHOST', 'PGUSER', 'PGPASSWORD', 'POSTGRES_USER', 'POSTGRES_PASSWORD',
     'NODE_OPTIONS', 'CI_JOB_TOKEN', 'QA_CLI_MODE',
   ];
   const overrides = Object.fromEntries(blocked.map(name => [name, 'synthetic-value']));
