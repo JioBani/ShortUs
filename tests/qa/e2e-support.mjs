@@ -19,7 +19,7 @@ const localDb = {
   password: 'shortus_local',
 };
 const db = new pg.Pool(process.env.QA_DATABASE_URL ? { connectionString: process.env.QA_DATABASE_URL } : localDb);
-const fixture = new URL('../../research/dataset/cases/news-brief/', import.meta.url);
+const fixture = new URL('./fixtures/news-brief/', import.meta.url);
 
 export function check(condition, message) {
   assert.ok(condition, message);
@@ -102,11 +102,12 @@ export async function prepare(page, { kind, source, script, scriptId, provider =
   await page.getByLabel('LLM 공급자', { exact: true }).selectOption(provider);
 }
 
-export async function submitPrepared(page) {
+export async function submitPrepared(page, duplicate = false) {
+  const button = page.getByRole('button', { name: '판정 시작', exact: true });
   const [response] = await Promise.all([
     page.waitForResponse(response =>
       new URL(response.url()).pathname === '/api/jobs' && response.request().method() === 'POST'),
-    page.getByRole('button', { name: '판정 시작', exact: true }).click(),
+    duplicate ? button.dblclick() : button.click(),
   ]);
   const state = await response.json();
   equal(response.status(), 202, `판정 시작 실패 (HTTP ${response.status()}, ${state.error?.code ?? 'unknown'})`);

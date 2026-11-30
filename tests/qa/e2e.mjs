@@ -145,7 +145,16 @@ const scenarios = {
       check(await page.getByRole('button', { name: '판정 시작', exact: true }).isDisabled(),
         '쇼더스 키 없이 원문 입력을 시작할 수 있음');
     }
-    const result = await runJson(page, input);
+    const posts = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/jobs' && request.method() === 'POST') posts.push(1);
+    });
+    await prepare(page, { kind: '대본 JSON', ...input });
+    const id = await submitPrepared(page, true);
+    const result = await finished(page, id);
+    equal(posts.length, 1, '판정 시작 버튼을 두 번 눌러 중복 작업이 만들어짐');
+    await compareStored(result, { inputType: 'script_json', source: input.source, raw: input.script });
+    await verifyDisplayed(page, result);
     expectVerdict(result, 'REVIEW', 'no_gate_passed', []);
     equal([result.checks.length, result.llm_calls.length], [0, 0], '기본 정책에서 검사 또는 LLM 호출이 발생함');
     const list = await apiRequest('/evaluations?decision=REVIEW');
@@ -427,6 +436,51 @@ const scenarios = {
     const [{ count: after }] = await query('SELECT count(*)::int AS count FROM evaluation_job');
     equal(after, before, '사전조건 오류에서 작업이 생성됨');
     return { execution: '대역', mode, errorCode: response.body.error.code };
+  },
+
+  async 'QA-16'(page) {
+    const decision = process.env.QA_LIST_DECISION ?? 'REVIEW';
+    const selected = process.env.QA_LIST_DAY;
+    check(selected, '달력에서 검색할 날짜가 필요함');
+    await navigate(page, '판정 목록');
+    const matchesFilters = response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/evaluations' && url.searchParams.get('decision') === decision &&
+        url.searchParams.has('from') && url.searchParams.has('to');
+    };
+    const reply = page.waitForResponse(matchesFilters);
+    await page.getByLabel('결정', { exact: true }).selectOption(decision);
+    await page.getByLabel('시작일', { exact: true }).fill(selected);
+    await page.getByLabel('종료일', { exact: true }).fill(selected);
+    const listResponse = await reply;
+    const list = await listResponse.json();
+    const { searchParams } = new URL(listResponse.url());
+    const rows = await query(`
+      SELECT job_id FROM evaluation WHERE decision = $1 AND created_at >= $2 AND created_at < $3
+      ORDER BY created_at DESC
+    `, [decision, searchParams.get('from'), searchParams.get('to')]);
+    equal(list.total, rows.length, '필터된 API 목록과 DB의 전체 항목 수가 다름');
+    equal(list.items.map(item => item.job_id), rows.slice(0, list.page_size).map(row => row.job_id),
+      'API 목록의 순서 또는 첫 페이지 항목이 DB와 다름');
+    const next = page.getByRole('button', { name: '다음', exact: true });
+    await page.getByRole('table').waitFor({ state: 'visible' });
+    const firstJob = list.items[0]?.job_id;
+    check(firstJob, '선택한 조건의 기존 평가 기록이 없음');
+    let pagesChecked = 1;
+    if (list.total > list.page_size) {
+      const [second] = await Promise.all([
+        page.waitForResponse(response => matchesFilters(response) && new URL(response.url()).searchParams.get('page') === '2'),
+        next.click(),
+      ]);
+      const data = await second.json();
+      equal(data.items.map(item => item.job_id),
+        rows.slice(list.page_size, 2 * list.page_size).map(row => row.job_id), '두 번째 페이지와 DB가 다름');
+      await page.getByRole('button', { name: '이전', exact: true }).click();
+      pagesChecked += 1;
+    }
+    await page.getByRole('table').getByRole('link').and(page.locator(`a[href="#/jobs/${firstJob}/result"]`)).click();
+    await seeVerdict(page, decision);
+    return { decision, date: selected, total: list.total, pagesChecked, firstJob };
   },
 
   async 'QA-17'(page) {
