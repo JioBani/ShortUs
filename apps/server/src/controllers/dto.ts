@@ -28,7 +28,10 @@ const checkJob = ajv.compile({
     },
     {
       if: { properties: { input_type: { const: 'shortus_script_id' } } },
-      then: { properties: { shortus_script_id: { ...string, minLength: 1, maxLength: 64, pattern: '\\S' } }, required: ['shortus_script_id'] },
+      then: {
+        properties: { shortus_script_id: { ...string, minLength: 1, maxLength: 64, pattern: '\\S', not: { enum: ['.', '..'] } } },
+        required: ['shortus_script_id'],
+      },
     },
     {
       if: { properties: { input_type: { const: 'script_json' } } },

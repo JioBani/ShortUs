@@ -10,18 +10,15 @@ function strictSchema(schema: JsonSchema): JsonSchema {
   const result = { ...schema };
   if (schema.type === 'object' || schema.properties) {
     const properties = schema.properties as Record<string, JsonSchema> | undefined;
-    const required = new Set(schema.required as string[] | undefined);
     if (properties) {
-      result.properties = Object.fromEntries(Object.entries(properties).map(([name, property]) => {
-        const strict = strictSchema(property);
-        return [name, required.has(name) ? strict : { anyOf: [strict, { type: 'null' }] }];
-      }));
+      result.properties = Object.fromEntries(Object.entries(properties)
+        .map(([name, property]) => [name, strictSchema(property)]));
     }
     result.additionalProperties = false;
     result.required = Object.keys(properties ?? {});
   }
-  for (const key of ['properties', '$defs', 'definitions']) {
-    if (key === 'properties' || !schema[key]) continue;
+  for (const key of ['$defs', 'definitions']) {
+    if (!schema[key]) continue;
     result[key] = Object.fromEntries(Object.entries(schema[key] as Record<string, JsonSchema>)
       .map(([name, value]) => [name, strictSchema(value)]));
   }

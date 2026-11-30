@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { DataSource } from 'typeorm';
 import { projectDirectory, serverDirectory } from './config';
@@ -78,7 +80,15 @@ export async function createApp(options: AppOptions = {}) {
     if (!database.isInitialized) await database.initialize();
     await jobs.interruptUnfinished();
     await new PolicyVersionRepository(database).register(policy);
-    const app = await NestFactory.create(AppModule, { abortOnError: false, logger: options.logger });
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+      abortOnError: false, logger: options.logger, bodyParser: false,
+    });
+    app.use((request: IncomingMessage, response: ServerResponse, next: () => void) => {
+      if (/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(request.headers.host ?? '')) return next();
+      response.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+      response.end(JSON.stringify({ error: { code: 'invalid_input', message: '로컬 주소로 접속하세요.' } }));
+    });
+    app.useBodyParser('json', { limit: '2mb' });
     app.setGlobalPrefix('api');
     app.useGlobalFilters(new ApiErrorFilter());
     return app;

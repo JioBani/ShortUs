@@ -1,0 +1,2 @@
+apps/server/config/*.json text eol=lf
+apps/server/src/judge/calls/** text eol=lf

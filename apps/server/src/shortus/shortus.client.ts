@@ -36,15 +36,18 @@ export class ShortusHttpError extends Error {
 }
 
 function safeResponse(body: string, key: string): unknown {
-  const text = body.replaceAll(key, '[REDACTED]').toWellFormed().replaceAll('\0', '');
+  const clean = (text: string) => text.replaceAll(key, '[REDACTED]').toWellFormed().replaceAll('\0', '');
   try {
-    const value: unknown = JSON.parse(text, (_, item: unknown) => {
-      if (typeof item !== 'string') return item;
-      return item.replaceAll(key, '[REDACTED]').toWellFormed().replaceAll('\0', '');
+    const value: unknown = JSON.parse(body, (_, item: unknown) => {
+      if (typeof item === 'string') return clean(item);
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
+        return Object.fromEntries(Object.entries(item).map(([name, value]) => [clean(name), value]));
+      }
+      return item;
     });
     return value;
   } catch {
-    return text || null;
+    return clean(body) || null;
   }
 }
 

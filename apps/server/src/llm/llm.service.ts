@@ -23,7 +23,7 @@ export class LlmService implements LlmPort {
   async run(request: LlmRequest): Promise<LlmResult> {
     const provider = this.getProvider(request.provider);
     if (!provider) throw new Error('Unknown LLM provider');
-    const validate = this.validator.getSchema(request.callId) ?? this.validator.compile(request.schema);
+    const validate = this.validator.compile(request.schema);
 
     if (this.active < 2) this.active++;
     else await new Promise<void>((resolve) => this.waiting.push(resolve));

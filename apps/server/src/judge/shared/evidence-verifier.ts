@@ -4,6 +4,7 @@ const ignored = /[\p{P}\p{White_Space}]/u;
 
 export function verifySourceQuote(body: string, quote: string | null) {
   if (!quote) return null;
+  if (quote.trim() && body.includes(quote)) return quote;
   const chars = Array.from(body);
   const offsets: number[] = [];
   let normalized = '';

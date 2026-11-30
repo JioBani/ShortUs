@@ -1,0 +1,38 @@
+{
+  "id": "a770b1ca-0150-4daa-ad73-7131a44acd85",
+  "text_source_id": "9b7fae89-58d8-4871-a1ea-cab8a1998af4",
+  "status": "draft",
+  "full_text": "솔기 작업 매트의 자석 칸은 나사 재질을 따져야 해요. 알루미늄 부품이나 몇몇 스테인리스 나사는 고정되지 않습니다. 솔기 작업 매트는 커팅용이 아닌, 작은 나사와 단추를 잠시 놓는 판이에요. 작업대에 쏟은 물은 마른 천으로 닦고, 매트는 세탁기에 넣지 않죠.",
+  "sections": [
+    {
+      "role": "hook",
+      "text": "솔기 작업 매트의 자석 칸은 나사 재질을 따져야 해요.",
+      "estimated_sec": 5,
+      "ungrounded_numbers": [],
+      "ungrounded_facts": []
+    },
+    {
+      "role": "point",
+      "text": "알루미늄 부품이나 몇몇 스테인리스 나사는 고정되지 않습니다.",
+      "estimated_sec": 6.2,
+      "ungrounded_numbers": [],
+      "ungrounded_facts": []
+    },
+    {
+      "role": "point",
+      "text": "솔기 작업 매트는 커팅용이 아닌, 작은 나사와 단추를 잠시 놓는 판이에요.",
+      "estimated_sec": 6.9,
+      "ungrounded_numbers": [],
+      "ungrounded_facts": []
+    },
+    {
+      "role": "cta",
+      "text": "작업대에 쏟은 물은 마른 천으로 닦고, 매트는 세탁기에 넣지 않죠.",
+      "estimated_sec": 6.2,
+      "ungrounded_numbers": [],
+      "ungrounded_facts": []
+    }
+  ],
+  "provider": "openai",
+  "estimated_duration_sec": 24.3
+}

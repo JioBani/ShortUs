@@ -2,14 +2,14 @@ import { DataSource } from 'typeorm';
 import { readPort } from '../config';
 import { InitialSchema1795883200000 } from './migrations/initial-schema';
 
-export function makeDatabase() {
+export function makeDatabase(database = 'shortus_judge') {
   return new DataSource({
     type: 'postgres',
     host: '127.0.0.1',
     port: readPort('DB_PORT', 55432),
     username: 'shortus_judge',
     password: 'shortus_local',
-    database: 'shortus_judge',
+    database,
     migrations: [InitialSchema1795883200000],
     migrationsRun: true,
   });
