@@ -158,14 +158,15 @@ function Summary({ detail, gates }: { detail: Detail; gates: CheckResult[] }) {
 
   return <aside className="su-card summary-panel" aria-labelledby="decision-title">
     <div className="card-top"><h2 className="su-section-title" id="decision-title">판정</h2>
-      <span className="su-hint su-num">게이트 {passed}/{applicable.length} 통과</span>
+      {applicable.length > 0 && <span className="su-hint su-num">게이트 {passed}/{applicable.length} 통과</span>}
     </div>
     {applicable.length > 0 && <div className="su-meter" aria-hidden="true">{applicable.map((check) =>
       <span key={check.check_id} data-tone={check.status === 'pass' ? 'ok' : check.status === 'violation' ? 'fail' : 'warn'} />)}</div>}
     <Verdict decision={detail.decision} large />
-    <ul className="reason-list">
-      {detail.reason_codes.map((code) => <li key={code}>{reasonLabels[code]}<span className="check-id">{code}</span></li>)}
-    </ul>
+    {detail.checks.length === 0 ? <p>현재 정책에 설정된 검사가 없어 사람이 확인해야 해요.</p> :
+      <ul className="reason-list">
+        {detail.reason_codes.map((code) => <li key={code}>{reasonLabels[code]}</li>)}
+      </ul>}
     {decidingChecks.length > 0 && <div className="deciding-checks">
       <h3>결정을 만든 게이트</h3>
       <ul>{decidingChecks.map((check, index) => <li key={detail.gate_check_ids[index]}>
@@ -238,8 +239,9 @@ function Result({ detail }: { detail: Detail }) {
         {!detail.checks.length && <section className="su-card"><h2 className="su-section-title">검사 결과</h2>
           <p className="su-hint">현재 정책에서 실행한 검사가 없어요.</p></section>}
         <LlmCalls calls={detail.llm_calls} />
-        <details className="su-card version-details"><summary>판정 버전 정보</summary>
+        <details className="su-card version-details"><summary>판정 진단 정보</summary>
           <dl className="result-versions">
+            <dt>이유 코드</dt><dd><code>{detail.reason_codes.join(', ') || '—'}</code></dd>
             <dt>정책 버전</dt><dd>{detail.versions.policy_version_id}</dd>
             <dt>프롬프트 버전</dt><dd>{detail.versions.prompt_version}</dd>
             <dt>판정기 버전</dt><dd>{detail.versions.judge_version}</dd>

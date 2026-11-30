@@ -61,7 +61,6 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .summary-panel { grid-area: 1 / 2; }
 .result-grid > .form-stack { grid-area: 1 / 1; }
 .reason-list, .deciding-checks ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
-.reason-list .check-id { display: block; color: var(--su-ink-500); }
 .deciding-checks h3 { font-size: .88rem; margin: 0 0 6px; }
 .deciding-checks a, .evaluation-table a { text-underline-offset: 3px; }
 .result-meta { padding-top: 10px; border-top: 1px solid var(--su-line); display: grid; gap: 4px; color: var(--su-ink-500); font-size: .81rem; }
