@@ -1,5 +1,6 @@
 const { spawn } = require('node:child_process');
 const { renameSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 if (process.argv.includes('--version')) {
   console.log('test-cli 1');
@@ -9,7 +10,7 @@ if (process.argv.includes('--version')) {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
     stdio: 'ignore', windowsHide: true,
   });
-  const pidsPath = process.env.JUDGE_TEST_CLI_PIDS;
+  const pidsPath = join(__dirname, 'pids.json');
   writeFileSync(pidsPath + '.tmp', JSON.stringify([process.pid, child.pid]));
   renameSync(pidsPath + '.tmp', pidsPath);
   process.stdin.resume();

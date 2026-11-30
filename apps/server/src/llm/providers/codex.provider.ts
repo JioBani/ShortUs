@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import type { JsonSchema, LlmRequest, RawOutput } from '../llm-types';
 import { CliLlmProvider, systemInstruction, type ProcessResult } from './cli-llm-provider';
 
-const disabled = ['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'multi_agent',
-  'browser_use', 'computer_use', 'image_generation', 'goals'];
+const disabled = [
+  'shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'browser_use', 'computer_use',
+  'image_generation', 'goals', 'sleep_tool', 'multi_agent', 'multi_agent_v2', 'code_mode', 'code_mode_host',
+];
 
 function strictSchema(schema: JsonSchema): JsonSchema {
   const result = { ...schema };
@@ -41,8 +43,8 @@ export class CodexProvider extends CliLlmProvider {
     const schema = join(cwd, 'schema.json');
     await writeFile(schema, JSON.stringify(strictSchema(request.schema)), { encoding: 'utf8', mode: 0o600 });
     return [
-      '--ask-for-approval', 'never', 'exec', '--skip-git-repo-check', '--ephemeral', '-s', 'read-only',
-      '--ignore-user-config', '--ignore-rules', '-c', 'web_search="disabled"',
+      '--ask-for-approval', 'never', 'exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only',
+      '--ignore-user-config', '--ignore-rules', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
       ...disabled.flatMap((flag) => ['--disable', flag]),
       '-m', request.model, '-c', `model_reasoning_effort=${JSON.stringify(request.effort)}`,
       '-c', `developer_instructions=${JSON.stringify(systemInstruction)}`,

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { copyFile, mkdtemp, readFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
@@ -21,7 +21,6 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
   const fixtureDir = await mkdtemp(join(tmpdir(), 'judge-cli-test-'));
   const pidsFile = join(fixtureDir, 'pids.json');
   const cliPath = process.env.CODEX_CLI_PATH;
-  const cliPidsPath = process.env.JUDGE_TEST_CLI_PIDS;
 
   const createRequests = [];
   let polls = 0;
@@ -171,8 +170,8 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     await app.close();
     app = undefined;
 
-    process.env.CODEX_CLI_PATH = join(__dirname, 'fixtures/cli-wait.cjs');
-    process.env.JUDGE_TEST_CLI_PIDS = pidsFile;
+    process.env.CODEX_CLI_PATH = join(fixtureDir, 'cli-wait.cjs');
+    await copyFile(join(__dirname, 'fixtures/cli-wait.cjs'), process.env.CODEX_CLI_PATH);
     await start('dev', { llmProviders: [new CodexProvider()] });
     const active = await http('/jobs', 'POST', { input_type: 'script_json', script: fixture, source: { body } });
     assert.equal(active.status, 202);
@@ -208,8 +207,6 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     for (const pid of cliPids) if (await living(pid)) process.kill(pid, 'SIGKILL');
     if (cliPath === undefined) delete process.env.CODEX_CLI_PATH;
     else process.env.CODEX_CLI_PATH = cliPath;
-    if (cliPidsPath === undefined) delete process.env.JUDGE_TEST_CLI_PIDS;
-    else process.env.JUDGE_TEST_CLI_PIDS = cliPidsPath;
     await rm(fixtureDir, { recursive: true, force: true });
     await admin.query('DROP DATABASE ' + name);
     await admin.destroy();
