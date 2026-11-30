@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { api, check, configuredKey, output, web } from './e2e-support.mjs';
+import { api, check, configuredKey, output } from './e2e-support.mjs';
 
 const exec = promisify(execFile);
 const workspace = process.env.QA_SERVER_CHECKOUT ?? fileURLToPath(new URL('../../', import.meta.url));
@@ -20,7 +20,7 @@ export async function startOwnedServer({ graceful = false } = {}) {
   check(process.platform === 'win32', '강제 재시작 시나리오의 프로세스 검증은 Windows 전용');
   check(process.env.QA_OWNED_SERVER === '1', '격리 서버 실행 확인 환경 변수가 없음');
   const port = new URL(api).port;
-  check(port && !['4310', '4311'].includes(port) && new URL(web).port !== port,
+  check(port && !['4310', '4311'].includes(port),
     '기존 서비스 포트와 분리된 QA API 주소가 필요함');
   check(process.env.DB_PORT && process.env.DB_PORT !== '55432', '격리된 QA PostgreSQL 포트가 필요함');
   const occupied = await new Promise(resolve => {

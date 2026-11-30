@@ -27,3 +27,14 @@ QA-01의 결과에서 `scriptId`를 `QA_REUSE_SCRIPT_ID`로 공급해 QA-02와 Q
 격리 CLI 대역은 `doubles/codex.mjs`를 테스트용 임시 폴더에 복사해 `CODEX_CLI_PATH`에 지정한다. 같은 폴더의 `qa-codex.json`에서 `mode`를 지정한다. QA-06-double은 같은 값을 `QA_CLI_MODE`로 받는다. QA-15-double은 `QA_FAILURE_MODE`로 실패 종류를 받는다. 쇼더스 대역이 필요한 경우 `QA_SHORTUS_MODE=exhausted` 또는 `poll-timeout`을 설정하면 실행기가 실제 쇼더스 호출을 가로채는 QA 코드로 전용 서버를 시작한다.
 
 실행 증거는 `test-results/run.jsonl`에 기록한다. `QA_SCREENSHOTS=1`은 키 확인을 통과한 결과 화면만 캡처한다. 대역 실행과 수동 검증 시나리오의 증거는 계획의 시나리오 ID를 붙여 별도 확인한다.
+
+## 단일 포트와 앱 전용 CLI 검증
+
+새 커밋을 별도 복제본에서 빌드한다. `QA_WEB_URL`을 시험 포트의 대시보드 주소로, `QA_API_URL`을 그 주소의 `/api`로 지정한다. 대역 실행 전 Node TCP 루프백 가드를 서버와 시험 실행에 적용한다. Chromium 외부 차단도 브라우저 시험 시작 시 별도로 확인한다.
+
+```powershell
+node --require ./tests/qa/doubles/loopback-only.cjs tests/qa/stage2.mjs first
+node --require ./tests/qa/doubles/loopback-only.cjs tests/qa/stage2.mjs contracts
+```
+
+`first`는 CLI 미설치·쇼더스 키 없는 기본 정책, `settings`는 두 CLI 미설치 화면, `demo`는 격리 시드 제목 `QA_DEMO_TITLE`을 요구한다. `8ba621e`의 `login`, `claudeCancel`, `claudeBoundaries`, `claudeShutdown`은 앱 전용 폴더와 고정 복제본, 로컬 대역을 요구한다. 인증 파일 복사나 실제 승인은 수행하지 않는다.

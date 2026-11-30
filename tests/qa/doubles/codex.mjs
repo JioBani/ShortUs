@@ -9,9 +9,9 @@ const config = await readFile(new URL('./qa-codex.json', import.meta.url), 'utf8
     return {};
   });
 const mode = config.mode ?? 'supported';
-if (args[0] === '--version') {
+if (args.includes('--version')) {
   console.log('qa-codex-double 1.0');
-} else if (args[0] === 'login' && args[1] === 'status') {
+} else if (args.includes('login') && args.includes('status')) {
   console.log(mode === 'not-logged-in' ? 'Not logged in' : 'Logged in');
 } else {
   process.stdin.resume();

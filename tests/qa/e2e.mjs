@@ -126,6 +126,7 @@ async function checkRestart(page, scenario, graceful) {
   await delay(1_000);
   const { body: after } = await apiRequest(`/jobs/${id}`);
   equal([after.status, after.evaluation_id], ['failed', null], '중단된 작업이 재실행됨');
+  await screenshot(page, scenario + '-interrupted');
   return { jobId: id, failureCode: job.failure_code, stoppedQaCliChildren: orphans.length };
 }
 
@@ -147,6 +148,12 @@ const scenarios = {
     let id;
     try {
       id = await submit(page, { kind: '원문 입력', source: sourceText, provider: selectedProvider });
+      if (process.env.QA_SCREENSHOTS === '1') {
+        const collecting = await page.getByText('대본 수집 중', { exact:true }).waitFor({ timeout:3500 })
+          .then(() => true, () => false);
+        if (collecting) await screenshot(page, 'QA-01-collecting');
+        await record('QA-01', collecting ? '수집 화면 촬영' : '수집 화면 미촬영', { jobId:id });
+      }
       result = await finished(page, id);
     } finally {
       const after = await creditSnapshot();
@@ -489,7 +496,7 @@ const scenarios = {
       }));
       check(!hasKey(data), '설정 입력 중 브라우저 저장소에 키가 있음');
     };
-    if (process.env.QA_OWNED_SERVER === '1') {
+    if (process.env.QA_OWNED_SERVER === '1' || process.env.QA_VERIFY_KEY_UI === '1') {
       await navigate(page, '설정');
       const field = page.getByLabel('새 쇼더스 API 키', { exact: true });
       await field.fill(secret);
@@ -507,6 +514,7 @@ const scenarios = {
       await page.getByRole('heading', { name: '설정', exact: true }).waitFor();
       equal(await field.inputValue(), '', '키 입력 중 뒤로 가기 후 키가 복원됨');
       await verifyStorage();
+      await screenshot(page, 'QA-13-after-back');
       await field.fill(secret);
       const [saved] = await Promise.all([
         page.waitForResponse(response => new URL(response.url()).pathname === '/api/settings/shortus-key' &&
@@ -537,7 +545,7 @@ const scenarios = {
       query('SELECT * FROM source_document WHERE id = $1', [result.body.source?.document_id]),
       query('SELECT * FROM policy_version WHERE id = $1', [result.body.versions.policy_version_id]),
     ]);
-    check(!logs.includes(secret) && !logs.includes('[QA REDACTED SHORTUS KEY]'), '서버 로그에 키가 있음');
+    check(!logs.includes(secret) && !logs.includes('[QA REDACTED SHORTUS KEY]') && !logs.includes('[masked]'), '서버 로그에 키가 있음');
     check(!hasKey(stored), 'DB에 키가 있음');
     for (const name of ['판정 목록', '설정', '새 판정']) {
       if (name === '판정 목록') await openListed(page, jobId);
@@ -554,7 +562,8 @@ const scenarios = {
     }
     return {
       jobId, checked: ['API', 'DB', '서버 로그', '대시보드', '브라우저 저장소'],
-      ...(process.env.QA_OWNED_SERVER === '1' ? { draftReload: '키 없음', draftBack: '키 없음' } : {}),
+      ...(process.env.QA_OWNED_SERVER === '1' || process.env.QA_VERIFY_KEY_UI === '1'
+        ? { draftReload: '키 없음', draftBack: '키 없음' } : {}),
     };
   },
 
@@ -675,6 +684,7 @@ const scenarios = {
       equal(second.status, 'queued', '첫 작업 진행 중 두 번째 작업이 queued가 아님');
       await secondPage.waitForURL(`**/#/jobs/${secondId}`);
       await seeText(secondPage, '대기 중');
+      await screenshot(secondPage, 'QA-17-queued');
       const [firstResult, secondResult] = await Promise.all([finished(page, firstId), finished(secondPage, secondId)]);
       expectRealCall(firstResult, codex);
       expectRealCall(secondResult, codex);
