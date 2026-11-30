@@ -1,0 +1,18 @@
+{
+  "name": "shortus-judge",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev:server": "npm run dev -w @shortus/server",
+    "dev:web": "npm run dev -w @shortus/web",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test -w @shortus/server"
+  }
+}

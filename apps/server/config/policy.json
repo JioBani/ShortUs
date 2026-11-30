@@ -1,0 +1,14 @@
+{
+  "label": "policy-0.1",
+  "usage": {},
+  "params": {
+    "checks": {},
+    "calls": {}
+  },
+  "llm": {
+    "provider": "codex",
+    "model": "gpt-6.2-sol",
+    "effort": "low",
+    "timeout_ms": 120000
+  }
+}

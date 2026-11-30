@@ -1,0 +1,65 @@
+import type { JudgeInput } from '@shortus/contract';
+import type { EvaluationRepository } from '../db/repositories/evaluation.repository';
+import type { JobRepository } from '../db/repositories/job.repository';
+import type { JudgeOptions, JudgeService } from '../judge/judge.service';
+import { CollectionError, type ShortusService } from '../shortus/shortus.service';
+import type { JobInput, JobStatus } from './job-types';
+
+interface QueuedJob { options: JudgeOptions; input: JobInput }
+
+export class JobRunner {
+  private readonly queue: QueuedJob[] = [];
+  private draining?: Promise<void>;
+
+  constructor(
+    private readonly jobs: JobRepository,
+    private readonly evaluations: EvaluationRepository,
+    private readonly shortus: ShortusService,
+    private readonly judge: JudgeService,
+  ) {}
+
+  enqueue(options: JudgeOptions, input: JobInput) {
+    this.queue.push({ options, input });
+    this.draining ??= this.drain();
+  }
+
+  async waitForIdle() {
+    await this.draining;
+  }
+
+  private async drain() {
+    try {
+      let next: QueuedJob | undefined;
+      while ((next = this.queue.shift())) await this.run(next);
+    } finally {
+      this.draining = undefined;
+    }
+  }
+
+  private async run({ options, input }: QueuedJob) {
+    const { jobId } = options;
+    let stage: JobStatus = 'queued';
+    try {
+      await this.jobs.updateStatus(jobId, 'collecting');
+      stage = 'collecting';
+      const { source, script } = await this.shortus.collect(input, jobId, (id) => this.jobs.saveScriptId(jobId, id));
+      await this.jobs.saveCollected(jobId, { source, script });
+      stage = 'judging';
+
+      const targetSec = script.generationParams?.target_sec;
+      const judgeInput: JudgeInput = {
+        source: source && { title: source.title, body: source.body, sourceType: source.sourceType ?? 'other' },
+        script: { raw: script.raw, sections: script.sections },
+        targetSec: typeof targetSec === 'number' ? targetSec : null,
+      };
+      const judgement = await this.judge.judge(judgeInput, options);
+      await this.evaluations.saveAndFinish(jobId, judgement);
+    } catch (error) {
+      try {
+        await this.jobs.fail(jobId, stage, error instanceof CollectionError ? error : undefined);
+      } catch {
+        console.error(`작업 ${jobId}의 실패 상태를 저장할 수 없습니다.`);
+      }
+    }
+  }
+}

@@ -1,0 +1,1 @@
+대본의 1번 섹션에서 사실로 제시한 내용에 원문 근거가 있는지 평가하세요. 원문에 근거가 있으면 supported와 정확한 원문 인용, 원문에 근거가 없으면 unsupported, 판단하기 어려우면 unclear를 반환하세요. section에는 1을 넣고 reason은 한국어 한 문장으로 쓰세요. 인용이 없으면 source_quote는 null입니다.
