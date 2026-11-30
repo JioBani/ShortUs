@@ -430,23 +430,21 @@ export interface components {
             total: number;
         };
         /** @enum {string} */
-        AuthMethod: "device_code" | "terminal";
+        AuthMethod: "device_code" | "browser";
         ConnectSession: {
             provider: components["schemas"]["LlmProvider"];
             /** @enum {string} */
             state: "starting" | "waiting" | "verifying" | "connected" | "failed" | "expired" | "canceled";
             /** @enum {string} */
-            method: "device_code" | "terminal";
+            method: "device_code" | "browser";
             /** @description Codex가 waiting일 때만 */
             verification_url: string | null;
             /** @description Codex가 waiting일 때만 */
             user_code: string | null;
-            /** @description Claude가 waiting일 때 실행할 명령 한 줄. 저장소 절대 경로가 들어 있어 어느 폴더에서든 실행됨 */
-            command: string | null;
             /** Format: date-time */
             expires_at: string;
             /** @enum {string|null} */
-            error_code: "device_code_disabled" | "expired" | "rejected" | "login_not_saved" | "process_error" | null;
+            error_code: "device_code_disabled" | "browser_unavailable" | "expired" | "rejected" | "login_not_saved" | "process_error" | null;
         };
         LlmTestResult: {
             ok: boolean;
@@ -858,7 +856,7 @@ export interface operations {
                      *           "verified_at": null,
                      *           "profile": "app",
                      *           "methods": [
-                     *             "terminal"
+                     *             "browser"
                      *           ],
                      *           "setup_command": null
                      *         },
@@ -951,7 +949,6 @@ export interface operations {
                      *       "method": "device_code",
                      *       "verification_url": "https://example.com/device",
                      *       "user_code": "ABCD-1234",
-                     *       "command": null,
                      *       "expires_at": "2026-12-01T12:15:00Z",
                      *       "error_code": null
                      *     }

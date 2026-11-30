@@ -107,9 +107,34 @@ function evidenceTarget(detail: Detail, evidence: Evidence) {
     ? { id: 'source-prose', missing: false } : { missing: true };
 }
 
+type SelectEvidence = (check: CheckResult, target?: string | null) => void;
+
+function EvidenceList({ check, detail, selected, select, inSummary = false }: {
+  check: CheckResult; detail: Detail; selected?: CheckResult; select: SelectEvidence; inSummary?: boolean;
+}) {
+  if (!check.evidence.length) return null;
+  return <ul className="evidence-list">
+    {check.evidence.map((item, index) => {
+      const target = evidenceTarget(detail, item);
+      const targetLabel = item.kind === 'source' ? '원문' : item.section ? `T${item.section}` : '대본';
+      const accessibleLabel = inSummary ? `요약에서 ${targetLabel} 인용 보기` : `${targetLabel} 근거`;
+      return <li key={index}>
+        <button className="evidence-button" type="button" onClick={() => select(check, target.id ?? null)}
+          aria-label={`${accessibleLabel}${item.quote ? ` ${item.quote}` : ''}`}>
+          <span className="su-badge su-badge--outline">{targetLabel}</span>
+          {item.quote && <span className="evidence-quote">{item.quote}</span>}
+        </button>
+        {selected?.check_id === check.check_id && target.missing && !inSummary && <p className="su-inline-note">
+          {item.kind === 'source' ? '인용을 원문에서 찾을 수 없어요.' : '근거가 가리키는 대본 섹션을 찾을 수 없어요.'}
+        </p>}
+      </li>;
+    })}
+  </ul>;
+}
+
 function CheckGroup({ title, label, checks, detail, selected, select }: {
   title: string; label: string; checks: CheckResult[]; detail: Detail; selected?: CheckResult;
-  select: (check: CheckResult, target?: string | null) => void;
+  select: SelectEvidence;
 }) {
   if (!checks.length) return null;
 
@@ -122,7 +147,7 @@ function CheckGroup({ title, label, checks, detail, selected, select }: {
       const hasEvidence = check.evidence.length > 0;
       const head = <>
         <Icon className="check-icon" data-tone={badgeTone} size={18} aria-hidden="true" />
-        <span className="check-heading"><strong>{check.check_name}</strong><span className="check-id">{check.check_id}</span></span>
+        <strong className="check-heading">{check.check_name}</strong>
         <span className="su-badge" data-tone={badgeTone}>{status}</span>
       </>;
 
@@ -130,52 +155,40 @@ function CheckGroup({ title, label, checks, detail, selected, select }: {
         {hasEvidence ? <button type="button" className="check-header" aria-expanded={expanded}
           onClick={() => select(check)}>{head}</button> : <div className="check-header">{head}</div>}
         {check.summary && <p className="check-summary">{check.summary}</p>}
-        {hasEvidence && <ul className="evidence-list">
-          {check.evidence.map((item, index) => {
-            const target = evidenceTarget(detail, item);
-            const targetLabel = item.kind === 'source' ? '원문' : item.section ? `T${item.section}` : '대본';
-            return <li key={index}>
-              <button className="evidence-button" type="button" onClick={() => select(check, target.id ?? null)}
-                aria-label={`${targetLabel} 근거${item.quote ? ` ${item.quote}` : ''}`}>
-                <span className="su-badge su-badge--outline">{targetLabel}</span>
-                {item.quote && <span className="evidence-quote">{item.quote}</span>}
-              </button>
-              {expanded && target.missing && <p className="su-inline-note">
-                {item.kind === 'source' ? '인용을 원문에서 찾을 수 없어요.' : '근거가 가리키는 대본 섹션을 찾을 수 없어요.'}
-              </p>}
-            </li>;
-          })}
-        </ul>}
+        <EvidenceList check={check} detail={detail} selected={selected} select={select} />
       </article>;
     })}
   </section>;
 }
 
-function Summary({ detail, gates }: { detail: Detail; gates: CheckResult[] }) {
+function Summary({ detail, gates, selected, select }: {
+  detail: Detail; gates: CheckResult[]; selected?: CheckResult; select: SelectEvidence;
+}) {
   const passed = gates.filter((check) => check.status === 'pass').length;
   const applicable = gates.filter((check) => check.status !== 'not_applicable');
-  const decidingChecks = detail.gate_check_ids.map((id) => gates.find((check) => check.check_id === id));
+  const decidingChecks = gates.filter((check) => detail.gate_check_ids.includes(check.check_id));
 
   return <aside className="su-card summary-panel" aria-labelledby="decision-title">
     <div className="card-top"><h2 className="su-section-title" id="decision-title">판정</h2>
-      {applicable.length > 0 && <span className="su-hint su-num">게이트 {passed}/{applicable.length} 통과</span>}
+      {applicable.length > 0 && <span className="su-hint su-num">판정 기준 {passed}/{applicable.length} 통과</span>}
     </div>
     {applicable.length > 0 && <div className="su-meter" aria-hidden="true">{applicable.map((check) =>
       <span key={check.check_id} data-tone={check.status === 'pass' ? 'ok' : check.status === 'violation' ? 'fail' : 'warn'} />)}</div>}
     <Verdict decision={detail.decision} large />
-    {detail.checks.length === 0 ? <p>현재 정책에 설정된 검사가 없어 사람이 확인해야 해요.</p> :
+    {decidingChecks.length > 0 ? <div className="deciding-checks">
+      <h3>판정에 반영된 이유</h3>
+      <ul className="decision-reasons">{decidingChecks.map((check) => <li key={check.check_id}>
+        <a href={`#check-${check.check_id}`} onClick={(event) => {
+          event.preventDefault();
+          document.getElementById(`check-${check.check_id}`)?.scrollIntoView({ block: 'center' });
+        }}>{check.check_name}</a>
+        <p>{check.summary || statuses[check.status].label}</p>
+        <EvidenceList check={check} detail={detail} selected={selected} select={select} inSummary />
+      </li>)}</ul>
+    </div> : detail.checks.length === 0 ? <p>현재 정책에 설정된 검사가 없어 사람이 확인해야 해요.</p> :
       <ul className="reason-list">
         {detail.reason_codes.map((code) => <li key={code}>{reasonLabels[code]}</li>)}
       </ul>}
-    {decidingChecks.length > 0 && <div className="deciding-checks">
-      <h3>결정을 만든 게이트</h3>
-      <ul>{decidingChecks.map((check, index) => <li key={detail.gate_check_ids[index]}>
-        {check ? <a href={`#check-${check.check_id}`} onClick={(event) => {
-          event.preventDefault();
-          document.getElementById(`check-${check.check_id}`)?.scrollIntoView({ block: 'center' });
-        }}>{check.check_name}</a> : detail.gate_check_ids[index]}
-      </li>)}</ul>
-    </div>}
     <div className="result-meta">
       <p>정책 {detail.versions.policy_label}</p>
       <p>{detail.llm.provider} · {detail.llm.model}</p>
@@ -185,13 +198,14 @@ function Summary({ detail, gates }: { detail: Detail; gates: CheckResult[] }) {
 }
 
 function LlmCalls({ calls }: { calls: Detail['llm_calls'] }) {
+  const callTypes = [...new Set(calls.map((call) => call.call_type))];
   return <section className="su-card">
     <h2 className="su-section-title">LLM 호출</h2>
     {calls.length ? <div className="table-scroll" tabIndex={0} aria-label="LLM 호출 표">
       <table className="su-table su-num">
         <thead><tr><th scope="col">호출</th><th scope="col">시도</th><th scope="col">상태</th><th scope="col">소요 시간</th><th scope="col">입력 토큰</th><th scope="col">출력 토큰</th></tr></thead>
         <tbody>{calls.map((call, index) => <tr key={index}>
-          <td>{call.call_type}</td><td>{call.attempt}</td><td>{callStatuses[call.call_status]}</td>
+          <td>{callTypes.indexOf(call.call_type) + 1}</td><td>{call.attempt}</td><td>{callStatuses[call.call_status]}</td>
           <td>{call.latency_ms.toLocaleString('ko-KR')}ms</td><td>{call.usage?.input_tokens?.toLocaleString('ko-KR') ?? '—'}</td>
           <td>{call.usage?.output_tokens?.toLocaleString('ko-KR') ?? '—'}</td>
         </tr>)}</tbody>
@@ -239,10 +253,10 @@ function Result({ detail }: { detail: Detail }) {
       </div>
     </section>}
     <div className="workspace-grid result-grid">
-      <Summary detail={detail} gates={gates} />
+      <Summary detail={detail} gates={gates} selected={selection?.check} select={select} />
       <div className="form-stack">
         <Comparison detail={detail} selected={selection?.check} />
-        <CheckGroup title="게이트 검사" label="결정에 반영돼요" checks={gates} detail={detail} selected={selection?.check}
+        <CheckGroup title="판정 기준 검사" label="결정에 반영돼요" checks={gates} detail={detail} selected={selection?.check}
           select={select} />
         <CheckGroup title="진단 검사" label="개선에 참고할 수 있어요" checks={diagnostics} detail={detail} selected={selection?.check}
           select={select} />
@@ -252,6 +266,8 @@ function Result({ detail }: { detail: Detail }) {
         <details className="su-card version-details"><summary>판정 진단 정보</summary>
           <dl className="result-versions">
             <dt>이유 코드</dt><dd><code>{detail.reason_codes.join(', ') || '—'}</code></dd>
+            {!!detail.checks.length && <><dt>검사 ID</dt><dd><code>{detail.checks.map((check) => check.check_id).join(', ')}</code></dd></>}
+            {!!detail.llm_calls.length && <><dt>LLM 호출 ID</dt><dd><code>{[...new Set(detail.llm_calls.map((call) => call.call_type))].join(', ')}</code></dd></>}
             <dt>정책 버전</dt><dd>{detail.versions.policy_version_id}</dd>
             <dt>프롬프트 버전</dt><dd>{detail.versions.prompt_version}</dd>
             <dt>판정기 버전</dt><dd>{detail.versions.judge_version}</dd>

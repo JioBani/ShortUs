@@ -11,6 +11,7 @@ const loginFailures = {
   rejected: '승인이 거부됐습니다. 계정을 확인한 뒤 다시 시도해 주세요.',
   login_not_saved: '로그인이 저장되지 않았습니다. 다시 연결해 주세요.',
   process_error: 'CLI 연결 중 오류가 발생했습니다. 설치 상태와 버전을 확인해 주세요.',
+  browser_unavailable: '로그인 창을 열 수 없습니다. 브라우저를 열 수 있는 PC에서 실행해 주세요.',
 } satisfies Record<NonNullable<Session['error_code']>, string>;
 
 const testFailures = {
@@ -72,10 +73,7 @@ function ConnectionChallenge({ session }: { session: Session }) {
         <a className="su-btn su-btn--primary" href={url} target="_blank" rel="noopener noreferrer">인증 페이지 열기</a>
       </div>
     </>}
-    {session.method === 'terminal' && session.command && <>
-      <p>터미널에서 아래 명령을 실행하고 로그인을 마쳐 주세요.</p>
-      <Command command={session.command} />
-    </>}
+    {session.method === 'browser' && <p>브라우저에 로그인 창이 열렸습니다. 열린 창에서 로그인을 마쳐 주세요.</p>}
   </>;
 }
 
@@ -87,7 +85,7 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
   const id = provider.provider;
   const isSystem = provider.profile === 'system';
   const canManage = !isSystem && provider.state !== 'not_installed';
-  const subscription = canManage && (provider.methods.includes('device_code') || provider.methods.includes('terminal'));
+  const subscription = canManage && (provider.methods.includes('device_code') || provider.methods.includes('browser'));
   const [session, setSession] = useState<Session | null>(null);
   const [busy, setBusy] = useState('');
   const [revision, setRevision] = useState(0);
@@ -173,6 +171,9 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
   const connected = state === 'connected';
   const failure = session?.state === 'expired' ? 'expired' :
     session?.state === 'failed' ? session.error_code ?? 'process_error' : null;
+  const failureMessage = failure === 'expired' && session?.method === 'browser'
+    ? '연결 시간이 만료됐습니다. 창이 열리지 않았다면 기본 브라우저를 확인한 뒤 다시 연결해 주세요.'
+    : failure && loginFailures[failure];
 
   return <section className="su-card provider-card" ref={card} aria-label={`${id} 연결 설정`}>
     <div className="card-top">
@@ -194,7 +195,7 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
       {subscription && <button type="button" className="su-btn provider-action" disabled={!!busy}
         onClick={() => void act('연결 취소 중…', cancel)}>연결 취소</button>}
     </>}
-    {failure && !connected && !pendingConnection && <ErrorNotice>{loginFailures[failure]}</ErrorNotice>}
+    {failureMessage && !connected && !pendingConnection && <ErrorNotice>{failureMessage}</ErrorNotice>}
     {pollError && !connected && <ErrorNotice onRetry={() => {
       setPollError('');
       setRevision((value) => value + 1);

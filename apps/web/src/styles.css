@@ -61,15 +61,18 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .result-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
 .result-header > .page-heading { min-width: 0; overflow-wrap: anywhere; }
 .summary-panel .su-verdict { align-self: start; }
-.summary-panel { grid-area: 1 / 2; }
+.summary-panel { grid-area: 1 / 2; max-height: calc(100dvh - 40px); overflow: auto; }
 .demo-banner { margin: 0; }
 .demo-banner dl { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
 .demo-banner dl > div { display: flex; gap: 5px; }
 .demo-banner dt { font-weight: 650; }
 .demo-banner dd { overflow-wrap: anywhere; }
 .result-grid > .form-stack { grid-area: 1 / 1; }
-.reason-list, .deciding-checks ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
+.reason-list { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
 .deciding-checks h3 { font-size: .88rem; margin: 0 0 6px; }
+.decision-reasons { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.decision-reasons > li { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.decision-reasons .evidence-list { margin-left: 0; }
 .deciding-checks a, .evaluation-table a { text-underline-offset: 3px; }
 .result-meta { padding-top: 10px; border-top: 1px solid var(--su-line); display: grid; gap: 4px; color: var(--su-ink-500); font-size: .81rem; overflow-wrap: anywhere; }
 .comparison { gap: 13px; }
@@ -102,8 +105,7 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .check-header { display: grid; align-items: center; gap: 8px; grid-template-columns: 20px minmax(0, 1fr) auto; text-align: left; width: 100%; border: 0; padding: 4px 0; border-radius: 7px; color: var(--su-ink); background: transparent; }
 button.check-header { cursor: pointer; }
 button.check-header:hover, .check-row[data-selected="true"] .check-header { background: var(--su-bg); }
-.check-heading { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: baseline; overflow-wrap: anywhere; }
-.check-heading .check-id { color: var(--su-ink-500); }
+.check-heading { overflow-wrap: anywhere; }
 .check-summary, .evidence-list { margin: 0 0 0 28px; color: var(--su-ink-500); overflow-wrap: anywhere; }
 .evidence-list { display: grid; gap: 5px; padding: 0; list-style: none; }
 .evidence-button { padding: 4px 7px; max-width: 100%; display: inline-flex; gap: 5px; align-items: baseline; text-align: left; color: var(--su-ink); border: 1px solid var(--su-line); background: var(--su-bg); border-radius: 8px; cursor: pointer; }
@@ -138,7 +140,7 @@ button.check-header:hover, .check-row[data-selected="true"] .check-header { back
 @media (max-width: 1050px) {
   .result-grid { grid-template-columns: minmax(0, 1fr); }
   .summary-panel, .result-grid > .form-stack { grid-area: auto; }
-  .summary-panel { position: static; }
+  .summary-panel { position: static; max-height: none; overflow: visible; }
 }
 @media (max-width: 900px) {
   .workspace-grid { grid-template-columns: minmax(0, 1fr); }

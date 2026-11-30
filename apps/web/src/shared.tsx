@@ -7,8 +7,8 @@ export const reasonLabels: Record<Schema['DecisionReasonCode'], string> = {
   gate_unresolved: '확인되지 않은 검사 결과가 있어요.',
   gate_not_measured: '측정하지 못한 검사가 있어요.',
   gate_execution_failed: '실행을 마치지 못한 검사가 있어요.',
-  no_gate_passed: '통과한 게이트 검사가 없어 사람이 확인해야 해요.',
-  all_gates_passed: '적용되는 게이트 검사를 모두 통과했어요.',
+  no_gate_passed: '판정 기준을 통과한 검사가 없어 사람이 확인해야 해요.',
+  all_gates_passed: '적용되는 판정 기준을 모두 통과했어요.',
 };
 
 export const sourceLabels = {

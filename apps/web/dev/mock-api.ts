@@ -71,11 +71,8 @@ export function mockApi(contractPath: URL): Plugin {
               const next: Schema['ConnectSession'] = {
                 ...connectExample, provider: id, expires_at: new Date(Date.now() + 900_000).toISOString(),
               };
-              if (provider.methods.includes('terminal')) {
-                Object.assign(next, {
-                  method: 'terminal', verification_url: null, user_code: null,
-                  command: 'node -e "console.log(\'Development mock login\')"',
-                });
+              if (provider.methods.includes('browser')) {
+                Object.assign(next, { method: 'browser', verification_url: null, user_code: null });
               }
               sessions.set(id, next);
               provider.state = 'connecting';
@@ -83,7 +80,7 @@ export function mockApi(contractPath: URL): Plugin {
               return send(response, 202, next);
             }
             if (command === 'connect' && request.method === 'DELETE' && session) {
-              sessions.set(id, { ...session, state: 'canceled', verification_url: null, user_code: null, command: null });
+              sessions.set(id, { ...session, state: 'canceled', verification_url: null, user_code: null });
               provider.state = 'disconnected';
               return send(response, 204);
             }
