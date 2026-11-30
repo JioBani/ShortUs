@@ -6,7 +6,7 @@ info:
     판정 작업을 만들고(POST /jobs), 상태를 폴링하고(GET /jobs/{jobId}), 완료되면 결과를 조회한다(GET /jobs/{jobId}/result).
     스키마 이름과 enum 값은 architecture.md §7 데이터 모델과 같다.
 servers:
-  - url: http://127.0.0.1:3000/api
+  - url: http://127.0.0.1:4310/api
 tags:
   - name: jobs
     description: 판정 작업
@@ -95,9 +95,9 @@ paths:
                 $ref: '#/components/schemas/JobStatus'
               examples:
                 running:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, created_at: '2026-11-29T12:00:00Z' }
                 failed:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, created_at: '2026-11-29T12:00:00Z' }
         '404':
           $ref: '#/components/responses/JobNotFound'
 
@@ -140,6 +140,7 @@ paths:
                 llm: { provider: codex, model: gpt-6.2-sol }
                 llm_calls:
                   - { call_type: example_call, attempt: 1, call_status: ok, latency_ms: 7820, usage: { input_tokens: 2140, output_tokens: 610, cost_usd: null, model: null } }
+                is_demo: false
                 created_at: '2026-11-29T12:00:41Z'
         '404':
           $ref: '#/components/responses/JobNotFound'
@@ -164,6 +165,7 @@ paths:
         - { name: decision, in: query, required: false, schema: { $ref: '#/components/schemas/Decision' } }
         - { name: from, in: query, required: false, description: 이 시각 이후(포함), schema: { type: string, format: date-time } }
         - { name: to, in: query, required: false, description: 이 시각 이전(미포함), schema: { type: string, format: date-time } }
+        - { name: demo, in: query, required: false, description: 예시 데이터 포함 여부, schema: { type: string, enum: [include, only, exclude], default: include } }
         - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: page_size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
@@ -175,7 +177,7 @@ paths:
                 $ref: '#/components/schemas/EvaluationPage'
               example:
                 items:
-                  - { evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b, job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, decision: REVISE, reason_codes: [gate_violation], shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, source_title: 무선 충전 패드 소개, source_type: product, policy_label: v0.1, llm_provider: claude-code, created_at: '2026-11-29T12:00:41Z' }
+                  - { evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b, job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, decision: REVISE, reason_codes: [gate_violation], shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, source_title: 무선 충전 패드 소개, source_type: product, policy_label: v0.1, llm_provider: claude-code, is_demo: false, created_at: '2026-11-29T12:00:41Z' }
                 page: 1
                 page_size: 20
                 total: 1
@@ -198,8 +200,8 @@ paths:
               example:
                 shortus: { key_configured: true, key_valid: true, daily_generation_remaining: 88, daily_generation_limit: 100, credits: 50, error_code: null }
                 llm:
-                  - { provider: claude-code, default_model: sonnet, installed: true, logged_in: true, version: 2.1.0, error_code: null }
-                  - { provider: codex, default_model: gpt-6.2-sol, installed: true, logged_in: false, version: 0.60.0, error_code: llm_unavailable }
+                  - { provider: claude-code, default_model: sonnet, installed: true, logged_in: true, version: 2.1.330, error_code: null, state: connected, auth_mode: subscription, verified_at: null, profile: app, methods: [terminal, api_key], setup_command: null }
+                  - { provider: codex, default_model: gpt-6.2-sol, installed: true, logged_in: false, version: 0.171.0, error_code: llm_unavailable, state: disconnected, auth_mode: null, verified_at: null, profile: app, methods: [device_code, api_key], setup_command: null }
                 default_provider: codex
                 llm_required: true
                 checked_at: '2026-11-29T11:59:30Z'
@@ -227,8 +229,117 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
               example: { error: { code: shortus_auth_failed, message: 쇼더스가 이 API 키를 거부했습니다. } }
 
+  /settings/llm/{provider}/connect:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    post:
+      tags: [system]
+      operationId: startLlmConnect
+      summary: LLM 로그인 연결 시작
+      description: 전체에서 1건만 진행한다. 방식과 상태는 login-connect.md §6.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses:
+        '202':
+          description: 연결 세션
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectSession' }
+        '404': { $ref: '#/components/responses/LlmError' }
+        '409': { $ref: '#/components/responses/LlmError' }
+    get:
+      tags: [system]
+      operationId: getLlmConnect
+      summary: 진행 중이거나 마지막 연결 세션
+      responses:
+        '200':
+          description: 연결 세션. Cache-Control no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConnectSession' }
+              example: { provider: codex, state: waiting, method: device_code, verification_url: 'https://example.com/device', user_code: ABCD-1234, command: null, expires_at: '2026-12-01T12:15:00Z', error_code: null }
+        '404': { $ref: '#/components/responses/LlmError' }
+    delete:
+      tags: [system]
+      operationId: cancelLlmConnect
+      summary: 진행 중인 연결 취소
+      responses:
+        '204': { description: 취소됨 }
+        '404': { $ref: '#/components/responses/LlmError' }
+
+  /settings/llm/{provider}/connection:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    delete:
+      tags: [system]
+      operationId: disconnectLlm
+      summary: 이 앱에서 연결 해제
+      description: CLI logout을 부르지 않고 앱 전용 프로필만 지운다.
+      responses:
+        '204': { description: 해제됨 }
+        '404': { $ref: '#/components/responses/LlmError' }
+        '409': { $ref: '#/components/responses/LlmError' }
+
+  /settings/llm/{provider}/test:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    post:
+      tags: [system]
+      operationId: testLlm
+      summary: 동작 확인(짧은 호출 1회)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, maxProperties: 0 }
+      responses:
+        '200':
+          description: 확인 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LlmTestResult' }
+        '404': { $ref: '#/components/responses/LlmError' }
+        '409': { $ref: '#/components/responses/LlmError' }
+
+  /settings/llm/{provider}/api-key:
+    parameters:
+      - $ref: '#/components/parameters/Provider'
+    put:
+      tags: [system]
+      operationId: setLlmApiKey
+      summary: LLM API 키 설정
+      description: 서버 메모리에만 보관한다. 검증하지 않으며 동작은 test로 확인한다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShortusKeyRequest'
+      responses:
+        '204': { description: 저장됨 }
+        '404': { $ref: '#/components/responses/LlmError' }
+        '409': { $ref: '#/components/responses/LlmError' }
+        '422': { $ref: '#/components/responses/InvalidInput' }
+    delete:
+      tags: [system]
+      operationId: clearLlmApiKey
+      summary: LLM API 키 지움
+      description: 입력한 키와 .env 키를 이번 실행에서 쓰지 않는다. .env 키는 다시 시작하면 돌아온다.
+      responses:
+        '204': { description: 지움 }
+        '404': { $ref: '#/components/responses/LlmError' }
+        '409': { $ref: '#/components/responses/LlmError' }
+
 components:
   parameters:
+    Provider:
+      name: provider
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/LlmProvider' }
     JobId:
       name: jobId
       in: path
@@ -242,6 +353,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
           example: { error: { code: job_not_found, message: 작업을 찾을 수 없습니다. } }
+    LlmError:
+      description: 공급자 없음(404 provider_not_found), 연결 세션 없음(404 no_connect_session), 상태 충돌(409 cli_not_installed, profile_system, connect_in_progress, already_connected, provider_busy, method_not_supported)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: connect_in_progress, message: 다른 연결이 진행 중입니다. } }
     InvalidInput:
       description: 요청 형식 오류
       content:
@@ -285,7 +402,7 @@ components:
       enum: [gate_violation, gate_unresolved, gate_not_measured, gate_execution_failed, no_gate_passed, all_gates_passed]
     ApiErrorCode:
       type: string
-      enum: [invalid_input, job_not_found, job_not_done, job_failed, shortus_key_missing, shortus_quota_exhausted, shortus_auth_failed, llm_unavailable, internal_error]
+      enum: [invalid_input, job_not_found, job_not_done, job_failed, shortus_key_missing, shortus_quota_exhausted, shortus_auth_failed, llm_unavailable, internal_error, forbidden_origin, provider_not_found, cli_not_installed, profile_system, connect_in_progress, already_connected, no_connect_session, provider_busy, method_not_supported, llm_auth_failed]
 
     # ---- 요청 ----
     SourceInput:
@@ -375,8 +492,9 @@ components:
         status: { $ref: '#/components/schemas/JobStatusValue' }
     JobStatus:
       type: object
-      required: [job_id, input_type, status, failure_code, failure_detail, shortus_script_id, evaluation_id, created_at]
+      required: [job_id, input_type, status, failure_code, failure_detail, shortus_script_id, evaluation_id, is_demo, created_at]
       properties:
+        is_demo: { type: boolean, description: 미리 저장한 예시 데이터인지 }
         job_id: { type: string, format: uuid }
         input_type: { $ref: '#/components/schemas/InputType' }
         status: { $ref: '#/components/schemas/JobStatusValue' }
@@ -451,8 +569,9 @@ components:
         judge_version: { type: string }
     EvaluationDetail:
       type: object
-      required: [evaluation_id, job_id, decision, reason_codes, gate_check_ids, checks, source, script, versions, llm, llm_calls, created_at]
+      required: [evaluation_id, job_id, decision, reason_codes, gate_check_ids, checks, source, script, versions, llm, llm_calls, is_demo, created_at]
       properties:
+        is_demo: { type: boolean, description: 미리 저장한 예시 데이터인지 }
         evaluation_id: { type: string, format: uuid }
         job_id: { type: string, format: uuid }
         decision: { $ref: '#/components/schemas/Decision' }
@@ -493,8 +612,9 @@ components:
             - type: 'null'
     EvaluationSummary:
       type: object
-      required: [evaluation_id, job_id, decision, reason_codes, shortus_script_id, source_title, source_type, policy_label, llm_provider, created_at]
+      required: [evaluation_id, job_id, decision, reason_codes, shortus_script_id, source_title, source_type, policy_label, llm_provider, is_demo, created_at]
       properties:
+        is_demo: { type: boolean, description: 미리 저장한 예시 데이터인지 }
         evaluation_id: { type: string, format: uuid }
         job_id: { type: string, format: uuid }
         decision: { $ref: '#/components/schemas/Decision' }
@@ -513,6 +633,29 @@ components:
         page: { type: integer }
         page_size: { type: integer }
         total: { type: integer }
+    AuthMethod:
+      type: string
+      enum: [device_code, terminal, api_key]
+    ConnectSession:
+      type: object
+      required: [provider, state, method, verification_url, user_code, command, expires_at, error_code]
+      properties:
+        provider: { $ref: '#/components/schemas/LlmProvider' }
+        state: { type: string, enum: [starting, waiting, verifying, connected, failed, expired, canceled] }
+        method: { type: string, enum: [device_code, terminal] }
+        verification_url: { type: [string, 'null'], description: Codex가 waiting일 때만 }
+        user_code: { type: [string, 'null'], description: Codex가 waiting일 때만 }
+        command: { type: [string, 'null'], description: 'Claude가 waiting일 때 실행할 명령 한 줄. 저장소 절대 경로가 들어 있어 어느 폴더에서든 실행됨' }
+        expires_at: { type: string, format: date-time }
+        error_code: { type: [string, 'null'], enum: [device_code_disabled, expired, rejected, login_not_saved, process_error, null] }
+    LlmTestResult:
+      type: object
+      required: [ok, model, latency_ms, error_code]
+      properties:
+        ok: { type: boolean }
+        model: { type: string, description: 요청한 모델 }
+        latency_ms: { type: integer }
+        error_code: { type: [string, 'null'], enum: [llm_auth_failed, timeout, process_error, null] }
     IntegrationHealth:
       type: object
       required: [shortus, llm, default_provider, llm_required, checked_at]
@@ -533,7 +676,7 @@ components:
           type: array
           items:
             type: object
-            required: [provider, default_model, installed, logged_in, version, error_code]
+            required: [provider, default_model, installed, logged_in, version, error_code, state, auth_mode, verified_at, profile, methods, setup_command]
             properties:
               provider: { $ref: '#/components/schemas/LlmProvider' }
               default_model: { type: string }
@@ -541,6 +684,12 @@ components:
               logged_in: { type: boolean }
               version: { type: [string, 'null'] }
               error_code: { type: [string, 'null'] }
+              state: { type: string, enum: [not_installed, disconnected, connecting, connected, failed] }
+              auth_mode: { type: [string, 'null'], enum: [subscription, api_key, null], description: 연결되지 않았으면 null }
+              verified_at: { type: [string, 'null'], format: date-time, description: 동작 확인 시각. 없으면 설정만 된 상태 }
+              profile: { type: string, enum: [app, system] }
+              methods: { type: array, items: { $ref: '#/components/schemas/AuthMethod' } }
+              setup_command: { type: [string, 'null'], description: '미설치일 때 실행할 명령 한 줄. 저장소 절대 경로 포함' }
         checked_at: { type: string, format: date-time }
     ErrorResponse:
       type: object
