@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>대본 품질 판정 · 화면 QA 표본 5장</title>
+<title>대본 품질 판정 · 화면 QA 표본</title>
 <style>
   /* 시각 토큰 출처: packages/ui-tokens/shortus.css · 로컬 열기를 위해 필요한 값만 포함 */
   :root {
@@ -70,7 +70,7 @@
 </nav>
 <script>
   const categories = { function:'기능 QA', design:'디자인 QA', defect:'결함' };
-  const slides = [
+  const allSlides = [
     {
       id:'QA-04 · QA-20', title:'새 판정', image:'new', height:980, job:'작업 생성 전',
       purpose:'어떤 자료를 넣을 수 있는지, 지금 시작할 수 있는지 알고 싶다.',
@@ -133,6 +133,10 @@
       outcome:'통과 · 기존 빌드의 설정 화면',
     },
   ];
+  // The settings view is retained as prior-build evidence until the new
+  // CLI-only settings screen has been captured.
+  const showPreviousSettings = new URLSearchParams(location.search).has('previous-settings');
+  const slides = showPreviousSettings ? allSlides : allSlides.filter(slide => slide.image !== 'settings');
 
   function mark(check, index) {
     const [x,y,w,h] = check.rect;
@@ -146,7 +150,8 @@
     const marks = slide.checks.map(mark).join('');
     const checks = slide.checks.map((check, n) => '<li><span class="label ' + check.kind + '"><b>' + (n+1) + '</b>' + categories[check.kind] + '</span><p><b>' + check.label + '</b> · ' + check.detail + '</p></li>').join('');
     const fit = Math.min(884, 1440 / slide.height * 542);
-    return '<section class="slide" aria-label="' + slide.title + '"' + (index ? ' hidden' : '') + '><header><p class="scenario">' + slide.id + ' · 2026-12-01 KST · 서버 e296e8e / 웹 cb3fc80</p><h1>' + slide.title + '</h1></header><div class="content"><figure><div class="stage"><a class="artifact" style="--fit:' + fit + 'px" href="' + asset + '" target="_blank" rel="noopener" aria-label="' + slide.title + ' 원본 전체 화면"><img src="' + asset + '" width="1440" height="' + slide.height + '" alt="' + slide.title + ' 전체 화면"><svg viewBox="0 0 1440 ' + slide.height + '" aria-hidden="true">' + marks + '</svg></a></div><figcaption><span>Headless Chromium · 1440px · ' + slide.job + '</span><a href="' + asset + '" target="_blank" rel="noopener">원본 크기로 열기 ↗</a></figcaption></figure><aside class="brief"><p class="purpose">' + slide.purpose + '</p><ol class="checks">' + checks + '</ol><div class="comparison"><p><strong>기대</strong>' + slide.expected + '</p><p><strong>실제</strong>' + slide.observed + '</p><p class="result ' + (slide.defect ? 'defect' : 'function') + '">' + slide.outcome + '</p></div></aside></div><footer class="footer"><span>화면 QA 표본 · Windows · 1440px 전체 화면</span><span>' + (index+1) + ' / ' + slides.length + '</span></footer></section>';
+    const footer = showPreviousSettings ? '화면 QA 표본 · 이전 설정 화면 포함' : '화면 QA 표본 · 설정은 CLI 전용 빌드에서 촬영 예정';
+    return '<section class="slide" aria-label="' + slide.title + '"' + (index ? ' hidden' : '') + '><header><p class="scenario">' + slide.id + ' · 2026-12-01 KST · 서버 e296e8e / 웹 cb3fc80</p><h1>' + slide.title + '</h1></header><div class="content"><figure><div class="stage"><a class="artifact" style="--fit:' + fit + 'px" href="' + asset + '" target="_blank" rel="noopener" aria-label="' + slide.title + ' 원본 전체 화면"><img src="' + asset + '" width="1440" height="' + slide.height + '" alt="' + slide.title + ' 전체 화면"><svg viewBox="0 0 1440 ' + slide.height + '" aria-hidden="true">' + marks + '</svg></a></div><figcaption><span>Headless Chromium · 1440px · ' + slide.job + '</span><a href="' + asset + '" target="_blank" rel="noopener">원본 크기로 열기 ↗</a></figcaption></figure><aside class="brief"><p class="purpose">' + slide.purpose + '</p><ol class="checks">' + checks + '</ol><div class="comparison"><p><strong>기대</strong>' + slide.expected + '</p><p><strong>실제</strong>' + slide.observed + '</p><p class="result ' + (slide.defect ? 'defect' : 'function') + '">' + slide.outcome + '</p></div></aside></div><footer class="footer"><span>' + footer + '</span><span>' + (index+1) + ' / ' + slides.length + '</span></footer></section>';
   }
 
   const deck = document.querySelector('#deck');
