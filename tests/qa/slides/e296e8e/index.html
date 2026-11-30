@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대본 품질 판정 · 고정 커밋 QA</title>
+<style>
+  /* packages/ui-tokens/shortus.css · 이 파일과 images/만 있어도 열 수 있도록 사용한 토큰을 포함. */
+  :root {
+    --su-bg:#f7f8fa; --su-card:#fff; --su-fill-muted:#eef0f4; --su-line:#e5e7eb;
+    --su-ink:#1a1a1a; --su-ink-600:#57606f; --su-accent:#e8112d;
+    --su-navy-900:#0f1117; --su-success-bg:#e3f4e9; --su-success-text:#187534;
+    --su-warn-bg:#fef3c7; --su-warn-text:#92600a;
+    font-family:Pretendard,'Segoe UI','Malgun Gothic',sans-serif; color:var(--su-ink);
+  }
+  *,*::before,*::after { box-sizing:border-box }
+  body { margin:0; background:var(--su-navy-900); }
+  #viewport { position:relative; display:grid; place-items:center; height:calc(100dvh - 58px); }
+  #deck { position:absolute; width:1280px; height:720px; transform:scale(var(--scale,1)); }
+  .slide { width:1280px; height:720px; background:var(--su-bg); padding:36px 52px 24px; border-top:6px solid var(--su-accent); display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:16px; word-break:keep-all; overflow-wrap:anywhere; }
+  .slide[hidden] { display:none; }
+  h1,h2,h3,p,figure { margin:0; }
+  h1 { font-size:67px; letter-spacing:-.055em; line-height:1.12; }
+  h2 { font-size:35px; letter-spacing:-.045em; line-height:1.25; }
+  .kicker { color:var(--su-ink-600); font-size:16px; font-weight:750; margin-bottom:7px; }
+  .objective { font-size:20px; color:var(--su-ink-600); margin-top:6px; }
+  .footer { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--su-line); padding-top:10px; font-size:14px; color:var(--su-ink-600); font-variant-numeric:tabular-nums; }
+  .body { min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:15px; }
+  .assets { min-height:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:15px; }
+  .assets.stacked { grid-auto-flow:row; grid-auto-rows:minmax(0,1fr); grid-auto-columns:initial; }
+  .assets.wide-first { grid-template-columns:2fr 1fr; }
+  .assets.generation { grid-template-columns:205px minmax(0,1.05fr) minmax(0,1fr); }
+  figure { min-height:0; min-width:0; border:1px solid var(--su-line); border-radius:12px; background:var(--su-card); display:grid; grid-template-rows:minmax(0,1fr) auto; overflow:hidden; }
+  .image-link { position:relative; min-height:0; display:flex; align-items:center; justify-content:center; padding:42px 16px 14px; background:var(--su-fill-muted); }
+  .image-link img { display:block; max-width:100%; max-height:100%; object-fit:contain; }
+  .marker { position:absolute; top:11px; left:12px; display:grid; place-items:center; width:30px; height:30px; color:var(--su-card); background:var(--su-navy-900); border:2px solid var(--su-card); border-radius:50%; font-size:15px; font-weight:800; }
+  figcaption { padding:10px 13px; font-size:17px; line-height:1.32; }
+  .metadata { display:block; margin-top:4px; font-size:13.5px; color:var(--su-ink-600); font-variant-numeric:tabular-nums; }
+  .findings { display:grid; grid-template-columns:1fr 1.35fr auto; align-items:start; gap:16px; font-size:17px; line-height:1.45; }
+  .findings strong { display:block; font-size:14px; margin-bottom:3px; color:var(--su-ink-600); }
+  .pill { display:inline-block; border-radius:100px; padding:5px 11px; color:var(--su-success-text); background:var(--su-success-bg); font-size:15px; font-weight:750; white-space:nowrap; }
+  .pill.aux { color:var(--su-warn-text); background:var(--su-warn-bg); }
+  .cover { background:var(--su-card); }
+  .cover-main { display:grid; grid-template-rows:1fr auto; align-content:center; }
+  .cover-title { align-self:center; }
+  .cover-title p { color:var(--su-ink-600); font-size:24px; margin-top:12px; }
+  .counts { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; list-style:none; padding:0; margin:0; }
+  .counts li { background:var(--su-bg); border:1px solid var(--su-line); border-radius:12px; padding:15px 20px; font-size:18px; }
+  .counts b { display:block; font-size:45px; line-height:1.2; }
+  .coverage { display:grid; grid-template-rows:auto auto; align-content:start; gap:12px; }
+  table { border-collapse:collapse; width:100%; background:var(--su-card); font-size:17px; line-height:1.35; }
+  th,td { border-bottom:1px solid var(--su-line); padding:9px 12px; text-align:left; }
+  thead th { background:var(--su-fill-muted); }
+  .scope { display:grid; grid-template-columns:1fr; align-content:start; gap:12px; }
+  .scope article { border:1px solid var(--su-line); border-radius:12px; background:var(--su-card); padding:15px 18px; }
+  .scope h3 { font-size:20px; margin-bottom:5px; }
+  .scope p,.note { color:var(--su-ink-600); font-size:16px; line-height:1.45; }
+  nav { height:58px; display:flex; justify-content:center; align-items:center; gap:12px; background:var(--su-navy-900); color:var(--su-card); }
+  nav button { font:inherit; color:var(--su-ink); background:var(--su-card); border:0; border-radius:7px; padding:6px 15px; cursor:pointer; }
+  nav button:disabled { opacity:.35; cursor:default; }
+  #position { min-width:85px; text-align:center; font-variant-numeric:tabular-nums; }
+  :focus-visible { outline:3px solid var(--su-accent); outline-offset:2px; }
+  @page { size:13.333333in 7.5in; margin:0; }
+  @media print {
+    body { background:var(--su-card); print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    #viewport,#deck { display:block; position:static; width:1280px; height:auto; transform:none; }
+    .slide,.slide[hidden] { display:grid; break-inside:avoid; break-after:page; }
+    .slide:last-child { break-after:auto; }
+    nav { display:none; }
+  }
+</style>
+</head>
+<body>
+<main id="viewport"><div id="deck"></div></main>
+<nav aria-label="슬라이드 탐색">
+  <button id="previous" type="button">← 이전</button>
+  <output id="position" aria-live="polite"></output>
+  <button id="next" type="button">다음 →</button>
+</nav>
+<script>
+  const pinned = 'e296e8e / cb3fc80';
+  const replay = '같은 커밋 · 저장 결과 다시 열기';
+  const original = '회귀 당시 촬영';
+  const uiReplay = '같은 커밋 · 화면 동작 재현';
+  const beforeReview = 'd07d931 / 17b76ca · 이전 화면 재현';
+  const beforeDraft = 'e296e8e / d974efd · 이전 화면 재현';
+
+  const slides = [
+    { cover:true },
+    { title:'고정 복제본에서 확인한 여정', kicker:'결과표', summary:true },
+    {
+      title:'설치하고 키 없이 첫 결과를 봤다', ids:'QA-14 · QA-04', goal:'처음 받은 저장소를 실행하고 내 대본을 넣어 보고 싶다.',
+      images:[
+        ['install-detail','저장된 판정 열기','QA-14','fbdcb914'],
+        ['review-after','검사 0건과 사람 확인 안내','QA-04','fbdcb914'],
+      ],
+      expected:'README 순서로 실행하고 쇼더스 키 없이 JSON을 판정한다.',
+      observed:'체크아웃부터 첫 저장 결과까지 2분 1초. 검사와 CLI 호출은 각각 0건이었다.',
+    },
+    {
+      title:'원문을 넣고 실제 생성한 대본을 판정했다', ids:'QA-01', goal:'기사를 넣고 새로 만들어진 대본을 써도 되는지 알고 싶다.', layout:'generation',
+      images:[
+        ['generation-result','실제 생성 결과 전체','QA-01','5c696381',original],
+        ['generated-input-output','제출한 원문과 생성된 대본','QA-01','5c696381'],
+        ['generated-checks','코드 검사와 Codex 검사 모두 통과','QA-01','5c696381'],
+      ],
+      expected:'원문·생성 대본·검사 상태를 결과에서 읽고 저장값과 대조한다.',
+      observed:'PASS. 화면·API·DB가 일치했다. T2S 잔여 98→97, 크레딧 50 유지. 생성 진행 화면은 다음 회귀에서 촬영한다.',
+    },
+    {
+      title:'같은 대본을 다른 공급자로 다시 확인했다', ids:'QA-02 · QA-05', goal:'이미 가진 대본을 새로 만들지 않고 다시 확인하고 싶다.',
+      images:[
+        ['reuse-claude','같은 대본 ID로 Claude Code 판정','QA-02','d96cb242'],
+        ['repeat-codex','같은 대본 ID로 Codex 재판정','QA-05','da133021'],
+      ],
+      expected:'같은 대본을 조회하고 판정할 때마다 새 호출을 기록한다.',
+      observed:'두 공급자에서 PASS. Codex 재판정 두 건에도 서로 다른 호출 행이 저장됐다. T2S와 크레딧은 유지됐다.',
+    },
+    {
+      title:'원문 없는 JSON에서 확인할 수 있는 범위를 알았다', ids:'QA-03', goal:'원문을 잃어버렸어도 대본을 올려 남은 검사를 하고 싶다.', layout:'wide-first',
+      images:[
+        ['json-unmeasured','원문이 없어 원문 검사가 미측정','QA-03','d371ea0b'],
+        ['json-verdict','사람 확인이 필요한 이유','QA-03','d371ea0b'],
+      ],
+      expected:'원문 없이 가능한 검사는 진행하고 원문 비교는 미측정으로 표시한다.',
+      observed:'원문 없음은 REVIEW, LLM 0회. 원문 있음은 실제 Codex를 호출했다.',
+    },
+    {
+      title:'수정 판정에서 문제 구절을 찾았다', ids:'QA-06 · QA-18', goal:'왜 고쳐야 하는지 이해하고 원문과 대본의 해당 문장을 찾고 싶다.',
+      images:[
+        ['revise-reason','수정 결정과 위반 검사','QA-06','a6c086c7'],
+        ['source-highlight','근거를 누르면 원문 인용이 강조','QA-18','a6c086c7'],
+        ['script-highlight','해당 대본 구절도 강조','QA-18','a6c086c7'],
+      ],
+      expected:'수정 이유에서 해당 인용과 대본 위치로 이동한다.',
+      observed:'실제 Codex·Claude Code에서 통과와 위반, 근거 이동을 확인했다. 반복·누락 인용은 대역으로 고정했다.',
+    },
+    {
+      title:'대본을 찾을 수 없을 때 다음 행동을 알았다', ids:'QA-08 · QA-09', goal:'잘못된 정보로 판정이 실패했을 때 이유를 알고 다시 시도하고 싶다.',
+      images:[
+        ['missing-id','없는 대본 ID로 판정했을 때','QA-09','39916b11',original],
+        ['missing-id-focus','실패 이유와 대본 ID 또는 JSON 안내','QA-09','39916b11'],
+      ],
+      expected:'찾을 수 없는 이유와 새 판정으로 돌아가는 길이 보인다.',
+      observed:'두 공급자에서 같은 안내와 저장 평가 0건을 확인했다. 별도 잘못된 쇼더스 키 시험은 실제 API에서 거부됐다.',
+    },
+    {
+      title:'기존 판정을 찾아 다시 열었다', ids:'QA-16 · QA-19', goal:'어제 본 판정을 목록에서 찾아 원문과 제목을 다시 읽고 싶다.', layout:'stacked',
+      images:[
+        ['history-filters','날짜와 결정으로 검색','QA-16',null,uiReplay],
+        ['history','저장된 JSON 제목이 보이는 목록 행','QA-19','04110b9a'],
+      ],
+      expected:'저장한 제목으로 판정을 찾고 해당 결과를 연다.',
+      observed:'고정 커밋에서 저장 제목과 상세 이동을 확인했다. 21건 페이지 이동은 이전 실행 결과를 유지했다.',
+    },
+    {
+      title:'긴 원문과 특수문자가 보존됐다', ids:'QA-12 · QA-19', goal:'긴 기사와 한글·이모지·따옴표·줄바꿈을 그대로 제출하고 싶다.',
+      images:[
+        ['unicode-source','저장 결과에서 다시 읽은 원문','QA-19','04110b9a'],
+      ],
+      expected:'입력 문자가 CLI를 거쳐도 보존되고 입력 한도가 드러난다.',
+      observed:'20,000자 원문은 화면·API·DB에서 일치했다. 20,001자는 화면에서 제한했고, 특수문자는 실제 CLI 프롬프트에서도 확인했다.',
+    },
+    {
+      title:'키 입력을 떠났을 때 입력값이 남지 않았다', ids:'QA-13', goal:'설정 화면을 나가거나 새로고침해도 키가 브라우저에 남지 않길 원한다.',
+      images:[
+        ['key-after-refresh','테스트 입력 뒤 새로고침한 빈 필드','QA-13',null,'같은 커밋 · 합성 입력값으로 화면 재현'],
+      ],
+      expected:'새로고침과 뒤로 가기에서 키가 복원되지 않는다.',
+      observed:'화면·브라우저 저장소·쿠키·API 응답·로그·DB에서 키 검출 0건. 실제 검증 작업은 72efffcb와 3adbdb1f였다.',
+    },
+    {
+      title:'두 화면 너비에서 결과를 읽을 수 있었다', ids:'QA-20', goal:'1280px 또는 1440px 화면에서도 결과를 가로 스크롤 없이 보고 싶다.',
+      images:[
+        ['width-1280','1280px에서 열린 전체 결과','QA-20','5c696381',original],
+        ['width-1440','1440px에서 열린 전체 결과','QA-20','5c696381',original],
+      ],
+      expected:'두 너비에서 결과와 근거에 접근할 수 있다.',
+      observed:'전체 화면에 가로 넘침이 없었다. 작은 글자는 각 이미지 링크에서 원본 크기로 볼 수 있다.',
+    },
+    {
+      title:'검사가 없다는 안내를 이해할 수 있게 바뀌었다', ids:'QA-B01 · QA-04', goal:'검사가 하나도 없을 때 사람 확인이 필요한 이유를 알고 싶다.',
+      images:[
+        ['review-before','수정 전 · 0/0 통과 표기가 혼동을 줌','QA-B01','fbdcb914',beforeReview],
+        ['review-after','수정 후 · 검사 없음과 다음 행동 안내','QA-B01','fbdcb914'],
+      ],
+      expected:'사용자가 숫자나 내부 코드 없이 요약에서 의미를 읽을 수 있다.',
+      observed:'d974efd 수정 후 재시험했고, 고정 회귀에서 안내와 상세 진단을 다시 확인했다.',
+    },
+    {
+      title:'새로고침해도 작성 중인 원문이 돌아왔다', ids:'QA-B02', goal:'입력 도중 실수로 새로고침하거나 뒤로 가도 작성을 이어가고 싶다.',
+      images:[
+        ['draft-before','수정 전 · 새로고침 뒤 원문 소실','QA-B02',null,beforeDraft],
+        ['draft-after','수정 후 · 같은 탭에서 원문 복원','QA-B02',null,uiReplay],
+      ],
+      expected:'같은 탭에서 미제출 내용은 복원하고 접수 뒤에는 비운다.',
+      observed:'새로고침과 뒤로 가기에 복원됐다. 다른 탭에서는 보이지 않았고 접수 뒤에는 지워졌다. 접수 확인 작업은 73d4e3a4였다.',
+    },
+    { title:'대역 시험과 API 계약 확인', kicker:'대역 · 계약 확인', controlled:true },
+    { title:'다음 회귀에서 확인할 범위', kicker:'미실행 · 미촬영', pending:true },
+  ];
+
+  const outcomes = [
+    ['설치 · 키 없는 첫 판정','QA-14 · QA-04','통과'],
+    ['실제 생성 · 대본 ID · 재판정 · JSON','QA-01 · QA-02 · QA-03 · QA-05','통과'],
+    ['결정 · 근거 · 검사 교체 · 실패 안내','QA-06 · QA-07 · QA-08 · QA-09 · QA-18','통과'],
+    ['중단 복구 · 격리 · 키 · 입력 보존','QA-10~13 · QA-19 · QA-21','통과'],
+    ['순차 처리 · 화면 너비 · 초안 복원','QA-17 · QA-20 · QA-B02','통과'],
+    ['격리 오류 분기 · 목록 페이지 이동','QA-15 · QA-16','이전 결과 유지'],
+    ['앱 전용 프로필 첫 로그인','QA-22','미실행'],
+  ];
+
+  function evidence(assets) {
+    return assets.map(([file, title, id, job, origin = replay], index) => {
+      const commit = origin === beforeReview || origin === beforeDraft ? '' : pinned + ' · ';
+      const jobLabel = job ? '작업 ' + job : '작업 미생성';
+      return '<figure><a class="image-link" href="images/' + file + '.png" target="_blank" rel="noopener" aria-label="' + title + ' 원본 열기"><img src="images/' + file + '.png" alt="' + title + '"><span class="marker" aria-hidden="true">' + (index + 1) + '</span></a><figcaption>' + title + '<span class="metadata">' + id + ' · ' + commit + origin + ' · ' + jobLabel + '</span></figcaption></figure>';
+    }).join('');
+  }
+
+  function mainContent(slide) {
+    if (slide.cover) {
+      return '<div class="cover-main"><div class="cover-title"><h1>대본 품질 판정<br>사용자 여정 QA</h1><p>Windows · 빌드된 대시보드 · Headless Chromium · NestJS · PostgreSQL</p></div><ul class="counts"><li><b>19</b>고정 커밋 재검증 통과</li><li><b>0</b>제품 실패</li><li><b>2</b>이전 결과 유지</li><li><b>1</b>미실행</li></ul></div>';
+    }
+    if (slide.summary) {
+      return '<div class="coverage"><table><thead><tr><th scope="col">사용자 여정과 검증 범위</th><th scope="col">시나리오</th><th scope="col">결과</th></tr></thead><tbody>' + outcomes.map(row => '<tr><th scope="row">' + row[0] + '</th><td>' + row[1] + '</td><td><span class="pill' + (row[2] === '통과' ? '' : ' aux') + '">' + row[2] + '</span></td></tr>').join('') + '</tbody></table><p class="note">19건은 고정 커밋 재검증 전체 수다. 설치·구조·종료 검증과 실제 E2E가 포함되며 대역과 API 계약 결과는 별도로 기록했다. 실제 성공 호출은 Codex 12회, Claude Code 5회였다.</p></div>';
+    }
+    if (slide.controlled) {
+      return '<div class="scope"><article><h3>대역 · 검사 결정과 근거</h3><p>QA-06, QA-18에서 모호·미측정·원문에 없는 인용·반복 인용과 위반 우선순위를 고정해 확인했다.</p></article><article><h3>대역 · 계정 상태와 시간 초과</h3><p>QA-15에서 한도 소진, 미로그인, CLI·쇼더스 시간 초과를 격리했다. 최종 고정 커밋에서는 변경 범위를 검토해 앞선 실행 결과를 유지했다.</p></article><article><h3>계약 확인</h3><p>QA-08의 잘못된 키 거부와 QA-12의 20,001자 응답을 화면 여정과 별도로 확인했다. QA-07은 격리 복제본에서 검사 추가 후 엔진·DB·웹의 git diff가 비어 있었다.</p></article><p class="note">이 장에는 대역 화면을 사용하지 않았다. 실제 화면이 있는 여정은 앞 장에 배치했다.</p></div>';
+    }
+    if (slide.pending) {
+      return '<div class="scope"><article><h3>QA-22 · 앱 전용 프로필 첫 로그인</h3><p>미실행. 이 회귀에서는 호스트의 기존 CLI 로그인으로 판정했다. 앱 전용 프로필에서 사용자가 직접 승인하는 연결은 다음 구현 회귀 범위다.</p></article><article><h3>다음 회귀에서 촬영</h3><p>QA-01 실제 생성 진행, QA-17 두 번째 작업 대기, QA-10·21 재시작 뒤 중단 상태. 실행 결과는 기록에 남아 있고 해당 순간의 화면은 없다.</p></article><article><h3>화면 없이 기록한 실제 검증</h3><p>QA-11 양쪽 CLI에서 HTML 실행·시험용 파일의 표식 반환·도구 이벤트 검출 0건. QA-10·21에서 작업 중단·결과 없음·재시도 없음과 정상 종료 후 자식 프로세스 정리를 관찰했다.</p></article><p class="note">이 슬라이드를 위해 새 대본과 LLM 호출을 만들지 않았다. 이전 화면 재현 2종과 고정 커밋의 저장 결과를 사용했다.</p></div>';
+    }
+    return '<div class="body"><div class="assets ' + (slide.layout || '') + '">' + evidence(slide.images) + '</div><div class="findings"><p><strong>기대</strong>' + slide.expected + '</p><p><strong>실제</strong>' + slide.observed + '</p><span class="pill">' + (slide.ids.startsWith('QA-B') ? '재시험 통과' : '통과') + '</span></div></div>';
+  }
+
+  const deck = document.querySelector('#deck');
+  deck.innerHTML = slides.map((slide, index) => {
+    const page = String(index + 1).padStart(2, '0') + ' / ' + slides.length;
+    const header = slide.cover
+      ? '<header><p class="kicker">고정 커밋 재검증 · 2026-12-01 KST</p></header>'
+      : '<header><p class="kicker">' + (slide.ids || slide.kicker) + '</p><h2>' + slide.title + '</h2>' + (slide.goal ? '<p class="objective">' + slide.goal + '</p>' : '') + '</header>';
+    return '<section class="slide' + (slide.cover ? ' cover' : '') + '" aria-label="' + (slide.title || '표지') + '"' + (index ? ' hidden' : '') + '>' + header + mainContent(slide) + '<footer class="footer"><span>서버 e296e8e · 웹 cb3fc80</span><span>' + page + '</span></footer></section>';
+  }).join('');
+
+  const pages = [...document.querySelectorAll('.slide')];
+  const previous = document.querySelector('#previous');
+  const next = document.querySelector('#next');
+  const position = document.querySelector('#position');
+  const viewport = document.querySelector('#viewport');
+  let current = 0;
+
+  function show(index) {
+    current = Math.max(0, Math.min(index, pages.length - 1));
+    pages.forEach((page, number) => { page.hidden = number !== current; });
+    previous.disabled = current === 0;
+    next.disabled = current === pages.length - 1;
+    position.textContent = (current + 1) + ' / ' + pages.length;
+  }
+
+  function resize() {
+    deck.style.setProperty('--scale', Math.min((viewport.clientWidth - 16) / 1280, (viewport.clientHeight - 12) / 720, 1));
+  }
+
+  previous.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(current + (event.key === 'ArrowRight' ? 1 : -1));
+  });
+  window.addEventListener('resize', resize);
+  resize();
+  show(0);
+</script>
+</body>
+</html>
