@@ -17,7 +17,7 @@ const shortusDouble = fileURLToPath(new URL('./doubles/shortus.cjs', import.meta
 const controlled = fileURLToPath(new URL('./controlled-server.mjs', import.meta.url));
 
 export async function startOwnedServer({ graceful = false } = {}) {
-  check(process.platform === 'win32', '강제 재시작 시나리오의 프로세스 검증은 Windows 전용');
+  check(['win32', 'linux'].includes(process.platform), '재시작 시험에서 쓰는 프로세스 조회를 지원하지 않는 환경');
   check(process.env.QA_OWNED_SERVER === '1', '격리 서버 실행 확인 환경 변수가 없음');
   const port = new URL(api).port;
   check(port && !['4310', '4311'].includes(port),
@@ -77,6 +77,16 @@ export async function closeOwnedServer(child) {
 }
 
 async function snapshot() {
+  if (process.platform === 'linux') {
+    const { stdout } = await exec('ps', ['-eo', 'pid=,ppid=,stat=,lstart=,comm='],
+      { maxBuffer: 1_048_576, env: {...process.env, LC_ALL: 'C'} });
+    return stdout.split('\n').filter(Boolean).map(line => {
+      const [, pid, parentPid, state, start, name] =
+        line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.{24})\s+(.+)$/u) ?? [];
+      check(pid && parentPid && state && start && name, '실행 중인 QA 프로세스의 조회 결과를 해석할 수 없음');
+      return { ProcessId:Number(pid), ParentProcessId:Number(parentPid), Name:name, CreationDate:start, state };
+    }).filter(process => !process.state.startsWith('Z'));
+  }
   const { stdout } = await exec('powershell.exe', [
     '-NoProfile', '-NonInteractive', '-Command',
     'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CreationDate | ConvertTo-Json -Compress',
