@@ -93,13 +93,13 @@ export async function openListed(page, id) {
 export async function prepare(page, { kind, source, script, scriptId, provider = codex }) {
   await navigate(page, '새 판정');
   await page.getByRole('radio', { name: kind, exact: true }).check();
-  if (script) await page.getByLabel('대본 JSON', { exact: true }).fill(JSON.stringify(script));
-  if (scriptId) await page.getByLabel('쇼더스 대본 ID', { exact: true }).fill(scriptId);
+  if (script) await page.getByRole('textbox', { name: '대본 JSON', exact: true }).fill(JSON.stringify(script));
+  if (scriptId) await page.getByRole('textbox', { name: '쇼더스 대본 ID', exact: true }).fill(scriptId);
   if (source) {
     if (source.title) await page.getByLabel('원문 제목', { exact: true }).fill(source.title);
     await page.getByLabel('원문', { exact: true }).fill(source.body);
   }
-  await page.getByLabel('LLM 공급자', { exact: true }).selectOption(provider);
+  await page.getByRole('combobox', { name: 'LLM 공급자', exact: true }).selectOption(provider);
 }
 
 export async function submitPrepared(page, duplicate = false) {
@@ -139,7 +139,9 @@ export async function finished(page, id) {
 }
 
 export async function seeVerdict(page, decision) {
-  await page.getByText(new RegExp(`^${decision} · `)).first().waitFor({ state: 'visible' });
+  const verdict = page.locator(`[data-verdict="${decision}"]`).first();
+  await verdict.waitFor({ state: 'visible' });
+  check((await verdict.innerText()).trim().startsWith(decision), '화면 판정과 API 결정이 다름');
 }
 
 export async function seeText(page, text) {

@@ -1,9 +1,14 @@
 // Isolated CLI double for the Codex provider's version, login, and JSON protocol.
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const args = process.argv.slice(2);
-const mode = process.env.QA_CLI_MODE ?? 'supported';
+const config = await readFile(new URL('./qa-codex.json', import.meta.url), 'utf8')
+  .then(JSON.parse, error => {
+    if (error.code !== 'ENOENT') throw error;
+    return {};
+  });
+const mode = config.mode ?? 'supported';
 if (args[0] === '--version') {
   console.log('qa-codex-double 1.0');
 } else if (args[0] === 'login' && args[1] === 'status') {
@@ -15,7 +20,7 @@ if (args[0] === '--version') {
     process.stdin.once('error', reject);
   });
   if (mode === 'timeout') await delay(600_000);
-  const supportedQuote = process.env.QA_CLI_QUOTE ?? '새봄도서관이 주말에 수리 교실을 엽니다.';
+  const supportedQuote = config.quote ?? '새봄도서관이 주말에 수리 교실을 엽니다.';
   const result = mode === 'unsupported' || mode === 'unclear' ? mode : 'supported';
   const quote = mode === 'bad-quote' ? 'QA fixture intentionally absent' : supportedQuote;
   const outcome = {

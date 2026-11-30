@@ -20,4 +20,10 @@ Remove-Item Env:QA_ALLOW_ONE_GENERATION
 
 QA-01의 결과에서 `scriptId`를 `QA_REUSE_SCRIPT_ID`로 공급해 QA-02와 QA-05를 실행한다. QA-13과 QA-20은 완료된 작업 ID를 `QA_DETAIL_JOB_ID`로 받는다. QA-13은 해당 작업을 실행한 QA 서버 로그의 경로를 `QA_SERVER_LOG`로 받는다.
 
+`QA_LLM_PROVIDER=codex` 또는 `claude-code`로 공급자를 선택한다. 새 설치의 키 없는 기본 정책 검증은 `QA_EXPECT_NO_KEY=1`과 `QA_README_SAMPLE=1`을 설정해 QA-04를 실행한다.
+
+재시작, 정상 종료, 장애 대역은 별도 API·웹·DB 포트에서 실행한다. 최신 서버를 별도 경로에서 빌드한 경우 `QA_SERVER_CHECKOUT`에 경로를 두고 `QA_OWNED_SERVER=1`을 지정한다. 웹 preview가 해당 API로 전달하도록 `API_PROXY_TARGET`을 지정한다. QA-10과 QA-21은 실행기가 시작한 전용 서버에서만 동작한다. QA-13도 이 방식으로 실행하면 설정에서 키를 저장하고 판정 작업을 새로 만든다.
+
+격리 CLI 대역은 `doubles/codex.mjs`를 테스트용 임시 폴더에 복사해 `CODEX_CLI_PATH`에 지정한다. 같은 폴더의 `qa-codex.json`에서 `mode`를 지정한다. QA-06-double은 같은 값을 `QA_CLI_MODE`로 받는다. QA-15-double은 `QA_FAILURE_MODE`로 실패 종류를 받는다. 쇼더스 대역이 필요한 경우 `QA_SHORTUS_MODE=exhausted` 또는 `poll-timeout`을 설정하면 실행기가 실제 쇼더스 호출을 가로채는 QA 코드로 전용 서버를 시작한다.
+
 실행 증거는 `test-results/run.jsonl`에 기록한다. `QA_SCREENSHOTS=1`은 키 확인을 통과한 결과 화면만 캡처한다. 대역 실행과 수동 검증 시나리오의 증거는 계획의 시나리오 ID를 붙여 별도 확인한다.
