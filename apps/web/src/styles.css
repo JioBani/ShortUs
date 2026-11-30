@@ -59,6 +59,7 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .job-id, .failure-code, .check-id { font-family: var(--su-font-mono); overflow-wrap: anywhere; }
 .failure-code, .check-id { font-size: .75rem; }
 .result-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.result-header > .page-heading { min-width: 0; overflow-wrap: anywhere; }
 .summary-panel .su-verdict { align-self: start; }
 .summary-panel { grid-area: 1 / 2; }
 .demo-banner { margin: 0; }
@@ -70,7 +71,7 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .reason-list, .deciding-checks ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; }
 .deciding-checks h3 { font-size: .88rem; margin: 0 0 6px; }
 .deciding-checks a, .evaluation-table a { text-underline-offset: 3px; }
-.result-meta { padding-top: 10px; border-top: 1px solid var(--su-line); display: grid; gap: 4px; color: var(--su-ink-500); font-size: .81rem; }
+.result-meta { padding-top: 10px; border-top: 1px solid var(--su-line); display: grid; gap: 4px; color: var(--su-ink-500); font-size: .81rem; overflow-wrap: anywhere; }
 .comparison { gap: 13px; }
 .comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .compare-box { padding: 12px; min-width: 0; }
