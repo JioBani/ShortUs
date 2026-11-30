@@ -1,0 +1,555 @@
+openapi: 3.1.0
+info:
+  title: 쇼츠 대본 품질 판정 서버 API
+  version: 0.1.0
+  description: |
+    판정 작업을 만들고(POST /jobs), 상태를 폴링하고(GET /jobs/{jobId}), 완료되면 결과를 조회한다(GET /jobs/{jobId}/result).
+    스키마 이름과 enum 값은 architecture.md §7 데이터 모델과 같다.
+servers:
+  - url: http://127.0.0.1:3000/api
+tags:
+  - name: jobs
+    description: 판정 작업
+  - name: evaluations
+    description: 판정 결과 목록
+  - name: system
+    description: 연동 상태와 설정
+
+paths:
+  /jobs:
+    post:
+      tags: [jobs]
+      operationId: createJob
+      summary: 판정 작업 생성
+      description: |
+        입력 3종 중 하나로 판정 작업을 만든다. 작업은 비동기로 실행되고 작업 ID를 바로 돌려준다.
+        원문 입력은 작업을 만들기 전에 쇼더스 키와 남은 생성 횟수를 확인하고, 막히면 작업을 만들지 않는다.
+        대시보드와 외부 스크립트가 같은 API를 쓴다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobCreateRequest'
+            examples:
+              sourceText:
+                summary: 원문 입력 (쇼더스로 대본 생성)
+                value:
+                  input_type: source_text
+                  source: { title: 새봄도서관 주말 수리 교실, body: 가상의 새봄도서관은 12월 12일 오후 2시에 생활용품 수리 교실을 연다. 주민 16명까지 신청할 수 있으며 참가비는 없다. }
+                  source_type: news
+                  llm_provider: claude-code
+              shortusScriptId:
+                summary: 쇼더스 대본 ID 입력 (조회)
+                value:
+                  input_type: shortus_script_id
+                  shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d
+                  llm_provider: codex
+              scriptJson:
+                summary: 대본 JSON + 원문 입력
+                value:
+                  input_type: script_json
+                  script:
+                    sections:
+                      - { role: hook, text: 새봄도서관이 주말에 수리 교실을 엽니다. }
+                      - { role: point, text: "12월 12일 오후 2시, 주민 16명까지 무료로 참여할 수 있어요." }
+                  source: { body: 가상의 새봄도서관은 12월 12일 오후 2시에 생활용품 수리 교실을 연다. 주민 16명까지 신청할 수 있으며 참가비는 없다. }
+      responses:
+        '202':
+          description: 작업 생성됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCreated'
+              example: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, status: queued }
+        '409':
+          description: 사전 조건 불충족. 작업을 만들지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                quota:
+                  value: { error: { code: shortus_quota_exhausted, message: 오늘 쇼더스 대본 생성 횟수를 모두 사용했습니다. } }
+                key:
+                  value: { error: { code: shortus_key_missing, message: 쇼더스 API 키가 설정되지 않았습니다. } }
+                llm:
+                  value: { error: { code: llm_unavailable, message: codex가 로그인되어 있지 않습니다. } }
+        '422':
+          $ref: '#/components/responses/InvalidInput'
+
+  /jobs/{jobId}:
+    get:
+      tags: [jobs]
+      operationId: getJob
+      summary: 작업 상태 조회
+      description: 대시보드가 2초 간격으로 폴링한다. `done`이면 결과를 조회한다.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: 작업 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatus'
+              examples:
+                running:
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, created_at: '2026-11-29T12:00:00Z' }
+                failed:
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, created_at: '2026-11-29T12:00:00Z' }
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+
+  /jobs/{jobId}/result:
+    get:
+      tags: [jobs]
+      operationId: getJobResult
+      summary: 판정 결과 조회
+      description: 결정, 이유 코드, 항목별 결과(근거는 대본 섹션 번호와 원문 인용), 원문·대본, 버전 정보를 돌려준다.
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: 판정 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationDetail'
+              example:
+                evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b
+                job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80
+                decision: REVISE
+                reason_codes: [gate_violation]
+                gate_check_ids: [example_code, example_llm]
+                checks:
+                  - { check_id: example_code, check_name: 예시 코드 검사, usage: gate, status: violation, provenance: code, reason_code: non_spoken_token, summary: 나레이션에 읽으면 안 되는 표기가 있습니다., evidence: [ { kind: script, section: 1, quote: "[장면 전환]" } ], value: null }
+                  - { check_id: example_llm, check_name: 예시 LLM 검사, usage: gate, status: violation, provenance: model, reason_code: number_mismatch, summary: 대본의 가격이 원문과 다릅니다., evidence: [ { kind: script, section: 2, quote: "99,900원" }, { kind: source, section: null, quote: "가격은 8,900원이다." } ], value: null }
+                source:
+                  document_id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+                  title: 무선 충전 패드 소개
+                  body: "이 충전 패드는 최대 15W로 충전한다. 가격은 8,900원이다."
+                  source_type: product
+                script:
+                  snapshot_id: 6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f
+                  shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d
+                  sections:
+                    - { index: 1, role: hook, text: "[장면 전환] 만 원도 안 되는 충전 패드" }
+                    - { index: 2, role: point, text: "최대 15W 충전에 가격은 99,900원이에요." }
+                versions: { policy_version_id: 0d4e7a1b9c2f5e8a3b6c9d2e5f8a1b4c7d0e3f6a9b2c5d8e1f4a7b0c3d6e9f2a, policy_label: v0.1, prompt_version: 1a2b3c4d5e6f, judge_version: 0.1.0+3e5f7a9 }
+                llm: { provider: codex, model: gpt-6.2-sol }
+                llm_calls:
+                  - { call_type: example_call, attempt: 1, call_status: ok, latency_ms: 7820, usage: { input_tokens: 2140, output_tokens: 610, cost_usd: null, model: null } }
+                created_at: '2026-11-29T12:00:41Z'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '409':
+          description: 작업이 아직 끝나지 않았거나 실패함
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notDone:
+                  value: { error: { code: job_not_done, message: 작업이 아직 진행 중입니다., details: { status: judging } } }
+                failed:
+                  value: { error: { code: job_failed, message: 작업이 실패했습니다., details: { failure_code: shortus_timeout } } }
+
+  /evaluations:
+    get:
+      tags: [evaluations]
+      operationId: listEvaluations
+      summary: 판정 목록
+      parameters:
+        - { name: decision, in: query, required: false, schema: { $ref: '#/components/schemas/Decision' } }
+        - { name: from, in: query, required: false, description: 이 시각 이후(포함), schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, description: 이 시각 이전(미포함), schema: { type: string, format: date-time } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: 최신순 판정 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationPage'
+              example:
+                items:
+                  - { evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b, job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, decision: REVISE, reason_codes: [gate_violation], shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, source_title: 무선 충전 패드 소개, source_type: product, policy_label: v0.1, llm_provider: claude-code, created_at: '2026-11-29T12:00:41Z' }
+                page: 1
+                page_size: 20
+                total: 1
+        '422':
+          $ref: '#/components/responses/InvalidInput'
+
+  /health/integrations:
+    get:
+      tags: [system]
+      operationId: getIntegrationHealth
+      summary: 연동 상태 확인
+      description: 판정을 시작하기 전에 막힐 곳을 미리 보여 준다. 쇼더스 쿼터 조회와 CLI 로그인 확인을 실제로 실행한다.
+      responses:
+        '200':
+          description: 연동 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationHealth'
+              example:
+                shortus: { key_configured: true, key_valid: true, daily_generation_remaining: 88, daily_generation_limit: 100, credits: 50, error_code: null }
+                llm:
+                  - { provider: claude-code, default_model: sonnet, installed: true, logged_in: true, version: 2.1.0, error_code: null }
+                  - { provider: codex, default_model: gpt-6.2-sol, installed: true, logged_in: false, version: 0.60.0, error_code: llm_unavailable }
+                default_provider: codex
+                llm_required: true
+                checked_at: '2026-11-29T11:59:30Z'
+
+  /settings/shortus-key:
+    put:
+      tags: [system]
+      operationId: setShortusKey
+      summary: 쇼더스 API 키 설정
+      description: 키를 쇼더스 쿼터 조회로 검증한 뒤 서버 메모리에 보관한다. 서버를 재시작하면 `.env`의 `SHORTUS_API_KEY`로 돌아간다. 응답과 로그에 키를 내보내지 않는다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShortusKeyRequest'
+      responses:
+        '204':
+          description: 저장됨
+        '422':
+          description: 키 검증 실패 또는 형식 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example: { error: { code: shortus_auth_failed, message: 쇼더스가 이 API 키를 거부했습니다. } }
+
+components:
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    JobNotFound:
+      description: 작업 없음
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: job_not_found, message: 작업을 찾을 수 없습니다. } }
+    InvalidInput:
+      description: 요청 형식 오류
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { error: { code: invalid_input, message: script.sections가 비어 있습니다., details: { field: script.sections } } }
+
+  schemas:
+    # ---- enum (architecture.md §7.2) ----
+    InputType:
+      type: string
+      enum: [source_text, shortus_script_id, script_json]
+      description: 원문 입력 / 쇼더스 대본 ID / 대본 JSON
+    JobStatusValue:
+      type: string
+      enum: [queued, collecting, judging, done, failed]
+    Decision:
+      type: string
+      enum: [PASS, REVISE, REVIEW]
+    CheckUsage:
+      type: string
+      enum: [gate, diagnostic]
+    CheckStatus:
+      type: string
+      enum: [pass, violation, unresolved, not_applicable, not_measured, execution_failed]
+    Provenance:
+      type: string
+      enum: [code, model, unmeasured]
+    LlmProvider:
+      type: string
+      description: 등록된 공급자 id(codex, claude-code). 목록은 GET /health/integrations. 등록되지 않은 값은 422
+    SourceType:
+      type: [string, 'null']
+      enum: [news, blog, community, product, other, null]
+      description: 원문 유형(선택). LLM 호출 입력과 목록에 씀. null이면 other로 취급
+    JobFailureCode:
+      type: string
+      enum: [shortus_quota_exhausted, shortus_generation_failed, shortus_timeout, shortus_busy, shortus_not_found, shortus_auth_failed, llm_unavailable, interrupted, internal_error]
+    DecisionReasonCode:
+      type: string
+      enum: [gate_violation, gate_unresolved, gate_not_measured, gate_execution_failed, no_gate_passed, all_gates_passed]
+    ApiErrorCode:
+      type: string
+      enum: [invalid_input, job_not_found, job_not_done, job_failed, shortus_key_missing, shortus_quota_exhausted, shortus_auth_failed, llm_unavailable, internal_error]
+
+    # ---- 요청 ----
+    SourceInput:
+      type: object
+      required: [body]
+      properties:
+        title: { type: [string, 'null'], maxLength: 500, description: '비우면 쇼더스 요청에만 본문에서 비어 있지 않은 첫 줄의 앞 50자를 씀. 저장·판정·응답의 제목은 null' }
+        body: { type: string, minLength: 20, maxLength: 20000 }
+    ScriptSectionInput:
+      type: object
+      required: [role, text]
+      properties:
+        role: { type: string, description: 'hook / point / quote / stat / cta. 그 밖의 값은 경고로 표시' }
+        text: { type: string, minLength: 1 }
+    ScriptInput:
+      type: object
+      required: [sections]
+      description: 쇼더스 대본 JSON. sections 외 필드는 원본으로 그대로 보관
+      additionalProperties: true
+      properties:
+        sections:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ScriptSectionInput' }
+    JobCreateBase:
+      type: object
+      properties:
+        llm_provider:
+          description: 비우면 정책의 llm.provider
+          oneOf:
+            - $ref: '#/components/schemas/LlmProvider'
+            - type: 'null'
+        llm_model: { type: [string, 'null'], description: '비우면 정책의 llm.model(정책과 같은 공급자일 때) 또는 공급자 기본값' }
+        source_type: { $ref: '#/components/schemas/SourceType' }
+    SourceTextJob:
+      allOf:
+        - $ref: '#/components/schemas/JobCreateBase'
+        - type: object
+          required: [input_type, source]
+          properties:
+            input_type: { const: source_text }
+            source: { $ref: '#/components/schemas/SourceInput' }
+    ShortusScriptIdJob:
+      allOf:
+        - $ref: '#/components/schemas/JobCreateBase'
+        - type: object
+          required: [input_type, shortus_script_id]
+          properties:
+            input_type: { const: shortus_script_id }
+            shortus_script_id: { type: string }
+    ScriptJsonJob:
+      allOf:
+        - $ref: '#/components/schemas/JobCreateBase'
+        - type: object
+          required: [input_type, script]
+          properties:
+            input_type: { const: script_json }
+            script: { $ref: '#/components/schemas/ScriptInput' }
+            source:
+              description: 원문. 없으면 원문 대조 항목은 not_measured
+              oneOf:
+                - $ref: '#/components/schemas/SourceInput'
+                - type: 'null'
+    JobCreateRequest:
+      oneOf:
+        - $ref: '#/components/schemas/SourceTextJob'
+        - $ref: '#/components/schemas/ShortusScriptIdJob'
+        - $ref: '#/components/schemas/ScriptJsonJob'
+      discriminator:
+        propertyName: input_type
+        mapping:
+          source_text: '#/components/schemas/SourceTextJob'
+          shortus_script_id: '#/components/schemas/ShortusScriptIdJob'
+          script_json: '#/components/schemas/ScriptJsonJob'
+    ShortusKeyRequest:
+      type: object
+      required: [api_key]
+      properties:
+        api_key: { type: string, minLength: 1, writeOnly: true }
+
+    # ---- 응답 ----
+    JobCreated:
+      type: object
+      required: [job_id, status]
+      properties:
+        job_id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/JobStatusValue' }
+    JobStatus:
+      type: object
+      required: [job_id, input_type, status, failure_code, failure_detail, shortus_script_id, evaluation_id, created_at]
+      properties:
+        job_id: { type: string, format: uuid }
+        input_type: { $ref: '#/components/schemas/InputType' }
+        status: { $ref: '#/components/schemas/JobStatusValue' }
+        failure_code:
+          oneOf:
+            - $ref: '#/components/schemas/JobFailureCode'
+            - type: 'null'
+        failure_detail:
+          oneOf:
+            - $ref: '#/components/schemas/FailureDetail'
+            - type: 'null'
+        shortus_script_id: { type: [string, 'null'], description: 생성 실패·시간 초과여도 받은 ID를 돌려줘 대본 ID 입력으로 이어서 판정 }
+        evaluation_id: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+    FailureDetail:
+      type: object
+      required: [stage, message, http_status, upstream]
+      properties:
+        stage: { $ref: '#/components/schemas/JobStatusValue', description: 실패한 단계 }
+        message: { type: string, description: 화면에 보일 설명 }
+        http_status: { type: [integer, 'null'], description: 외부 호출이 실패했을 때 HTTP 상태 코드 }
+        upstream: { description: '쇼더스·CLI가 돌려준 오류 응답 원본. 없으면 null' }
+    Evidence:
+      type: object
+      required: [kind, section, quote]
+      properties:
+        kind: { type: string, enum: [script, source], description: 대본 근거 / 원문 근거 }
+        section: { type: [integer, 'null'], minimum: 1, description: '대본 섹션 번호. 화면에는 T1, T2…. 원문 근거면 null' }
+        quote: { type: [string, 'null'], description: '대본 구절 또는 원문을 그대로 인용한 구절. 원문 근거면 필수' }
+    CheckResult:
+      type: object
+      required: [check_id, check_name, usage, status, provenance, reason_code, summary, evidence, value]
+      properties:
+        check_id: { type: string, description: 검사 id }
+        check_name: { type: string, description: 판정 당시 검사 이름 }
+        usage: { $ref: '#/components/schemas/CheckUsage' }
+        status: { $ref: '#/components/schemas/CheckStatus' }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        reason_code: { type: [string, 'null'] }
+        summary: { type: [string, 'null'], description: 화면에 보일 요약 }
+        evidence: { type: array, items: { $ref: '#/components/schemas/Evidence' } }
+        value: { description: 항목별 값. 화면에는 쓰지 않음 }
+    SourceView:
+      type: object
+      required: [document_id, title, body, source_type]
+      properties:
+        document_id: { type: string, format: uuid }
+        title: { type: [string, 'null'] }
+        body: { type: string, description: 받은 그대로의 원문 }
+        source_type: { $ref: '#/components/schemas/SourceType' }
+    ScriptSectionView:
+      type: object
+      required: [index, role, text]
+      properties:
+        index: { type: integer, minimum: 1, description: 섹션 번호. 화면에는 T# }
+        role: { type: string }
+        text: { type: string }
+    ScriptView:
+      type: object
+      required: [snapshot_id, shortus_script_id, sections]
+      properties:
+        snapshot_id: { type: string, format: uuid }
+        shortus_script_id: { type: [string, 'null'] }
+        sections: { type: array, items: { $ref: '#/components/schemas/ScriptSectionView' } }
+    Versions:
+      type: object
+      required: [policy_version_id, policy_label, prompt_version, judge_version]
+      properties:
+        policy_version_id: { type: string }
+        policy_label: { type: string }
+        prompt_version: { type: string }
+        judge_version: { type: string }
+    EvaluationDetail:
+      type: object
+      required: [evaluation_id, job_id, decision, reason_codes, gate_check_ids, checks, source, script, versions, llm, llm_calls, created_at]
+      properties:
+        evaluation_id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        decision: { $ref: '#/components/schemas/Decision' }
+        reason_codes: { type: array, items: { $ref: '#/components/schemas/DecisionReasonCode' } }
+        gate_check_ids: { type: array, items: { type: string }, description: '결정을 만든 게이트 항목. REVISE면 violation, REVIEW면 unresolved·not_measured·execution_failed인 gate 항목. no_gate_passed와 all_gates_passed면 빈 배열' }
+        checks: { type: array, items: { $ref: '#/components/schemas/CheckResult' }, description: check_id 오름차순 }
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/SourceView'
+            - type: 'null'
+        script: { $ref: '#/components/schemas/ScriptView' }
+        versions: { $ref: '#/components/schemas/Versions' }
+        llm:
+          type: object
+          required: [provider, model]
+          properties:
+            provider: { $ref: '#/components/schemas/LlmProvider' }
+            model: { type: string }
+        llm_calls: { type: array, items: { $ref: '#/components/schemas/LlmCallSummary' }, description: 판정 1건의 LLM 호출별 소요 시간과 사용량(재시도 포함) }
+        created_at: { type: string, format: date-time }
+    LlmCallSummary:
+      type: object
+      required: [call_type, attempt, call_status, latency_ms, usage]
+      properties:
+        call_type: { type: string, description: LLM 호출 id }
+        attempt: { type: integer, minimum: 1 }
+        call_status: { type: string, enum: [ok, timeout, parse_error, schema_error, process_error] }
+        latency_ms: { type: integer }
+        usage:
+          oneOf:
+            - type: object
+              required: [input_tokens, output_tokens, cost_usd, model]
+              properties:
+                input_tokens: { type: [integer, 'null'] }
+                output_tokens: { type: [integer, 'null'] }
+                cost_usd: { type: [number, 'null'], description: 공급자가 줄 때만 }
+                model: { type: [string, 'null'], description: 실제 응답한 모델. 공급자가 줄 때만 }
+            - type: 'null'
+    EvaluationSummary:
+      type: object
+      required: [evaluation_id, job_id, decision, reason_codes, shortus_script_id, source_title, source_type, policy_label, llm_provider, created_at]
+      properties:
+        evaluation_id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        decision: { $ref: '#/components/schemas/Decision' }
+        reason_codes: { type: array, items: { $ref: '#/components/schemas/DecisionReasonCode' } }
+        shortus_script_id: { type: [string, 'null'] }
+        source_title: { type: [string, 'null'] }
+        source_type: { $ref: '#/components/schemas/SourceType' }
+        policy_label: { type: string }
+        llm_provider: { $ref: '#/components/schemas/LlmProvider' }
+        created_at: { type: string, format: date-time }
+    EvaluationPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/EvaluationSummary' } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+    IntegrationHealth:
+      type: object
+      required: [shortus, llm, default_provider, llm_required, checked_at]
+      properties:
+        default_provider: { $ref: '#/components/schemas/LlmProvider' }
+        llm_required: { type: boolean, description: '켜진 LLM 검사가 1개 이상인지. true일 때만 고른 공급자의 로그인이 작업 시작 조건' }
+        shortus:
+          type: object
+          required: [key_configured, key_valid, daily_generation_remaining, daily_generation_limit, credits, error_code]
+          properties:
+            key_configured: { type: boolean }
+            key_valid: { type: [boolean, 'null'], description: 키가 없으면 null }
+            daily_generation_remaining: { type: [integer, 'null'] }
+            daily_generation_limit: { type: [integer, 'null'] }
+            credits: { type: [integer, 'null'] }
+            error_code: { type: [string, 'null'] }
+        llm:
+          type: array
+          items:
+            type: object
+            required: [provider, default_model, installed, logged_in, version, error_code]
+            properties:
+              provider: { $ref: '#/components/schemas/LlmProvider' }
+              default_model: { type: string }
+              installed: { type: boolean }
+              logged_in: { type: boolean }
+              version: { type: [string, 'null'] }
+              error_code: { type: [string, 'null'] }
+        checked_at: { type: string, format: date-time }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ApiErrorCode' }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
