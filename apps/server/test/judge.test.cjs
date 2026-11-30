@@ -138,3 +138,29 @@ test('validates model output and records each retry', async () => {
   assert.equal(attempts[0].parsed, null);
   assert.equal(attempts[1].rawOutput, 'raw');
 });
+
+test('a failed call does not finish its judgement before sibling calls are recorded', async () => {
+  const { setTimeout: delay } = require('node:timers/promises');
+  const recorded = [];
+  const calls = ['failed', 'sibling'].map(id => ({
+    id, inputs: [], after: [], files: [], schema: {}, buildPrompt: () => 'test',
+  }));
+  class MultiCallCheck extends LlmCheck {
+    id = 'multiple';
+    name = 'multiple';
+    reasonCodes = [];
+    calls = calls;
+    interpret() { assert.fail('interpret should not be called'); }
+  }
+  const llm = { run: async ({ callId }) => {
+    if (callId === 'failed') return { ok: false, callStatus: 'timeout' };
+    await delay(30);
+    recorded.push(callId);
+    return { ok: true, output: {} };
+  } };
+  const selection = { ...policy, content: { ...policy.content, usage: { multiple: 'gate' } } };
+  const judge = new JudgeService(selection, [new MultiCallCheck()], llm, 'test');
+  const judgement = await judge.judge(input, options);
+  assert.deepEqual(judgement.reasonCodes, ['gate_execution_failed']);
+  assert.deepEqual(recorded, ['sibling']);
+});

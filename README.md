@@ -51,6 +51,12 @@ API 포트를 `4320`으로 바꾸면 웹 터미널에 `API_PROXY_TARGET=http://1
 
 개발 정책은 `APP_PROFILE=dev`를 설정하고 API를 재시작하면 적용됩니다. 개발 정책의 검사 동작을 확인할 때 대시보드에서 Claude Code 또는 Codex를 선택합니다. 각 CLI의 설치 및 인증 상태는 설정에서 확인할 수 있습니다. 같은 대본을 다시 제출하면 새 작업과 판정이 생성됩니다.
 
+## 개발 정책에서 검사 바꾸기
+
+예시 검사는 `apps/server/src/judge/checks/examples`에 있습니다. 새 검사를 시험하려면 `CodeCheck` 또는 `LlmCheck`를 상속한 클래스에 고유한 검사 ID와 이름을 지정하고, `apps/server/src/judge/dev-check-list.ts`에 그 클래스의 인스턴스를 추가합니다. `apps/server/config/policy.dev.json`의 `usage`에 같은 ID를 `gate` 또는 `diagnostic`으로 등록합니다. 검사 설정은 `params.checks`의 해당 ID에 둡니다.
+
+검사를 교체할 때는 같은 ID를 가진 클래스의 인스턴스로 목록의 한 줄을 바꿉니다. 검사만 끄려면 정책의 `usage`에서 해당 ID를 지웁니다. API를 재시작하면 새 판정부터 바뀐 검사를 사용하고, 이전 판정에는 당시의 검사 이름과 결과가 표시됩니다.
+
 ## 빌드와 검증
 
 ```sh

@@ -16,15 +16,17 @@ export abstract class LlmCheck implements Check<CheckContext> {
       };
     }
 
-    let outputs: CallOutputs;
-    try {
-      outputs = Object.fromEntries(await Promise.all(this.calls.map(async (call) => [call.id, await ctx.callLlm(call)])));
-    } catch (error) {
-      if (!(error instanceof LlmCallFailed)) throw error;
-      return {
-        status: 'execution_failed', provenance: 'unmeasured', reasonCode: 'llm_call_failed',
-        summary: error.message, evidence: [], value: null,
-      };
+    const results = await Promise.allSettled(this.calls.map((call) => ctx.callLlm(call)));
+    const outputs: CallOutputs = Object.create(null);
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'rejected') {
+        if (!(result.reason instanceof LlmCallFailed)) throw result.reason;
+        return {
+          status: 'execution_failed', provenance: 'unmeasured', reasonCode: 'llm_call_failed',
+          summary: result.reason.message, evidence: [], value: null,
+        };
+      }
+      outputs[this.calls[index].id] = result.value;
     }
     return this.interpret(outputs, ctx);
   }

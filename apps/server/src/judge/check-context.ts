@@ -38,13 +38,14 @@ export class CheckContext {
   private async runCall(call: LlmCall) {
     if (this.input.source === null && call.inputs.includes('source')) throw new SourceMissing();
     const outputs: CallOutputs = Object.create(null);
-    await Promise.all(call.after.map(async (dependency) => {
-      try {
-        outputs[dependency.id] = await this.callLlm(dependency);
-      } catch (error) {
-        if (!(error instanceof LlmCallFailed || error instanceof SourceMissing)) throw error;
+    const dependencies = await Promise.allSettled(call.after.map((dependency) => this.callLlm(dependency)));
+    for (const [index, result] of dependencies.entries()) {
+      if (result.status === 'fulfilled') {
+        outputs[call.after[index].id] = result.value;
+      } else if (!(result.reason instanceof LlmCallFailed || result.reason instanceof SourceMissing)) {
+        throw result.reason;
       }
-    }));
+    }
 
     const visible: CallInput = {
       outputs,
