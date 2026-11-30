@@ -51,7 +51,7 @@ function Command({ command }: { command: string }) {
   </div>;
 }
 
-function ConnectionChallenge({ session }: { session: Session }) {
+function ConnectionChallenge({ session, primary }: { session: Session; primary: boolean }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -70,17 +70,19 @@ function ConnectionChallenge({ session }: { session: Session }) {
       <p>인증 페이지를 열고 아래 코드를 입력해 주세요.</p>
       <div className="device-actions">
         <code className="device-code">{session.user_code}</code>
-        <a className="su-btn su-btn--primary" href={url} target="_blank" rel="noopener noreferrer">인증 페이지 열기</a>
+        <a className={`su-btn${primary ? ' su-btn--primary' : ''}`} href={url} target="_blank" rel="noopener noreferrer">인증 페이지 열기</a>
       </div>
     </>}
     {session.method === 'browser' && <p>브라우저에 로그인 창이 열렸습니다. 열린 창에서 로그인을 마쳐 주세요.</p>}
   </>;
 }
 
-export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
+export function LlmProviderSettings({ provider, refreshHealth, highlighted, primary, onStart }: {
   provider: ProviderHealth;
   refreshHealth: () => void;
   highlighted: boolean;
+  primary: boolean;
+  onStart: () => void;
 }) {
   const id = provider.provider;
   const isSystem = provider.profile === 'system';
@@ -139,6 +141,7 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
   }
 
   async function start() {
+    onStart();
     setSession(null);
     const next = await api.startLlmConnect(id);
     setSession(next);
@@ -190,7 +193,7 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
       <button type="button" className="su-btn provider-action" onClick={refreshHealth}>설치 상태 다시 확인</button>
     </>}
     {pendingConnection && <>
-      {active && session?.state === 'waiting' ? <ConnectionChallenge session={session} /> :
+      {active && session?.state === 'waiting' ? <ConnectionChallenge session={session} primary={primary} /> :
         <Loading>{session?.state === 'verifying' ? '로그인이 저장됐는지 확인 중…' : '연결 상태 확인 중…'}</Loading>}
       {subscription && <button type="button" className="su-btn provider-action" disabled={!!busy}
         onClick={() => void act('연결 취소 중…', cancel)}>연결 취소</button>}
@@ -216,7 +219,8 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
       </div>
       <p className="su-hint" id={`${id}-test-help`}>짧은 호출을 한 번 실행하며 구독 사용 한도를 쓸 수 있어요.</p>
     </>}
-    {!connected && !pendingConnection && subscription && <button type="button" className="su-btn su-btn--primary provider-action"
+    {!connected && !pendingConnection && subscription && <button type="button"
+      className={`su-btn provider-action${primary ? ' su-btn--primary' : ''}`}
       disabled={!!busy} onClick={() => void act('연결 시작 중…', start)}>구독 로그인 연결</button>}
     {busy && <Loading>{busy}</Loading>}
     {error && <ErrorNotice>{error}</ErrorNotice>}
