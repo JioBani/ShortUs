@@ -228,6 +228,16 @@ function Result({ detail }: { detail: Detail }) {
       </PageHeading>
       <ButtonLink href="#/evaluations">판정 목록</ButtonLink>
     </div>
+    {detail.is_demo && <section className="su-notice su-notice--warn demo-banner" aria-label="예시 데이터">
+      <div><strong>예시 데이터</strong>
+        <p>미리 저장한 판정 결과입니다. 이 PC에서 실행한 판정이 아닙니다.</p>
+        <dl>
+          <div><dt>판정 시각</dt><dd>{formatDate(detail.created_at)}</dd></div>
+          <div><dt>판정기 버전</dt><dd>{detail.versions.judge_version}</dd></div>
+          <div><dt>LLM 모델</dt><dd>{detail.llm.model}</dd></div>
+        </dl>
+      </div>
+    </section>}
     <div className="workspace-grid result-grid">
       <Summary detail={detail} gates={gates} />
       <div className="form-stack">

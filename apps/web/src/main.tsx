@@ -28,6 +28,7 @@ function App() {
   }, []);
 
   const [path, query] = hash.slice(1).split('?');
+  const params = new URLSearchParams(query);
   const job = /^\/jobs\/([\w-]+)(\/result)?$/.exec(path);
   const current = path === '/settings' ? '#/settings' : path === '/evaluations' || job?.[2] ? '#/evaluations' : '#/new';
   let page;
@@ -35,11 +36,11 @@ function App() {
   if (job) {
     page = job[2] ? <EvaluationDetail jobId={job[1]} /> : <JobProgress jobId={job[1]} />;
   } else if (path === '/evaluations') {
-    page = <Evaluations />;
+    page = <Evaluations demoOnly={params.get('demo') === 'only'} />;
   } else if (path === '/settings') {
-    page = <Settings />;
+    page = <Settings initialProvider={params.get('provider')} />;
   } else {
-    page = <NewJob initialScriptId={new URLSearchParams(query).get('scriptId') ?? ''} />;
+    page = <NewJob initialScriptId={params.get('scriptId') ?? ''} />;
   }
 
   return <div className="app-shell">

@@ -11,5 +11,12 @@ export function createApiClient(options: ClientOptions) {
     "listEvaluations": client["/evaluations"].GET,
     "getIntegrationHealth": client["/health/integrations"].GET,
     "setShortusKey": client["/settings/shortus-key"].PUT,
+    "startLlmConnect": client["/settings/llm/{provider}/connect"].POST,
+    "getLlmConnect": client["/settings/llm/{provider}/connect"].GET,
+    "cancelLlmConnect": client["/settings/llm/{provider}/connect"].DELETE,
+    "disconnectLlm": client["/settings/llm/{provider}/connection"].DELETE,
+    "testLlm": client["/settings/llm/{provider}/test"].POST,
+    "setLlmApiKey": client["/settings/llm/{provider}/api-key"].PUT,
+    "clearLlmApiKey": client["/settings/llm/{provider}/api-key"].DELETE,
   };
 }

@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, CircleX } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { errorMessage, type Schema } from './api/client';
 
 export const reasonLabels: Record<Schema['DecisionReasonCode'], string> = {
@@ -53,23 +53,26 @@ export function Loading({ children = '불러오는 중…' }: { children?: React
 
 type RemoteState<T> = { data?: T; error?: string; loading: boolean };
 
-export function useRemote<T>(load: (signal: AbortSignal) => Promise<T>) {
+export function useRemote<T>(load: (signal: AbortSignal) => Promise<T>, retainData = false) {
   const [state, setState] = useState<RemoteState<T>>({ loading: true });
   const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ loading: true });
+    setState((current) => ({ data: retainData ? current.data : undefined, loading: true }));
     load(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setState({ data, loading: false });
       },
       (error: unknown) => {
-        if (!controller.signal.aborted) setState({ error: errorMessage(error), loading: false });
+        if (!controller.signal.aborted) {
+          setState((current) => ({ data: retainData ? current.data : undefined, error: errorMessage(error), loading: false }));
+        }
       },
     );
     return () => controller.abort();
-  }, [load, revision]);
+  }, [load, retainData, revision]);
 
-  return { ...state, reload: () => setRevision((value) => value + 1) };
+  return { ...state, reload };
 }

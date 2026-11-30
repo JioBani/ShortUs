@@ -1,5 +1,5 @@
 import { ClipboardCheck, FileCode2, FileText, Link2, RefreshCw, Server } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, type Schema } from '../api/client';
 import { ErrorNotice, formatDate, Loading, PageHeading, sourceLabels, useRemote } from '../shared';
 
@@ -10,6 +10,14 @@ const inputModes = [
 ] as const;
 
 type Health = Schema['IntegrationHealth'];
+export type ProviderHealth = Health['llm'][number];
+export const providerStates: Record<ProviderHealth['state'], string> = {
+  not_installed: '설치 필요',
+  disconnected: '미연결',
+  connecting: '연결 중',
+  connected: '연결됨',
+  failed: '연결 실패',
+};
 type Draft = {
   mode: Schema['InputType'];
   provider: string;
@@ -65,28 +73,23 @@ function shortusState(shortus: Health['shortus']) {
   return '연결됨';
 }
 
-function providerState(provider: Health['llm'][number]) {
-  if (!provider.installed) return '설치 필요';
-  if (!provider.logged_in) return '로그인 필요';
-  return '로그인됨';
-}
-
-function blockingReason(health: Health, mode: Schema['InputType'], providerId: string) {
+function blockingReason(health: Health, mode: Schema['InputType'], providerId: string):
+  { message: string; settings?: 'shortus' | 'llm' } | null {
   const { shortus, llm, llm_required } = health;
   if (mode !== 'script_json') {
-    if (!shortus.key_configured) return '설정에서 쇼더스 API 키를 등록해 주세요.';
-    if (shortus.key_valid === false) return '쇼더스 API 키를 확인해 주세요.';
-    if (shortus.key_valid === null || shortus.error_code) return '쇼더스 연동 상태를 다시 확인해 주세요.';
+    if (!shortus.key_configured) return { message: '설정에서 쇼더스 API 키를 등록해 주세요.', settings: 'shortus' };
+    if (shortus.key_valid === false) return { message: '쇼더스 API 키를 확인해 주세요.', settings: 'shortus' };
+    if (shortus.key_valid === null || shortus.error_code) return { message: '쇼더스 연동 상태를 다시 확인해 주세요.' };
   }
   if (mode === 'source_text') {
-    if (shortus.daily_generation_remaining === 0) return '쇼더스 하루 생성 한도를 다 썼습니다. 대본 ID나 JSON으로 판정해 주세요.';
-    if (shortus.daily_generation_remaining === null) return '남은 생성 횟수를 확인할 수 없습니다. 연동 상태를 다시 확인해 주세요.';
+    if (shortus.daily_generation_remaining === 0) return { message: '쇼더스 하루 생성 한도를 다 썼습니다. 대본 ID나 JSON으로 판정해 주세요.' };
+    if (shortus.daily_generation_remaining === null) return { message: '남은 생성 횟수를 확인할 수 없습니다. 연동 상태를 다시 확인해 주세요.' };
   }
   if (!llm_required) return null;
   const provider = llm.find((item) => item.provider === providerId);
-  if (!provider) return '사용할 LLM 공급자를 선택해 주세요.';
-  if (!provider.installed || !provider.logged_in) {
-    return `${provider.provider} CLI의 설치·로그인 상태를 확인하거나 다른 공급자를 선택해 주세요.`;
+  if (!provider) return { message: '사용할 LLM 공급자를 확인해 주세요.', settings: 'llm' };
+  if (provider.state !== 'connected') {
+    return { message: `${provider.provider} 연결을 완료하거나 연결된 공급자를 선택해 주세요.`, settings: 'llm' };
   }
   return null;
 }
@@ -106,7 +109,9 @@ function parseScript(raw: string): Schema['ScriptInput'] {
   return script;
 }
 
-export function HealthPanel({ health }: { health: ReturnType<typeof useRemote<Health>> }) {
+export function HealthPanel({ health, showSettingsLink = true }: {
+  health: ReturnType<typeof useRemote<Health>>; showSettingsLink?: boolean;
+}) {
   const data = health.data;
   const shortus = data?.shortus;
   return <aside className="su-card health-panel" aria-labelledby="health-title">
@@ -130,12 +135,14 @@ export function HealthPanel({ health }: { health: ReturnType<typeof useRemote<He
       <div className="health-divider" />
       {data.llm.map((item) => <div className="health-row" key={item.provider}>
         <div><strong>{item.provider}</strong><div className="subtle">{item.default_model}{item.version ? ` · ${item.version}` : ''}</div></div>
-        <span className="su-status" data-tone={item.installed && item.logged_in ? 'ok' : 'warn'}>{providerState(item)}</span>
+        <span className="su-status" data-tone={item.state === 'connected' ? 'ok' : item.state === 'connecting' ? 'busy' : 'warn'}>
+          {providerStates[item.state]}
+        </span>
       </div>)}
       {!data.llm.length && <p className="su-hint">등록된 LLM 공급자가 없습니다.</p>}
       <p className="su-hint">확인 시각 {formatDate(data.checked_at)}</p>
     </>}
-    <a className="su-link" href="#/settings">연동 설정</a>
+    {showSettingsLink && <a className="su-link" href="#/settings">연동 설정</a>}
   </aside>;
 }
 
@@ -148,6 +155,10 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
   const selectedProvider = health.data?.llm.some((item) => item.provider === provider)
     ? provider : health.data?.default_provider ?? '';
   const blocker = health.data ? blockingReason(health.data, mode, selectedProvider) : null;
+  const integrationBlocked = Boolean(blocker?.settings);
+  const demos = useRemote(useCallback((signal) => integrationBlocked
+    ? api.evaluations({ demo: 'only', page_size: 1 }, signal)
+    : Promise.resolve(undefined), [integrationBlocked]));
   const sourceVisible = mode !== 'shortus_script_id';
   const sourceLength = Array.from(source).length;
 
@@ -270,7 +281,12 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
         </section>
         {error && <ErrorNotice>{error}</ErrorNotice>}
         <div className="form-actions">
-          {blocker && <p className="su-inline-note" role="status">{blocker}</p>}
+          {blocker && <div className="blocker-links">
+            <p className="su-inline-note" role="status">{blocker.message}</p>
+            {blocker.settings === 'llm' && <a className="su-link" href={`#/settings?provider=${encodeURIComponent(selectedProvider)}`}>LLM 연결 설정</a>}
+            {blocker.settings === 'shortus' && <a className="su-link" href="#/settings">쇼더스 키 설정</a>}
+            {integrationBlocked && !!demos.data?.total && <a className="su-link" href="#/evaluations?demo=only">예시 판정 보기</a>}
+          </div>}
           {health.error && <p className="su-inline-note">연동 상태를 확인한 뒤 시작해 주세요.</p>}
           <button type="submit" className="su-btn su-btn--primary su-btn--lg" disabled={submitting || !health.data || !!blocker}>
             {submitting ? <span className="su-spinner" aria-hidden="true" /> : <ClipboardCheck size={16} aria-hidden="true" />}

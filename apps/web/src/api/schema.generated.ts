@@ -123,6 +123,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/llm/{provider}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        /** 진행 중이거나 마지막 연결 세션 */
+        get: operations["getLlmConnect"];
+        put?: never;
+        /**
+         * LLM 로그인 연결 시작
+         * @description 전체에서 1건만 진행한다. 방식과 상태는 login-connect.md §6.
+         */
+        post: operations["startLlmConnect"];
+        /** 진행 중인 연결 취소 */
+        delete: operations["cancelLlmConnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/llm/{provider}/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 이 앱에서 연결 해제
+         * @description CLI logout을 부르지 않고 앱 전용 프로필만 지운다.
+         */
+        delete: operations["disconnectLlm"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/llm/{provider}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 동작 확인(짧은 호출 1회) */
+        post: operations["testLlm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/llm/{provider}/api-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * LLM API 키 설정
+         * @description 서버 메모리에만 보관한다. 검증하지 않으며 동작은 test로 확인한다.
+         */
+        put: operations["setLlmApiKey"];
+        post?: never;
+        /**
+         * LLM API 키 지움
+         * @description 입력한 키와 .env 키를 이번 실행에서 쓰지 않는다. .env 키는 다시 시작하면 돌아온다.
+         */
+        delete: operations["clearLlmApiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -154,7 +245,7 @@ export interface components {
         /** @enum {string} */
         DecisionReasonCode: "gate_violation" | "gate_unresolved" | "gate_not_measured" | "gate_execution_failed" | "no_gate_passed" | "all_gates_passed";
         /** @enum {string} */
-        ApiErrorCode: "invalid_input" | "job_not_found" | "job_not_done" | "job_failed" | "shortus_key_missing" | "shortus_quota_exhausted" | "shortus_auth_failed" | "llm_unavailable" | "internal_error";
+        ApiErrorCode: "invalid_input" | "job_not_found" | "job_not_done" | "job_failed" | "shortus_key_missing" | "shortus_quota_exhausted" | "shortus_auth_failed" | "llm_unavailable" | "internal_error" | "forbidden_origin" | "provider_not_found" | "cli_not_installed" | "profile_system" | "connect_in_progress" | "already_connected" | "no_connect_session" | "provider_busy" | "method_not_supported" | "llm_auth_failed";
         SourceInput: {
             /** @description 비우면 쇼더스 요청에만 본문에서 비어 있지 않은 첫 줄의 앞 50자를 씀. 저장·판정·응답의 제목은 null */
             title?: string | null;
@@ -223,6 +314,8 @@ export interface components {
             status: components["schemas"]["JobStatusValue"];
         };
         JobStatus: {
+            /** @description 미리 저장한 예시 데이터인지 */
+            is_demo: boolean;
             /** Format: uuid */
             job_id: string;
             input_type: components["schemas"]["InputType"];
@@ -299,6 +392,8 @@ export interface components {
             judge_version: string;
         };
         EvaluationDetail: {
+            /** @description 미리 저장한 예시 데이터인지 */
+            is_demo: boolean;
             /** Format: uuid */
             evaluation_id: string;
             /** Format: uuid */
@@ -338,6 +433,8 @@ export interface components {
             } | null;
         };
         EvaluationSummary: {
+            /** @description 미리 저장한 예시 데이터인지 */
+            is_demo: boolean;
             /** Format: uuid */
             evaluation_id: string;
             /** Format: uuid */
@@ -357,6 +454,33 @@ export interface components {
             page: number;
             page_size: number;
             total: number;
+        };
+        /** @enum {string} */
+        AuthMethod: "device_code" | "terminal" | "api_key";
+        ConnectSession: {
+            provider: components["schemas"]["LlmProvider"];
+            /** @enum {string} */
+            state: "starting" | "waiting" | "verifying" | "connected" | "failed" | "expired" | "canceled";
+            /** @enum {string} */
+            method: "device_code" | "terminal";
+            /** @description Codex가 waiting일 때만 */
+            verification_url: string | null;
+            /** @description Codex가 waiting일 때만 */
+            user_code: string | null;
+            /** @description Claude가 waiting일 때 실행할 명령 한 줄. 저장소 절대 경로가 들어 있어 어느 폴더에서든 실행됨 */
+            command: string | null;
+            /** Format: date-time */
+            expires_at: string;
+            /** @enum {string|null} */
+            error_code: "device_code_disabled" | "expired" | "rejected" | "login_not_saved" | "process_error" | null;
+        };
+        LlmTestResult: {
+            ok: boolean;
+            /** @description 요청한 모델 */
+            model: string;
+            latency_ms: number;
+            /** @enum {string|null} */
+            error_code: "llm_auth_failed" | "timeout" | "process_error" | null;
         };
         IntegrationHealth: {
             default_provider: components["schemas"]["LlmProvider"];
@@ -378,6 +502,23 @@ export interface components {
                 logged_in: boolean;
                 version: string | null;
                 error_code: string | null;
+                /** @enum {string} */
+                state: "not_installed" | "disconnected" | "connecting" | "connected" | "failed";
+                /**
+                 * @description 연결되지 않았으면 null
+                 * @enum {string|null}
+                 */
+                auth_mode: "subscription" | "api_key" | null;
+                /**
+                 * Format: date-time
+                 * @description 동작 확인 시각. 없으면 설정만 된 상태
+                 */
+                verified_at: string | null;
+                /** @enum {string} */
+                profile: "app" | "system";
+                methods: components["schemas"]["AuthMethod"][];
+                /** @description 미설치일 때 실행할 명령 한 줄. 저장소 절대 경로 포함 */
+                setup_command: string | null;
             }[];
             /** Format: date-time */
             checked_at: string;
@@ -410,6 +551,23 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description 공급자 없음(404 provider_not_found), 연결 세션 없음(404 no_connect_session), 상태 충돌(409 cli_not_installed, profile_system, connect_in_progress, already_connected, provider_busy, method_not_supported) */
+        LlmError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": {
+                 *         "code": "connect_in_progress",
+                 *         "message": "다른 연결이 진행 중입니다."
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description 요청 형식 오류 */
         InvalidInput: {
             headers: {
@@ -432,6 +590,7 @@ export interface components {
         };
     };
     parameters: {
+        Provider: components["schemas"]["LlmProvider"];
         JobId: string;
     };
     requestBodies: never;
@@ -619,6 +778,7 @@ export interface operations {
                      *           }
                      *         }
                      *       ],
+                     *       "is_demo": false,
                      *       "created_at": "2026-11-29T12:00:41Z"
                      *     }
                      */
@@ -645,6 +805,8 @@ export interface operations {
                 from?: string;
                 /** @description 이 시각 이전(미포함) */
                 to?: string;
+                /** @description 예시 데이터 포함 여부 */
+                demo?: "include" | "only" | "exclude";
                 page?: number;
                 page_size?: number;
             };
@@ -675,6 +837,7 @@ export interface operations {
                      *           "source_type": "product",
                      *           "policy_label": "v0.1",
                      *           "llm_provider": "claude-code",
+                     *           "is_demo": false,
                      *           "created_at": "2026-11-29T12:00:41Z"
                      *         }
                      *       ],
@@ -720,16 +883,34 @@ export interface operations {
                      *           "default_model": "sonnet",
                      *           "installed": true,
                      *           "logged_in": true,
-                     *           "version": "2.1.0",
-                     *           "error_code": null
+                     *           "version": "2.1.330",
+                     *           "error_code": null,
+                     *           "state": "connected",
+                     *           "auth_mode": "subscription",
+                     *           "verified_at": null,
+                     *           "profile": "app",
+                     *           "methods": [
+                     *             "terminal",
+                     *             "api_key"
+                     *           ],
+                     *           "setup_command": null
                      *         },
                      *         {
                      *           "provider": "codex",
                      *           "default_model": "gpt-6.2-sol",
                      *           "installed": true,
                      *           "logged_in": false,
-                     *           "version": "0.60.0",
-                     *           "error_code": "llm_unavailable"
+                     *           "version": "0.171.0",
+                     *           "error_code": "llm_unavailable",
+                     *           "state": "disconnected",
+                     *           "auth_mode": null,
+                     *           "verified_at": null,
+                     *           "profile": "app",
+                     *           "methods": [
+                     *             "device_code",
+                     *             "api_key"
+                     *           ],
+                     *           "setup_command": null
                      *         }
                      *       ],
                      *       "default_provider": "codex",
@@ -779,6 +960,189 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    getLlmConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 연결 세션. Cache-Control no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "provider": "codex",
+                     *       "state": "waiting",
+                     *       "method": "device_code",
+                     *       "verification_url": "https://example.com/device",
+                     *       "user_code": "ABCD-1234",
+                     *       "command": null,
+                     *       "expires_at": "2026-12-01T12:15:00Z",
+                     *       "error_code": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ConnectSession"];
+                };
+            };
+            404: components["responses"]["LlmError"];
+        };
+    };
+    startLlmConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description 연결 세션 */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSession"];
+                };
+            };
+            404: components["responses"]["LlmError"];
+            409: components["responses"]["LlmError"];
+        };
+    };
+    cancelLlmConnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 취소됨 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["LlmError"];
+        };
+    };
+    disconnectLlm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 해제됨 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["LlmError"];
+            409: components["responses"]["LlmError"];
+        };
+    };
+    testLlm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description 확인 결과 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LlmTestResult"];
+                };
+            };
+            404: components["responses"]["LlmError"];
+            409: components["responses"]["LlmError"];
+        };
+    };
+    setLlmApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShortusKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description 저장됨 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["LlmError"];
+            409: components["responses"]["LlmError"];
+            422: components["responses"]["InvalidInput"];
+        };
+    };
+    clearLlmApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["Provider"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 지움 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["LlmError"];
+            409: components["responses"]["LlmError"];
         };
     };
 }
