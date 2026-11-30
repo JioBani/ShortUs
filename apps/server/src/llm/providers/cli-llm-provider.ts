@@ -80,16 +80,6 @@ export function cliEnvironment(name: CliName, system = true): NodeJS.ProcessEnv 
   return env;
 }
 
-function redact(value: unknown, key: string): unknown {
-  if (typeof value === 'string') return value.replaceAll(key, '[REDACTED]');
-  if (Array.isArray(value)) return value.map(item => redact(item, key));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([name, item]) =>
-      [name.replaceAll(key, '[REDACTED]'), redact(item, key)]));
-  }
-  return value;
-}
-
 export async function killTree(pid: number) {
   if (windows) {
     const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32/taskkill.exe');
@@ -146,7 +136,7 @@ export abstract class CliLlmProvider implements LlmProvider {
   abstract readonly id: string;
   abstract readonly defaultModel: string;
   protected abstract readonly name: CliName;
-  protected abstract buildCommand(request: LlmRequest, cwd: string, apiKeyMode?: boolean): Promise<string[]> | string[];
+  protected abstract buildCommand(request: LlmRequest, cwd: string): Promise<string[]> | string[];
   protected abstract parseOutput(result: ProcessResult, cwd: string): Promise<RawOutput> | RawOutput;
   protected abstract checkLogin(result: ProcessResult): boolean;
   protected abstract readonly loginArgs: string[];
@@ -156,29 +146,19 @@ export abstract class CliLlmProvider implements LlmProvider {
     try {
       const cli = resolveCli(this.name, this.profile?.mode === 'system');
       if (!cli) return { text: null, usage: null, callStatus: 'process_error' };
-      const key = this.profile?.apiKey();
       const env = this.profile?.environment(purpose) ?? cliEnvironment(this.name);
-      const args = await this.buildCommand(request, cwd, Boolean(key));
+      const args = await this.buildCommand(request, cwd);
       const result = await subprocess(cli, args, cwd, request.timeoutMs, request.prompt, env, signal);
-      if (key) {
-        const escapedKey = JSON.stringify(key).slice(1, -1);
-        result.stdout = result.stdout.replaceAll(key, '[REDACTED]').replaceAll(escapedKey, '[REDACTED]');
-        result.stderr = result.stderr.replaceAll(key, '[REDACTED]').replaceAll(escapedKey, '[REDACTED]');
-      }
       if (result.timedOut || result.spawnFailed || result.code !== 0) {
         return {
-          text: key ? null : ([result.stdout, result.stderr].filter(Boolean).join('\n') || null),
+          text: [result.stdout, result.stderr].filter(Boolean).join('\n') || null,
           usage: null,
           callStatus: result.timedOut ? 'timeout' : 'process_error',
-          authenticationFailed: /\b401\b|\b403\b|authentication_error|invalid_api_key/
+          authenticationFailed: /\b401\b|\b403\b|authentication_error/
             .test(result.stdout + result.stderr),
         };
       }
-      const output = await this.parseOutput(result, cwd);
-      if (key && output.parsed !== undefined) {
-        output.parsed = redact(output.parsed, key);
-      }
-      return output;
+      return await this.parseOutput(result, cwd);
     } finally {
       await rm(cwd, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }

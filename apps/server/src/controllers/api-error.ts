@@ -3,7 +3,7 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/co
 type ApiErrorCode = 'invalid_input' | 'job_not_found' | 'job_not_done' | 'job_failed' | 'shortus_key_missing'
   | 'shortus_quota_exhausted' | 'shortus_auth_failed' | 'llm_unavailable' | 'internal_error'
   | 'provider_not_found' | 'profile_system' | 'connect_in_progress' | 'cli_not_installed'
-  | 'already_connected' | 'no_connect_session' | 'method_not_supported' | 'provider_busy';
+  | 'already_connected' | 'no_connect_session' | 'provider_busy';
 
 export class ApiError extends HttpException {
   constructor(status: number, code: ApiErrorCode, message: string, details?: Record<string, unknown>) {

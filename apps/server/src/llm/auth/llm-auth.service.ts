@@ -24,7 +24,6 @@ type ActiveConnection = {
   task: Promise<void>;
 };
 type AuthState = 'not_installed' | 'disconnected' | 'connecting' | 'connected' | 'failed';
-type AuthMode = 'subscription' | 'api_key' | null;
 
 export class LlmAuthService {
   private readonly sessions = new Map<string, ConnectSession>();
@@ -49,20 +48,18 @@ export class LlmAuthService {
     const auth = this.auth.get(provider.id);
     const info = await this.cachedStatus(provider);
     const session = this.sessions.get(provider.id);
-    const apiKey = Boolean(auth?.profile.apiKey());
-    const mode: AuthMode = !info.installed ? null : apiKey ? 'api_key' : info.logged_in ? 'subscription' : null;
     let state: AuthState;
     if (!info.installed) state = 'not_installed';
     else if (this.active?.provider === provider.id) state = 'connecting';
-    else if (mode) state = 'connected';
+    else if (info.logged_in) state = 'connected';
     else if (session?.state === 'failed' || session?.state === 'expired') state = 'failed';
     else state = 'disconnected';
     return {
-      ...info, state, logged_in: state === 'connected', auth_mode: state === 'connected' ? mode : null,
+      ...info, state, logged_in: state === 'connected',
       error_code: state === 'connected' ? null : 'llm_unavailable',
       verified_at: state === 'connected' ? this.verified.get(provider.id) ?? null : null,
       profile: auth?.profile.mode ?? 'system',
-      methods: auth?.profile.mode === 'app' ? auth.methods : [],
+      methods: auth?.profile.mode === 'app' ? [auth.method] : [],
       setup_command: info.installed ? null : auth?.setupCommand() ?? null,
     };
   }
@@ -115,7 +112,6 @@ export class LlmAuthService {
   async disconnect(id: string) {
     const auth = this.applicationAuth(id);
     this.assertIdle(id);
-    if (auth.profile.apiKey()) throw new ApiError(409, 'method_not_supported', 'API 키를 먼저 지우세요.');
     await auth.profile.unlink();
     this.sessions.delete(id);
     this.changed(id);
@@ -146,17 +142,6 @@ export class LlmAuthService {
     } finally {
       this.tests.delete(id);
     }
-  }
-
-  setApiKey(id: string, key: string | null) {
-    const auth = this.applicationAuth(id);
-    if (!auth.methods.includes('api_key')) {
-      throw new ApiError(409, 'method_not_supported', '이 공급자는 현재 API 키 연결을 지원하지 않습니다.');
-    }
-    this.assertIdle(id);
-    auth.profile.setKey(key);
-    this.sessions.delete(id);
-    this.changed(id);
   }
 
   async stop() {

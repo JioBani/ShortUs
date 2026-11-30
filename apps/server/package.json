@@ -12,7 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test \"test/**/*.test.cjs\"",
-    "test:cli-isolation": "npm run build && node test/codex-isolation-probe.cjs && node test/claude-isolation-probe.cjs && node test/codex-api-key-probe.cjs"
+    "test:cli-isolation": "npm run build && node test/codex-isolation-probe.cjs && node test/claude-isolation-probe.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",

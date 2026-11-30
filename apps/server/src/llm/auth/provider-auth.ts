@@ -4,8 +4,7 @@ import type { CliLlmProvider, CliName } from '../providers/cli-llm-provider';
 import type { CliProfile } from './cli-profile';
 import { codexDeviceLogin, ConnectFailure } from './codex-device';
 
-export type AuthMethod = 'terminal' | 'device_code' | 'api_key';
-export type ConnectMethod = Exclude<AuthMethod, 'api_key'>;
+export type ConnectMethod = 'terminal' | 'device_code';
 export interface WaitingFields { verification_url?: string; user_code?: string; command?: string }
 
 export function npmCommand(script: string) {
@@ -18,11 +17,7 @@ export function npmCommand(script: string) {
 export abstract class CliAuth {
   abstract readonly method: ConnectMethod;
   abstract readonly limitMs: number;
-  readonly methods: AuthMethod[];
-
-  constructor(readonly name: CliName, readonly profile: CliProfile, protected readonly provider: CliLlmProvider, method: ConnectMethod) {
-    this.methods = profile.supportsApiKey ? [method, 'api_key'] : [method];
-  }
+  constructor(readonly name: CliName, readonly profile: CliProfile, protected readonly provider: CliLlmProvider) {}
 
   status(signal?: AbortSignal) {
     return this.provider.status(signal);

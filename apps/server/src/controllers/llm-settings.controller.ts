@@ -1,7 +1,6 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
 import { LlmAuthService } from '../llm/auth/llm-auth.service';
 import { ApiError } from './api-error';
-import { readKey } from './dto';
 
 function requireEmptyBody(body: unknown) {
   if (body === null || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length) {
@@ -44,19 +43,5 @@ export class LlmSettingsController {
   test(@Param('provider') provider: string, @Body() body: unknown) {
     requireEmptyBody(body);
     return this.auth.test(provider);
-  }
-
-  @Put('api-key')
-  @HttpCode(204)
-  setKey(@Param('provider') provider: string, @Body() body: unknown) {
-    const key = readKey(body);
-    if (!/^[!-~]{1,1024}$/.test(key)) throw new ApiError(422, 'invalid_input', 'API 키 형식을 확인하세요.');
-    this.auth.setApiKey(provider, key);
-  }
-
-  @Delete('api-key')
-  @HttpCode(204)
-  clearKey(@Param('provider') provider: string) {
-    this.auth.setApiKey(provider, null);
   }
 }

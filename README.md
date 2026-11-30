@@ -36,7 +36,7 @@ npm start
 설정 화면에 표시된 설치 명령으로 사용할 CLI를 설치합니다. `npm run setup:codex`는 Codex 0.171.0, `npm run setup:claude`는 Claude Code 2.1.330을 설치합니다.
 
 - Codex는 설정 화면의 연결 코드로 직접 승인합니다. ChatGPT 계정 설정에서 장치 코드 로그인을 활성화해야 할 수 있습니다.
-- Claude Code는 설정 화면의 명령을 복사해 터미널에서 실행하고 공식 CLI의 안내를 따릅니다. API 키를 쓰려면 설정에서 입력하거나 `.env`의 `ANTHROPIC_API_KEY`를 채웁니다.
+- Claude Code는 설정 화면의 명령을 복사해 터미널에서 실행하고 공식 CLI의 안내를 따릅니다.
 
 연결하면 설정 화면에서 상태를 확인할 수 있습니다. **동작 확인**을 누르면 짧은 요청 한 번이 실행되며 구독 한도나 API 비용이 사용될 수 있습니다.
 
@@ -47,7 +47,6 @@ npm start
 | 변수 | 기본값 | 용도 |
 | --- | --- | --- |
 | `SHORTUS_API_KEY` | 빈 값 | 쇼더스 API 키 |
-| `ANTHROPIC_API_KEY` | 빈 값 | 앱 전용 모드의 Claude Code API 키 |
 | `SERVER_PORT` | `4310` | API 포트 |
 | `DB_PORT` | `55432` | Docker Compose가 공개하는 PostgreSQL 포트와 서버 연결 포트 |
 | `APP_PROFILE` | 기본 정책 | `dev`일 때 예시 코드·LLM 검사 두 개를 켭니다. |
@@ -113,6 +112,6 @@ npm test
 
 `npm test`는 판정 규칙과 검사 확장을 단위 시험하고, 임시 PostgreSQL 데이터베이스를 만들어 저장된 쇼더스 응답과 LLM 대역으로 API·작업 큐·저장을 통합 시험합니다. PostgreSQL이 실행 중이어야 하며 실제 쇼더스 생성과 LLM 과금·한도를 사용하지 않습니다. 쇼더스 시험 자료에서 대본·원문 ID는 가상 값으로 치환하고 영상 제작과 무관한 필드만 남겼습니다.
 
-`npm run test:cli-isolation`은 별도 CLI 격리 시험 명령입니다. `.env`와 기존 CLI 인증 폴더가 없는 복제본에서 Linux용 의존성과 CLI를 설치하고 Docker 내부 네트워크(`docker network create --internal`)의 컨테이너에서 실행합니다. 시험은 외부 IPv4·IPv6 연결 실패를 먼저 확인한 뒤 임시 프로필과 루프백 모델을 사용해 도구 차단, 표식 파일 접근, 합성 API 키 전달을 점검합니다. 246688c와 e296e8e 당시 점검에서는 외부 송신을 측정하지 않았습니다.
+`npm run test:cli-isolation`은 별도 CLI 격리 시험 명령입니다. `.env`와 기존 CLI 인증 폴더가 없는 복제본에서 Linux용 의존성과 CLI를 설치하고 Docker 내부 네트워크(`docker network create --internal`)의 컨테이너에서 실행합니다. 시험은 외부 IPv4·IPv6 연결 실패를 먼저 확인한 뒤 임시 프로필과 루프백 모델을 사용해 도구 차단과 표식 파일 접근을 점검합니다. 246688c와 e296e8e 당시 점검에서는 외부 송신을 측정하지 않았습니다.
 
 웹 빌드 결과는 `npm run preview -w @shortus/web`로 열 수 있습니다. API 계약이 바뀌면 `npm run api:generate -w @shortus/web`로 클라이언트를 다시 생성합니다.

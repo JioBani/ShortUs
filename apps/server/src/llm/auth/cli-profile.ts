@@ -87,8 +87,8 @@ export class ProfileStore {
 
   ensureProfile(name: CliName, id?: string) {
     this.ensureRoot();
-    const directory = id ? this.profilePath(name, id) : join(this.directory, name + '-apikey');
-    if (id) this.ensureDirectory(join(this.directory, name));
+    const directory = id ? this.profilePath(name, id) : join(this.directory, name, 'version');
+    this.ensureDirectory(join(this.directory, name));
     this.ensureDirectory(directory);
     const ownerFile = join(directory, marker);
     if (!metadata(ownerFile)) {
@@ -205,12 +205,7 @@ export class ProfileStore {
 }
 
 export class CliProfile {
-  private keyOverride: string | null | undefined;
-
-  constructor(
-    readonly name: CliName, readonly mode: ProfileMode, readonly store?: ProfileStore,
-    readonly supportsApiKey = name === 'claude',
-  ) {}
+  constructor(readonly name: CliName, readonly mode: ProfileMode, readonly store?: ProfileStore) {}
 
   current() {
     return this.store?.select(this.name).current;
@@ -252,25 +247,14 @@ export class CliProfile {
     await store.remove(this.name, id);
   }
 
-  apiKey() {
-    if (this.mode === 'system' || !this.supportsApiKey) return null;
-    const fallback = process.env[this.name === 'codex' ? 'OPENAI_API_KEY' : 'ANTHROPIC_API_KEY'];
-    return this.keyOverride === undefined ? fallback?.trim() || null : this.keyOverride;
-  }
-
-  setKey(key: string | null) {
-    this.keyOverride = key;
-  }
-
   environment(purpose: CliPurpose, id?: string) {
     const env = cliEnvironment(this.name, this.mode === 'system');
     if (this.mode === 'system') return env;
     const store = this.requireStore();
-    const key = purpose === 'judge' || purpose === 'test' ? this.apiKey() : null;
-    const selected = key ? undefined : (id ?? this.current());
+    const selected = id ?? this.current();
+    if (!selected && purpose !== 'status') throw new Error('No application CLI connection');
     const directory = selected ? store.selectedPath(this.name, selected) : store.ensureProfile(this.name);
     env[this.name === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'] = directory;
-    if (key) env[this.name === 'claude' ? 'ANTHROPIC_API_KEY' : 'JUDGE_OPENAI_API_KEY'] = key;
     return env;
   }
 

@@ -11,8 +11,8 @@ export function makeProviders(mode: ProfileMode, store?: ProfileStore) {
   const codex = new CodexProvider(codexProfile);
   const providers: LlmProvider[] = [claude, codex];
   const auth = new Map<string, CliAuth>([
-    [claude.id, new ClaudeCodeAuth('claude', claudeProfile, claude, 'terminal')],
-    [codex.id, new CodexAuth('codex', codexProfile, codex, 'device_code')],
+    [claude.id, new ClaudeCodeAuth('claude', claudeProfile, claude)],
+    [codex.id, new CodexAuth('codex', codexProfile, codex)],
   ]);
   return { providers, auth };
 }

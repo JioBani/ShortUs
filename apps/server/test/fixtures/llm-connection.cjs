@@ -58,13 +58,12 @@ if (args.includes('--version')) {
   let prompt = '';
   process.stdin.setEncoding('utf8').on('data', chunk => { prompt += chunk; });
   process.stdin.on('end', () => {
-    const key = isClaude ? process.env.ANTHROPIC_API_KEY : process.env.JUDGE_OPENAI_API_KEY;
     const output = prompt.includes('{"ok":true}') ? { ok: true } :
-      { result: 'unclear', section: 1, source_quote: null, reason: key ?? 'Fixture response' };
+      { result: 'unclear', section: 1, source_quote: null, reason: 'Fixture response' };
     if (isClaude) send({ structured_output: output, is_error: false });
     else {
       writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(output));
-      send({ type: 'turn.completed', usage: { input_tokens: 20, output_tokens: 10 }, fixture: key ?? null });
+      send({ type: 'turn.completed', usage: { input_tokens: 20, output_tokens: 10 } });
     }
   });
 }

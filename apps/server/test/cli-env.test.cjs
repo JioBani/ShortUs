@@ -4,6 +4,7 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { test } = require('node:test');
 const { CliLlmProvider } = require('../dist/llm/providers/cli-llm-provider');
+const { CodexProvider } = require('../dist/llm/providers/codex.provider');
 
 test('CLI version, auth probes and judgement receive only runtime variables and their own profile', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'judge-cli-env-'));
@@ -24,7 +25,10 @@ test('CLI version, auth probes and judgement receive only runtime variables and 
   const saved = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
   try {
     await writeFile(path, 'console.log(JSON.stringify(Object.keys(process.env).map(x => x.toUpperCase())));');
-    Object.assign(process.env, overrides);
+    const envFile = join(directory, '.env');
+    await writeFile(envFile, Object.entries(overrides).map(([name, value]) => name + '=' + value).join('\n'));
+    for (const name of Object.keys(overrides)) delete process.env[name];
+    process.loadEnvFile(envFile);
     for (const name of ['claude', 'codex']) {
       const expectedProfile = name === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME';
       const otherProfile = name === 'claude' ? 'CODEX_HOME' : 'CLAUDE_CONFIG_DIR';
@@ -51,6 +55,13 @@ test('CLI version, auth probes and judgement receive only runtime variables and 
       const result = await provider.execute({ timeoutMs: 3000, prompt: 'fixture prompt' });
       assert.equal(result.callStatus, 'ok');
     }
+    const args = await new CodexProvider().buildCommand({
+      model: 'gpt-6.2-sol', effort: 'low',
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },
+    }, directory);
+    assert.ok(args.includes('cli_auth_credentials_store="file"'));
+    assert.ok(args.includes('read-only') && args.includes('agents.enabled=false') && args.includes('code_mode_host'));
+    assert.equal(args.some(arg => /^model_providers?[.=]/.test(arg)), false);
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];

@@ -71,7 +71,7 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
   const claudeKey = 'fixture-claude-not-a-real-key';
   const overrides = {
     LLM_PROFILE: 'app', CODEX_CLI_PATH: binary, CLAUDE_CLI_PATH: binary,
-    OPENAI_API_KEY: openAiKey, ANTHROPIC_API_KEY: '',
+    OPENAI_API_KEY: openAiKey, ANTHROPIC_API_KEY: claudeKey,
     CODEX_HOME: join(scratch, 'old-codex'), CLAUDE_CONFIG_DIR: join(scratch, 'old-claude'),
   };
   const original = Object.fromEntries(Object.keys(overrides).map(name => [name, process.env[name]]));
@@ -118,9 +118,14 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     await copyFile(join(__dirname, 'fixtures/llm-connection.cjs'), binary);
     await start();
     assert.deepEqual((await lookup('codex')).methods, ['device_code']);
-    assert.equal((await lookup('codex')).auth_mode, null);
-    assert.deepEqual((await lookup('claude-code')).methods, ['terminal', 'api_key']);
-    assert.equal((await call(codex + '/api-key', 'PUT', { api_key: openAiKey })).data.error.code, 'method_not_supported');
+    assert.equal((await lookup('codex')).state, 'disconnected');
+    assert.equal(Object.hasOwn(await lookup('codex'), 'auth_mode'), false);
+    assert.deepEqual((await lookup('claude-code')).methods, ['terminal']);
+    assert.equal((await lookup('claude-code')).state, 'disconnected');
+    for (const provider of [codex, claude]) {
+      assert.equal((await call(provider + '/api-key', 'PUT', { api_key: 'fixture-only' })).status, 404);
+      assert.equal((await call(provider + '/api-key', 'DELETE')).status, 404);
+    }
 
     assert.equal((await call(codex + '/connect', 'POST', {})).status, 202);
     const waiting = await until('codex', 'waiting');
@@ -150,7 +155,7 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.equal((await call(codex + '/connect', 'POST', {})).status, 202);
     const state = await until('codex', 'connected');
     assert.equal(state.data.user_code, null);
-    assert.equal((await lookup('codex')).auth_mode, 'subscription');
+    assert.equal((await lookup('codex')).state, 'connected');
     const committed = store().select('codex').current;
     assert.ok(committed);
     await app.close();
@@ -164,9 +169,13 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.equal(store().select('codex').current, undefined);
     await assert.rejects(readFile(join(data, 'codex', committed, 'connected.fixture')), { code: 'ENOENT' });
 
-    assert.equal((await call(claude + '/api-key', 'PUT', { api_key: claudeKey })).status, 204);
+    assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
+    assert.match((await until('claude-code', 'waiting')).data.command, /npm --prefix ".+" run login:claude$/);
+    const claudeProfile = store().select('claude').pending.id;
+    await writeFile(join(data, 'claude', claudeProfile, 'connected.fixture'), 'fixture');
+    await until('claude-code', 'connected');
     assert.equal((await lookup('claude-code')).verified_at, null);
-    assert.equal((await lookup('claude-code')).auth_mode, 'api_key');
+    assert.equal((await lookup('claude-code')).state, 'connected');
     assert.equal((await call(claude + '/test', 'POST', {})).data.ok, true);
     const request = await call('/jobs', 'POST', {
       input_type: 'script_json', llm_provider: 'claude-code', source: { body: 'This test source has enough characters.' },
@@ -179,9 +188,10 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     }
     const stored = await db.query('SELECT raw_output, parsed FROM llm_call WHERE job_id = $1', [request.data.job_id]);
     assert.equal(stored.length, 1);
+    assert.equal(stored[0].parsed.result, 'unclear');
     assert.ok(!JSON.stringify(stored).includes(claudeKey));
-    assert.equal((await call(claude + '/api-key', 'DELETE')).status, 204);
-    assert.equal((await lookup('claude-code')).auth_mode, null);
+    assert.equal((await call(claude + '/connection', 'DELETE')).status, 204);
+    assert.equal((await lookup('claude-code')).state, 'disconnected');
 
     assert.equal((await call(claude + '/connect', 'POST', {})).status, 202);
     assert.match((await until('claude-code', 'waiting')).data.command, /npm --prefix ".+" run login:claude$/);
@@ -193,7 +203,7 @@ test('login API guards sessions and uses only controlled CLI doubles', { timeout
     assert.deepEqual((await lookup('codex')).methods, []);
     assert.equal((await lookup('codex')).profile, 'system');
     assert.equal((await call(codex + '/connect', 'POST', {})).data.error.code, 'profile_system');
-    assert.equal((await call(claude + '/api-key', 'PUT', { api_key: claudeKey })).data.error.code, 'profile_system');
+    assert.equal((await call(claude + '/connection', 'DELETE')).data.error.code, 'profile_system');
   } finally {
     if (app) await app.close();
     for (const [name, value] of Object.entries(original)) {
