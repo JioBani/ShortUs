@@ -1,5 +1,5 @@
 import { ClipboardCheck, FileCode2, FileText, Link2, RefreshCw, Server } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage, type Schema } from '../api/client';
 import { ErrorNotice, formatDate, Loading, PageHeading, sourceLabels, useRemote } from '../shared';
 
@@ -10,6 +10,53 @@ const inputModes = [
 ] as const;
 
 type Health = Schema['IntegrationHealth'];
+type Draft = {
+  mode: Schema['InputType'];
+  provider: string;
+  title: string;
+  source: string;
+  sourceType: NonNullable<Schema['SourceType']>;
+  scriptId: string;
+  raw: string;
+};
+
+const draftKey = 'shortus-judge.new-job.v1';
+const emptyDraft: Draft = { mode: 'source_text', provider: '', title: '', source: '', sourceType: 'other', scriptId: '', raw: '' };
+
+function loadDraft(initialScriptId: string): Draft {
+  let draft = emptyDraft;
+  try {
+    const saved = window.sessionStorage.getItem(draftKey);
+    if (saved) {
+      const stored: Partial<Draft> = JSON.parse(saved);
+      if (inputModes.some(({ mode }) => mode === stored.mode) && Object.hasOwn(sourceLabels, stored.sourceType ?? '')
+        && [stored.provider, stored.title, stored.source, stored.scriptId, stored.raw].every((value) => typeof value === 'string')) {
+        draft = stored as Draft;
+      }
+    }
+  } catch {
+    // The form still works when session storage is unavailable.
+  }
+  return initialScriptId ? { ...draft, mode: 'shortus_script_id', scriptId: initialScriptId } : draft;
+}
+
+function storeDraft(draft: Draft) {
+  try {
+    window.sessionStorage.setItem(draftKey, JSON.stringify(draft));
+  } catch {
+    // The in-memory form remains usable if the tab cannot save a draft.
+  }
+}
+
+function clearSubmittedDraft(draft: Draft) {
+  try {
+    if (window.sessionStorage.getItem(draftKey) === JSON.stringify(draft)) {
+      window.sessionStorage.removeItem(draftKey);
+    }
+  } catch {
+    // A storage failure must not interrupt a successfully submitted job.
+  }
+}
 
 function shortusState(shortus: Health['shortus']) {
   if (!shortus.key_configured) return '키 미설정';
@@ -93,13 +140,8 @@ export function HealthPanel({ health }: { health: ReturnType<typeof useRemote<He
 }
 
 export function NewJob({ initialScriptId }: { initialScriptId: string }) {
-  const [mode, setMode] = useState<Schema['InputType']>(initialScriptId ? 'shortus_script_id' : 'source_text');
-  const [provider, setProvider] = useState('');
-  const [title, setTitle] = useState('');
-  const [source, setSource] = useState('');
-  const [sourceType, setSourceType] = useState<NonNullable<Schema['SourceType']>>('other');
-  const [scriptId, setScriptId] = useState(initialScriptId);
-  const [raw, setRaw] = useState('');
+  const [draft, setDraft] = useState(() => loadDraft(initialScriptId));
+  const { mode, provider, title, source, sourceType, scriptId, raw } = draft;
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const health = useRemote(api.health);
@@ -108,6 +150,14 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
   const blocker = health.data ? blockingReason(health.data, mode, selectedProvider) : null;
   const sourceVisible = mode !== 'shortus_script_id';
   const sourceLength = Array.from(source).length;
+
+  useEffect(() => {
+    storeDraft(draft);
+  }, [draft]);
+
+  function updateDraft(patch: Partial<Draft>) {
+    setDraft((current) => ({ ...current, ...patch }));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -143,6 +193,7 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
     setSubmitting(true);
     try {
       const job = await api.create(request);
+      clearSubmittedDraft(draft);
       window.location.hash = `/jobs/${job.job_id}`;
     } catch (problem) {
       setError(errorMessage(problem));
@@ -161,29 +212,31 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
           <fieldset className="input-modes" aria-label="입력 방식" disabled={submitting}>
             {inputModes.map(({ mode: value, label, description, icon: Icon }) => <label className="mode-card" key={value}>
               <input type="radio" name="input-type" value={value} checked={mode === value} aria-label={label}
-                onChange={() => { setMode(value); setError(''); }} />
+                onChange={() => { updateDraft({ mode: value }); setError(''); }} />
               <Icon size={19} aria-hidden="true" /><strong>{label}</strong><span>{description}</span>
             </label>)}
           </fieldset>
           {mode === 'shortus_script_id' && <label className="field">
             <span className="su-label">쇼더스 대본 ID</span>
-            <input className="su-input" value={scriptId} required onChange={(event) => setScriptId(event.target.value)} />
+            <input className="su-input" value={scriptId} required onChange={(event) => updateDraft({ scriptId: event.target.value })} />
           </label>}
           {mode === 'script_json' && <label className="field">
             <span className="su-label">대본 JSON</span>
             <textarea className="su-textarea json-input" value={raw} required spellCheck={false}
               placeholder={'{ "sections": [{ "role": "hook", "text": "…" }] }'}
-              onChange={(event) => setRaw(event.target.value)} />
+              onChange={(event) => updateDraft({ raw: event.target.value })} />
           </label>}
           {sourceVisible && <>
             <div className="field-grid">
               <label className="field">
                 <span className="su-label">원문 제목 <span className="optional">선택</span></span>
-                <input className="su-input" aria-label="원문 제목" maxLength={500} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="제목을 입력해 주세요" />
+                <input className="su-input" aria-label="원문 제목" maxLength={500} value={title}
+                  onChange={(event) => updateDraft({ title: event.target.value })} placeholder="제목을 입력해 주세요" />
               </label>
               <label className="field">
                 <span className="su-label">원문 유형</span>
-                <select className="su-input" value={sourceType} onChange={(event) => setSourceType(event.target.value as typeof sourceType)}>
+                <select className="su-input" value={sourceType}
+                  onChange={(event) => updateDraft({ sourceType: event.target.value as Draft['sourceType'] })}>
                   {Object.entries(sourceLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </label>
@@ -193,7 +246,7 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
               <textarea id="source-body" className="su-textarea source-input" aria-label="원문" value={source}
                 required={mode === 'source_text'} aria-describedby="source-help" aria-invalid={sourceLength > 20_000}
                 placeholder="쇼츠 대본의 바탕이 되는 글을 붙여 넣어 주세요"
-                onChange={(event) => setSource(event.target.value)} />
+                onChange={(event) => updateDraft({ source: event.target.value })} />
               <div className="field-help" id="source-help">
                 <p className="su-hint">{mode === 'script_json' ? '원문이 없으면 원문 대조 검사는 미측정으로 표시돼요.' : '원문은 20~20,000자로 입력해 주세요.'}</p>
                 <span className="su-hint su-num">{sourceLength.toLocaleString('ko-KR')} / 20,000자</span>
@@ -206,7 +259,7 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
           <label className="field">
             <span className="su-label">LLM 공급자</span>
             <select className="su-input provider-select" value={selectedProvider} disabled={!health.data?.llm.length}
-              onChange={(event) => { setProvider(event.target.value); setError(''); }}>
+              onChange={(event) => { updateDraft({ provider: event.target.value }); setError(''); }}>
               {!health.data?.llm.length && <option value="">공급자 확인 중</option>}
               {health.data?.llm.map((item) => <option value={item.provider} key={item.provider}>
                 {item.provider}{item.provider === health.data?.default_provider ? ' · 기본' : ''}
