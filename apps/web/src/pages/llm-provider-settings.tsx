@@ -11,7 +11,7 @@ const loginFailures = {
   rejected: '승인이 거부됐습니다. 계정을 확인한 뒤 다시 시도해 주세요.',
   login_not_saved: '로그인이 저장되지 않았습니다. 다시 연결해 주세요.',
   process_error: 'CLI 연결 중 오류가 발생했습니다. 설치 상태와 버전을 확인해 주세요.',
-  browser_unavailable: '로그인 창을 열 수 없습니다. 브라우저를 열 수 있는 PC에서 실행해 주세요.',
+  browser_unavailable: '로그인 창을 열 수 없습니다. WSL에서 Windows 프로그램 실행(interop)이 켜져 있는지 확인해 주세요.',
 } satisfies Record<NonNullable<Session['error_code']>, string>;
 
 const testFailures = {
@@ -185,7 +185,7 @@ export function LlmProviderSettings({ provider, refreshHealth, highlighted }: {
     {provider.version && <p className="su-hint">CLI 버전 {provider.version}</p>}
     {isSystem && <p className="su-hint">이 PC의 기존 로그인 사용 중</p>}
     {unavailable && !isSystem && provider.setup_command && <>
-      <p>터미널에서 CLI를 설치한 뒤 상태를 다시 확인해 주세요.</p>
+      <p>WSL 터미널에서 CLI를 설치한 뒤 상태를 다시 확인해 주세요.</p>
       <Command command={provider.setup_command} />
       <button type="button" className="su-btn provider-action" onClick={refreshHealth}>설치 상태 다시 확인</button>
     </>}
