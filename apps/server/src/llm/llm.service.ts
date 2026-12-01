@@ -2,8 +2,12 @@ import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { performance } from 'node:perf_hooks';
 import type { CallRecord, LlmCallRepository } from '../db/repositories/llm-call.repository';
-import type { LlmPort, LlmRequest, LlmResult, RawOutput } from './llm-types';
+import type { LlmAttemptEvent, LlmPort, LlmRequest, LlmResult, RawOutput } from './llm-types';
 import type { LlmProvider } from './providers/llm-provider';
+
+function notifyAttempt(request: LlmRequest, event: LlmAttemptEvent) {
+  try { request.onAttempt?.(event); } catch { /* Progress cannot interrupt a call. */ }
+}
 
 export class LlmService implements LlmPort {
   private active = 0;
@@ -40,25 +44,30 @@ export class LlmService implements LlmPort {
       let lastStatus: CallRecord['status'] = 'process_error';
       for (let attempt = 1; attempt <= 2; attempt++) {
         if (this.signal?.aborted) return { ok: false, callStatus: 'process_error' };
+        notifyAttempt(request, { phase: 'started', attempt });
         const started = performance.now();
-        let raw: RawOutput;
         try {
-          raw = await provider.execute(request, this.signal);
-        } catch {
-          raw = { callStatus: 'process_error', text: null, usage: null };
+          let raw: RawOutput;
+          try {
+            raw = await provider.execute(request, this.signal);
+          } catch {
+            raw = { callStatus: 'process_error', text: null, usage: null };
+          }
+          if (this.signal?.aborted) return { ok: false, callStatus: 'process_error' };
+          lastStatus = raw.callStatus;
+          if (lastStatus === 'ok' && !validate(raw.parsed)) lastStatus = 'schema_error';
+          await this.calls.append(request, {
+            attempt,
+            rawOutput: raw.text?.replaceAll('\0', '\uFFFD') ?? null,
+            parsed: lastStatus === 'ok' ? raw.parsed : null,
+            status: lastStatus,
+            latencyMs: Math.round(performance.now() - started),
+            usage: raw.usage,
+          });
+          if (lastStatus === 'ok') return { ok: true, output: raw.parsed };
+        } finally {
+          notifyAttempt(request, { phase: 'finished', attempt });
         }
-        if (this.signal?.aborted) return { ok: false, callStatus: 'process_error' };
-        lastStatus = raw.callStatus;
-        if (lastStatus === 'ok' && !validate(raw.parsed)) lastStatus = 'schema_error';
-        await this.calls.append(request, {
-          attempt,
-          rawOutput: raw.text?.replaceAll('\0', '\uFFFD') ?? null,
-          parsed: lastStatus === 'ok' ? raw.parsed : null,
-          status: lastStatus,
-          latencyMs: Math.round(performance.now() - started),
-          usage: raw.usage,
-        });
-        if (lastStatus === 'ok') return { ok: true, output: raw.parsed };
       }
       return { ok: false, callStatus: lastStatus };
     } finally {

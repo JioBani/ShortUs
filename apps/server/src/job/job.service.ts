@@ -51,7 +51,10 @@ export class JobService {
   async get(jobId: string) {
     const job = await this.jobs.findById(jobId);
     if (!job) throw new ApiError(404, 'job_not_found', '작업을 찾을 수 없습니다.');
-    return job;
+    return {
+      ...job,
+      progress: job.status === 'judging' ? this.runner.progressFor(job.job_id) : null,
+    };
   }
 
   async getResult(jobId: string) {

@@ -3,12 +3,14 @@ import type { EvaluationRepository } from '../db/repositories/evaluation.reposit
 import type { JobRepository } from '../db/repositories/job.repository';
 import type { JudgeOptions, JudgeService } from '../judge/judge.service';
 import { CollectionError, type ShortusService } from '../shortus/shortus.service';
+import { JudgingProgress } from './judging-progress';
 import type { JobInput, JobStatus } from './job-types';
 
 interface QueuedJob { options: JudgeOptions; input: JobInput }
 
 export class JobRunner {
   private readonly queue: QueuedJob[] = [];
+  private readonly progress = new Map<string, JudgingProgress>();
   private draining?: Promise<void>;
   private runningProvider?: string;
   private stopping = false;
@@ -34,9 +36,14 @@ export class JobRunner {
     return this.runningProvider === provider || this.queue.some(job => job.options.provider === provider);
   }
 
+  progressFor(jobId: string) {
+    return this.progress.get(jobId)?.snapshot() ?? null;
+  }
+
   stop() {
     this.stopping = true;
     this.queue.length = 0;
+    this.progress.clear();
   }
 
   private async drain() {
@@ -67,7 +74,9 @@ export class JobRunner {
         script: { raw: script.raw, sections: script.sections },
         targetSec: typeof targetSec === 'number' ? targetSec : null,
       };
-      const judgement = await this.judge.judge(judgeInput, options);
+      const progress = new JudgingProgress();
+      this.progress.set(jobId, progress);
+      const judgement = await this.judge.judge(judgeInput, options, event => progress.update(event));
       if (!this.stopping) await this.evaluations.saveAndFinish(jobId, judgement);
     } catch (error) {
       if (this.stopping) return;
@@ -77,6 +86,7 @@ export class JobRunner {
         console.error(`작업 ${jobId}의 실패 상태를 저장할 수 없습니다.`);
       }
     } finally {
+      this.progress.delete(jobId);
       this.runningProvider = undefined;
     }
   }

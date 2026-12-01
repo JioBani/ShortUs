@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { JobService } from '../job/job.service';
 import { JudgeService } from '../judge/judge.service';
 import { kiwiResourceStatus } from '../judge/shared/kiwi';
@@ -18,6 +18,7 @@ export class JobsController {
   }
 
   @Get(':jobId')
+  @Header('Cache-Control', 'no-store')
   get(@Param('jobId') id: string) {
     return this.jobs.get(requireJobId(id));
   }

@@ -86,7 +86,7 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
       headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return { status: res.status, data: res.status === 204 ? null : await res.json() };
+    return { status: res.status, headers: res.headers, data: res.status === 204 ? null : await res.json() };
   }
   async function settled(id) {
     for (let step = 0; step < 200; step++) {
@@ -96,6 +96,20 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
       await delay(30);
     }
     assert.fail('Job did not reach a terminal state');
+  }
+
+  async function waitForAttempt(jobId, attempt) {
+    for (let step = 0; step < 160; step++) {
+      const response = await http('/jobs/' + jobId);
+      const progress = response.data.progress;
+      if (progress?.running.some(call => call.attempt === attempt)) {
+        assert.equal(response.headers.get('cache-control'), 'no-store');
+        assert.equal(response.data.status, 'judging');
+        return progress;
+      }
+      await delay(20);
+    }
+    assert.fail('Expected running attempt ' + attempt);
   }
 
   async function living(pid) {
@@ -163,7 +177,9 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal(generation.status, 202);
     const id = generation.data.job_id;
     const json = await http('/jobs', 'POST', { input_type: 'script_json', script: fixture });
-    assert.equal((await http('/jobs/' + json.data.job_id)).data.status, 'queued');
+    const waitingJson = (await http('/jobs/' + json.data.job_id)).data;
+    assert.equal(waitingJson.status, 'queued');
+    assert.equal(waitingJson.progress, null);
     assert.equal((await http('/jobs/' + json.data.job_id + '/result')).data.error.code, 'job_not_done');
     assert.equal((await settled(id)).status, 'done');
     assert.equal((await settled(json.data.job_id)).status, 'done');
@@ -189,10 +205,42 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     const jsonResult = (await http('/jobs/' + json.data.job_id + '/result')).data;
     assert.deepEqual(jsonResult.reason_codes, ['gate_not_measured']);
     assert.equal(jsonResult.llm_calls.length, 0);
-    const lookedUp = await http('/jobs', 'POST', { input_type: 'shortus_script_id', shortus_script_id: fixture.id });
-    assert.equal((await settled(lookedUp.data.job_id)).status, 'done');
+    const normalExecute = provider.execute;
+    const firstAttempt = Promise.withResolvers();
+    const secondAttempt = Promise.withResolvers();
+    let startedAttempts = 0;
+    provider.execute = async () => {
+      if (++startedAttempts === 1) {
+        await firstAttempt.promise;
+        llmExecutions++;
+        return { callStatus: 'timeout', text: null, usage: null };
+      }
+      await secondAttempt.promise;
+      return normalExecute();
+    };
+    let lookedUp;
+    try {
+      lookedUp = await http('/jobs', 'POST', { input_type: 'shortus_script_id', shortus_script_id: fixture.id });
+      assert.equal(lookedUp.status, 202);
+      const first = await waitForAttempt(lookedUp.data.job_id, 1);
+      assert.equal(first.total_repetitions, 1);
+      assert.deepEqual(first.checks.map(check => [check.check_id, check.status]), [['example_llm', 'running']]);
+      firstAttempt.resolve();
+      const retry = await waitForAttempt(lookedUp.data.job_id, 2);
+      assert.deepEqual([retry.total_repetitions, retry.succeeded_repetitions, retry.failed_repetitions], [1, 0, 0]);
+      assert.equal(retry.running.length, 1);
+      assert.equal(retry.running[0].repetition, 1);
+      assert.ok(retry.elapsed_ms >= first.elapsed_ms && retry.running[0].elapsed_ms >= 0);
+    } finally {
+      firstAttempt.resolve();
+      secondAttempt.resolve();
+      provider.execute = normalExecute;
+    }
+    const completed = await settled(lookedUp.data.job_id);
+    assert.equal(completed.status, 'done');
+    assert.equal(completed.progress, null);
     assert.equal((await http('/jobs/' + lookedUp.data.job_id + '/result')).data.source.title, null);
-    assert.equal(llmExecutions, 2);
+    assert.equal(llmExecutions, 3);
     const listing = await http('/evaluations?decision=PASS&page_size=1');
     assert.equal(listing.data.total, 2);
     assert.equal(listing.data.items.length, 1);
@@ -239,6 +287,7 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal((await http('/jobs/' + queued.id)).data.failure_code, 'interrupted');
     const stopped = (await http('/jobs/' + active.data.job_id)).data;
     assert.deepEqual([stopped.status, stopped.failure_code, stopped.evaluation_id], ['failed', 'interrupted', null]);
+    assert.equal(stopped.progress, null);
     const locked = await http('/health/integrations');
     assert.equal(locked.data.model_locked, true);
     assert.equal(locked.data.llm[0].default_model, 'gpt-6.2-sol');
@@ -260,7 +309,7 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal((await http('/jobs/' + id + '/result')).data.checks.length, 2);
     assert.equal((await http('/jobs', 'POST', { input_type: 'source_text', source: { body } })).data.error.code, 'shortus_key_missing');
     assert.equal(createRequests.length, 1);
-    assert.equal(llmExecutions, 2);
+    assert.equal(llmExecutions, 3);
 
     const demos = new DemoRepository(db);
     const seed = await demos.export(next.data.job_id);

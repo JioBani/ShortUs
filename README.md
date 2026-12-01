@@ -76,6 +76,26 @@ curl --fail-with-body -sS "$API/jobs/$JOB_ID"
 
 `status`가 `done` 또는 `failed`가 될 때까지 3초 간격으로 조회합니다. 작업은 한 번에 하나씩 실행되며 나머지 작업은 `queued`에서 기다립니다. `failed`면 `failure_code`와 `failure_detail`을 확인합니다. 재시작으로 중단된 작업의 코드는 `interrupted`입니다.
 
+`judging`이고 예정 회차가 확정되면 같은 응답의 `progress`에서 LLM 검사 진행 상태를 읽을 수 있습니다. 대시보드는 이 단계에서 1초마다 갱신합니다. 다음은 개발용 LLM 예시 검사의 두 번째 시도가 실행 중인 경우입니다.
+
+```json
+{
+  "total_repetitions": 1,
+  "succeeded_repetitions": 0,
+  "failed_repetitions": 0,
+  "elapsed_ms": 3500,
+  "checks": [
+    { "check_id": "example_llm", "check_name": "예시 LLM 검사", "status": "running",
+      "total_repetitions": 1, "succeeded_repetitions": 0, "failed_repetitions": 0 }
+  ],
+  "running": [
+    { "check_id": "example_llm", "repetition": 1, "attempt": 2, "elapsed_ms": 430 }
+  ]
+}
+```
+
+완료 회차는 `succeeded_repetitions + failed_repetitions`입니다. 재시도는 같은 회차의 `attempt`를 늘립니다. 실행하지 않는 검사는 예정 회차에서 제외합니다. 진행 상태에는 실행 결과만 집계하며, 통과·위반은 완료 후 결과 API에서 확인합니다. 예정 회차가 확정되기 전과 `judging` 이외에는 `progress`가 `null`입니다.
+
 ### 3. 결과 조회
 
 ```sh
