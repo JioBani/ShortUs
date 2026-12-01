@@ -56,7 +56,7 @@ paths:
                 summary: 쇼더스 대본 ID 입력 (조회)
                 value:
                   input_type: shortus_script_id
-                  shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d
+                  shortus_script_id: 00000000-0000-4000-8000-000000000001
                   llm_provider: codex
               scriptJson:
                 summary: 대본 JSON + 원문 입력
@@ -110,9 +110,9 @@ paths:
                 $ref: '#/components/schemas/JobStatus'
               examples:
                 running:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, progress: { total_repetitions: 15, succeeded_repetitions: 4, failed_repetitions: 0, elapsed_ms: 9120, checks: [ { check_id: L2, check_name: '수치·대상·검산', status: done, total_repetitions: 3, succeeded_repetitions: 3, failed_repetitions: 0 }, { check_id: L4, check_name: 명시적 약속 이행, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L5, check_name: 훅의 기대 회수, status: running, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L8, check_name: 대본 내부 일관성, status: running, total_repetitions: 3, succeeded_repetitions: 1, failed_repetitions: 0 }, { check_id: L9, check_name: 지시 대상, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 } ], running: [ { check_id: L8, repetition: 2, attempt: 2, elapsed_ms: 840 }, { check_id: L8, repetition: 3, attempt: 1, elapsed_ms: 3100 }, { check_id: L5, repetition: 1, attempt: 1, elapsed_ms: 3080 }, { check_id: L5, repetition: 2, attempt: 1, elapsed_ms: 2700 } ] }, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 00000000-0000-4000-8000-000000000001, evaluation_id: null, is_demo: false, progress: { total_repetitions: 15, succeeded_repetitions: 4, failed_repetitions: 0, elapsed_ms: 9120, checks: [ { check_id: L2, check_name: '수치·대상·검산', status: done, total_repetitions: 3, succeeded_repetitions: 3, failed_repetitions: 0 }, { check_id: L4, check_name: 명시적 약속 이행, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L5, check_name: 훅의 기대 회수, status: running, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L8, check_name: 대본 내부 일관성, status: running, total_repetitions: 3, succeeded_repetitions: 1, failed_repetitions: 0 }, { check_id: L9, check_name: 지시 대상, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 } ], running: [ { check_id: L8, repetition: 2, attempt: 2, elapsed_ms: 840 }, { check_id: L8, repetition: 3, attempt: 1, elapsed_ms: 3100 }, { check_id: L5, repetition: 1, attempt: 1, elapsed_ms: 3080 }, { check_id: L5, repetition: 2, attempt: 1, elapsed_ms: 2700 } ] }, created_at: '2026-11-29T12:00:00Z' }
                 failed:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, progress: null, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 00000000-0000-4000-8000-000000000001, evaluation_id: null, is_demo: false, progress: null, created_at: '2026-11-29T12:00:00Z' }
         '404':
           $ref: '#/components/responses/JobNotFound'
 
@@ -147,7 +147,7 @@ paths:
                   source_type: product
                 script:
                   snapshot_id: 6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f
-                  shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d
+                  shortus_script_id: 00000000-0000-4000-8000-000000000001
                   sections:
                     - { index: 1, role: hook, text: "[장면 전환] 만 원도 안 되는 충전 패드" }
                     - { index: 2, role: point, text: "최대 15W 충전에 가격은 99,900원이에요." }
@@ -193,7 +193,7 @@ paths:
                 $ref: '#/components/schemas/EvaluationPage'
               example:
                 items:
-                  - { evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b, job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, decision: REVISE, reason_codes: [gate_violation], shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, source_title: 무선 충전 패드 소개, source_type: product, policy_label: v0.1, llm_provider: claude-code, is_demo: false, created_at: '2026-11-29T12:00:41Z' }
+                  - { evaluation_id: 9b2e4f10-1c3d-4e5f-8a6b-7c8d9e0f1a2b, job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, decision: REVISE, reason_codes: [gate_violation], shortus_script_id: 00000000-0000-4000-8000-000000000001, source_title: 무선 충전 패드 소개, source_type: product, policy_label: v0.1, llm_provider: claude-code, is_demo: false, created_at: '2026-11-29T12:00:41Z' }
                 page: 1
                 page_size: 20
                 total: 1

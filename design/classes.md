@@ -358,7 +358,7 @@ classDiagram
 
 - 원문 입력은 `POST /v1/t2s/text-sources`에 `script_mode=rewrite`, `target_sec=35`, `hook_intensity=high`, `auto.enabled=false`로 보낸다. `auto.enabled=false`는 대본 이후의 자동 제작을 막는다. `jobId`를 Idempotency-Key로 쓴다. 보낸 옵션은 `generation_params`에 저장한다. 쇼더스는 제목이 필수라, 제목이 비었으면 본문에서 비어 있지 않은 첫 줄의 앞 50자를 보낸다. 이 제목은 쇼더스 요청에만 쓴다. `source_document.title`과 `JudgeInput.source.title`은 사용자가 입력한 값이고, 비웠으면 null이다. 대본 ID로 조회한 제목이 같은 규칙으로 본문에서 만든 제목과 같으면 null로 바꾼다.
 - 폴링 간격은 응답의 `poll_after_seconds`(없으면 5초), 상한은 3분이다. `status=draft`이고 `sections`와 `full_text`가 비어 있지 않으면 완료다.
-- 요청은 전체 분당 50회, 생성 POST는 분당 10회로 제한한다. 429가 오면 `Retry-After`만큼 기다리고, 없으면 간격을 늘려 다시 요청한다. 엔드포인트와 응답 실측은 `research/api/shortus_api.md`에 있다.
+- 요청은 전체 분당 50회, 생성 POST는 분당 10회로 제한한다. 429가 오면 `Retry-After`만큼 기다리고, 없으면 간격을 늘려 다시 요청한다.
 
 ## 4. 결정과 값 타입
 

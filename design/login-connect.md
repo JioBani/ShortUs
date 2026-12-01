@@ -1,6 +1,6 @@
 # LLM 로그인 연결 설계
 
-대시보드에서 Claude Code와 Codex를 연결한다. CLI가 이미 로그인돼 있다고 가정하지 않는다. 조사 근거는 `research/api/cli_login.md`, API 스키마는 `design/openapi.yaml`에 있다.
+대시보드에서 Claude Code와 Codex를 연결한다. CLI가 이미 로그인돼 있다고 가정하지 않는다. API 스키마는 `design/openapi.yaml`에 있다.
 
 ## 1. 연결 방식
 
