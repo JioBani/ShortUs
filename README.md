@@ -122,7 +122,7 @@ API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4
 
 `npm run demo`는 `demo/seed/*.json`의 완료 판정 5건을 적재하고 같은 주소에서 대시보드를 시작합니다. 쇼더스 키나 LLM 연결 없이 판정 목록의 **예시** 필터에서 실제 14항목 정책의 결과와 근거를 볼 수 있습니다. [예시 데이터 출처와 추출 방법](demo/README.md)
 
-[웹 UI 시연 영상](docs/media/demo.mp4)
+시연 영상: [커맨드라인 API](docs/media/demo-api.mp4) · [웹 UI](docs/media/demo.mp4) · [수치 오류 검출](docs/media/demo-detect.mp4)
 
 빌드와 PostgreSQL 시작을 마쳤다면 `npm run demo:export -- <작업 UUID>`로 완료된 판정을 내보낼 수 있습니다. 직접 작성한 가상 원문을 쓴 완료 판정만 예시로 배포합니다. `npm run demo:load`를 다시 실행하면 같은 작업 ID를 건너뜁니다. `npm run demo:clear`는 DB에서 예시 판정만 지웁니다.
 

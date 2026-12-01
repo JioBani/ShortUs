@@ -6,10 +6,13 @@
 
 | 구분 | 내용 | 영상 |
 |---|---|---|
-| 커맨드라인 API | 판정을 요청하고 결과를 JSON으로 조회 | 〔시연 영상〕 |
-| 웹 UI | 원문 입력부터 대본 생성, 판정, 결과 확인까지 화면에서 진행 | [시연 영상 (1분 39초)](https://github.com/JioBani/ShortUs/blob/main/docs/media/demo.mp4) |
+| 커맨드라인 API | 판정을 요청하고 진행률과 결과를 JSON으로 조회 | [시연 영상 (1분 4초)](https://github.com/JioBani/ShortUs/blob/main/docs/media/demo-api.mp4) |
+| 웹 UI | 원문 입력부터 대본 생성, 판정, 결과 확인까지 진행 | [시연 영상 (1분 39초)](https://github.com/JioBani/ShortUs/blob/main/docs/media/demo.mp4) |
+| 수치 오류 검출 | 커맨드라인 API로 판정한 결과를 웹에서 열어 대본과 원문의 근거를 확인 | [시연 영상 (28초)](https://github.com/JioBani/ShortUs/blob/main/docs/media/demo-detect.mp4) |
 
-웹 UI 영상은 실제 쇼더스 대본 생성과 Claude Code 판정을 촬영하였습니다. 로그인과 키는 연결된 상태이고, 대기 구간은 배속하였으며, 결과 장면은 같은 판정을 다시 촬영하여 이었습니다.
+- 커맨드라인 API, 수치 오류 검출: 원문의 '5년 이하'를 '15년 이하'로 바꾼 대본을 Claude Code로 판정한 예시 1건. 타이핑은 재생 연출이며 명령과 출력은 실제 기록
+- 웹 UI: 실제 쇼더스 대본 생성과 Claude Code 판정. 로그인과 키는 연결된 상태이며, 결과 장면은 같은 판정을 다시 촬영하여 연결
+- 대기 구간은 배속
 
 ## 2. 설치
 
