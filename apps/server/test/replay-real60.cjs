@@ -69,7 +69,7 @@ async function replay() {
       if (vote === active.vote) stat.officialVotes++;
       else discrepancies.push({ item: id, case: active.id, check: 'vote', expected: active.vote, actual: vote });
       for (const [index, expected] of active.states.entries()) {
-        const actual = row.value?.votes[index];
+        const actual = row.value?.votes?.[index];
         if (actual === expected) stat.roundStatuses++;
         else discrepancies.push({ item: id, case: active.id, repetition: index + 1, check: 'round', expected, actual });
       }
