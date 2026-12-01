@@ -24,12 +24,14 @@ export class NarrationLengthCheck extends CodeCheck<undefined> {
     const formula_match = Math.abs(computed - reported) < 0.01;
     const over = reported > max;
     const computed_sec = +computed.toFixed(2);
+    const displayedReported = reported.toFixed(1);
+    const displayedMax = max.toFixed(1);
     return {
       status: over ? 'violation' : 'pass', provenance: 'code',
       reasonCode: over ? 'over_max' : formula_match ? null : 'formula_mismatch',
-      summary: over ? `예상 길이 ${reported}초가 최대 ${max}초를 초과합니다.`
-        : formula_match ? `예상 길이 ${reported}초와 계산값이 일치합니다.`
-          : `예상 길이 ${reported}초와 대본에서 계산한 ${computed_sec}초가 다릅니다.`,
+      summary: over ? `예상 길이가 최대 허용 시간(${displayedMax}초)을 초과합니다.`
+        : formula_match ? `예상 길이 ${displayedReported}초와 계산값이 일치합니다.`
+          : `예상 길이와 대본으로 계산한 길이가 다릅니다(예상 ${displayedReported}초, 계산 ${computed.toFixed(1)}초).`,
       evidence: [], value: { computed_sec, reported_sec: +reported.toFixed(2), max_sec: max, target_sec: targetSec ?? 35, formula_match },
     };
   }

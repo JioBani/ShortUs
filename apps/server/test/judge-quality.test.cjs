@@ -26,7 +26,7 @@ const makeJudge = (ids, llm = defaultPort) => new JudgeService({
 const originalCases = [
   ['C1', 'pass', s => { s.sections[0].text = '가나다라마'; }],
   ['C1', 'pass', s => { s.sections[0].text = '가'.repeat(300); }],
-  ['C1', 'violation', s => { s.sections.pop(); }],
+  ['C1', 'pass', s => { s.sections.pop(); }],
   ['C1', 'violation', s => { s.sections[0].role = 'invalid'; }],
   ['C1', 'violation', s => { s.sections[0].text = ''; }],
   ['C1', 'violation', s => { s.sections[0].text = '가나다라'; }],
@@ -51,6 +51,22 @@ for (const [i, [item, expected, change]] of originalCases.entries()) {
     assert.equal(rows[0].status, expected);
   });
 }
+
+for (const [sectionCount, expected] of [[0, 'violation'], [1, 'pass'], [41, 'pass']]) {
+  test(`C1 섹션 ${sectionCount}개는 ${expected}`, async () => {
+    const raw = { sections: Array.from({ length: sectionCount }, () => ({ ...base.sections[0] })) };
+    const { rows } = await makeJudge(['C1']).judge(judgeInput(raw), options);
+    assert.equal(rows[0].status, expected);
+  });
+}
+
+test('C3 요약의 시간은 소수 첫째 자리까지 표시한다', async () => {
+  const raw = { ...base, narration_sec: 15.428571428571429 };
+  const { rows } = await makeJudge(['C3']).judge(judgeInput(raw), options);
+  assert.equal(rows[0].reasonCode, 'formula_mismatch');
+  assert.match(rows[0].summary, /예상 15\.4초, 계산 \d+\.\d초/);
+  assert.equal(rows[0].value.reported_sec, 15.43);
+});
 
 const success = (status, fields = {}) => ({ ok: true, output: { status, script_quotes: [], source_quotes: [], reason: '', ...fields } });
 const failed = { ok: false, callStatus: 'process_error' };

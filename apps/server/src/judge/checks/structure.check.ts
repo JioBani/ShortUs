@@ -3,7 +3,7 @@ import { CodeCheck } from './code-check';
 
 interface Limits {
   sections_min: number;
-  sections_max: number;
+  sections_max?: number;
   chars_min: number;
   chars_max: number;
   roles: string[];
@@ -16,8 +16,9 @@ export class StructureCheck extends CodeCheck<Limits> {
 
   parseParams(raw: unknown): Limits {
     const p = raw as Limits | null;
-    if (!p || ![p.sections_min, p.sections_max, p.chars_min, p.chars_max].every(n => Number.isSafeInteger(n) && n > 0)
-      || p.sections_min > p.sections_max || p.chars_min > p.chars_max
+    if (!p || ![p.sections_min, p.chars_min, p.chars_max].every(n => Number.isSafeInteger(n) && n > 0)
+      || (p.sections_max !== undefined && (!Number.isSafeInteger(p.sections_max) || p.sections_max < p.sections_min))
+      || p.chars_min > p.chars_max
       || !Array.isArray(p.roles) || !p.roles.length || !p.roles.every(r => typeof r === 'string' && r.trim())) {
       throw new Error('Invalid structure limits');
     }
@@ -31,8 +32,10 @@ export class StructureCheck extends CodeCheck<Limits> {
     const out_of_length = [];
     const issues: string[] = [];
     const evidence: CheckOutcome['evidence'] = [];
-    if (section_count < limits.sections_min || section_count > limits.sections_max) {
-      issues.push(`섹션 수가 ${section_count}개입니다(허용 ${limits.sections_min}~${limits.sections_max}개).`);
+    const { sections_min: min, sections_max: max } = limits;
+    if (section_count < min || (max !== undefined && section_count > max)) {
+      const required = max === undefined ? `최소 ${min}개` : `허용 ${min}~${max}개`;
+      issues.push(`섹션 수가 ${section_count}개입니다(${required}).`);
     }
     for (const { index: section, role, text } of script.sections) {
       const chars = text.trim().length;
