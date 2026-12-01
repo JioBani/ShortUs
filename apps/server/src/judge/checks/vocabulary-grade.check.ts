@@ -30,9 +30,10 @@ export class VocabularyGradeCheck extends MeasurementCheck {
       { kind: 'script' as const, section, quote: script.sections.find(s => s.index === section)?.text.includes(word) ? word : null },
     ])).values());
     const distribution = Object.entries(grade_dist).map(([grade, count]) => `${grade}등급 ${count}개`).join(', ');
+    const topicNote = topic.size ? '제목의 주제어를 제외하면 ' : '';
     return {
       status: nouns.length ? 'pass' as const : 'not_applicable' as const, provenance: 'code' as const, reasonCode: null,
-      summary: nouns.length ? `일반명사 ${nouns.length}개 중 목록에 있는 것은 ${matched}개입니다(${distribution}). 제목의 주제어를 제외하면 미등록 ${unlisted.length}개, 5등급 ${grade5.length}개입니다.` : '등급을 셀 일반명사가 없습니다.',
+      summary: nouns.length ? `일반명사 ${nouns.length}개 중 목록에 있는 것은 ${matched}개입니다(${distribution}). ${topicNote}미등록 ${unlisted.length}개, 5등급 ${grade5.length}개입니다.` : '등급을 셀 일반명사가 없습니다.',
       evidence, value: { nouns_total: nouns.length, matched, grade_dist, unlisted, grade5, ambiguous },
     };
   }

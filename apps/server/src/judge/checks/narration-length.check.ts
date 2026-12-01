@@ -30,7 +30,7 @@ export class NarrationLengthCheck extends CodeCheck<undefined> {
       summary: over ? `예상 길이 ${reported}초가 최대 ${max}초를 초과합니다.`
         : formula_match ? `예상 길이 ${reported}초와 계산값이 일치합니다.`
           : `예상 길이 ${reported}초와 대본에서 계산한 ${computed_sec}초가 다릅니다.`,
-      evidence: [], value: { computed_sec, reported_sec: +reported.toFixed(2), max_sec: max, target_sec: targetSec, formula_match },
+      evidence: [], value: { computed_sec, reported_sec: +reported.toFixed(2), max_sec: max, target_sec: targetSec ?? 35, formula_match },
     };
   }
 }
