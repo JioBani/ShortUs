@@ -240,7 +240,7 @@ export interface components {
             body: string;
         };
         ScriptSectionInput: {
-            /** @description hook / point / quote / stat / cta. 그 밖의 값은 경고로 표시 */
+            /** @description hook / point / quote / stat / cta. 그 밖의 값은 구조 항목(C1)의 위반 */
             role: string;
             /** @description 빈 문자열은 구조 항목의 위반이 됨 */
             text: string;
