@@ -2,6 +2,28 @@
 
 중간 서버가 원문, 쇼더스 대본 ID, 대본 JSON 중 하나를 판정 API에 보내고 결과 JSON에서 결정과 근거를 읽습니다. 로컬 대시보드에서 같은 결과를 확인할 수 있습니다.
 
+## 시연
+
+미리 보기를 누르면 영상으로 재생됩니다. 대기 구간은 배속하였습니다.
+
+### 커맨드라인 API (1분 4초)
+
+대본의 '5년 이하의 징역'을 '15년 이하의 징역'으로 바꿔 원문과 다르게 만든 예시 1건을 Claude Code로 판정합니다.
+
+[![커맨드라인 API (1분 4초) 시연](docs/media/demo-api.gif)](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo-api.mp4)
+
+### 웹 UI (1분 39초)
+
+원문 입력부터 쇼더스 대본 생성, Claude Code 판정, 결과 확인까지 진행합니다. 로그인과 키는 연결된 상태입니다.
+
+[![웹 UI (1분 39초) 시연](docs/media/demo.gif)](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo.mp4)
+
+### 수치 오류 검출 (28초)
+
+위 API 판정 결과를 웹에서 열어 대본과 원문의 근거를 확인합니다.
+
+[![수치 오류 검출 (28초) 시연](docs/media/demo-detect.gif)](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo-detect.mp4)
+
 ## 실행
 
 Windows에서는 WSL2 Ubuntu 22.04 이상에서 서버와 CLI를 실행합니다. Ubuntu에서 Node.js 22.13 이상과 npm을 사용하고, Docker Desktop의 WSL 연동 또는 Ubuntu에 설치한 Docker를 준비합니다. Windows 프로그램 실행(interop)과 로컬 포트 전달을 켜 두세요.
@@ -121,8 +143,6 @@ API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4
 ## 예시 데이터
 
 `npm run demo`는 `demo/seed/*.json`의 완료 판정 5건을 적재하고 같은 주소에서 대시보드를 시작합니다. 쇼더스 키나 LLM 연결 없이 판정 목록의 **예시** 필터에서 실제 14항목 정책의 결과와 근거를 볼 수 있습니다. [예시 데이터 출처와 추출 방법](demo/README.md)
-
-시연 영상: [커맨드라인 API](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo-api.mp4) · [웹 UI](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo.mp4) · [수치 오류 검출](https://cdn.jsdelivr.net/gh/JioBani/ShortUs@51a04ea/docs/media/demo-detect.mp4)
 
 빌드와 PostgreSQL 시작을 마쳤다면 `npm run demo:export -- <작업 UUID>`로 완료된 판정을 내보낼 수 있습니다. 직접 작성한 가상 원문을 쓴 완료 판정만 예시로 배포합니다. `npm run demo:load`를 다시 실행하면 같은 작업 ID를 건너뜁니다. `npm run demo:clear`는 DB에서 예시 판정만 지웁니다.
 
