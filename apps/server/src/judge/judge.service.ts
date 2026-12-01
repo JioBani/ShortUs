@@ -41,7 +41,7 @@ export class JudgeService {
       } catch {
         return {
           ...metadata, status: 'execution_failed', provenance: 'unmeasured',
-          reasonCode: 'check_error', summary: '검사 실행 중 오류가 발생했습니다.', evidence: [], value: null,
+          reasonCode: 'check_error', summary: '검사 실행 중 오류가 발생했습니다. 새 판정을 요청하세요.', evidence: [], value: null,
         };
       }
     }));

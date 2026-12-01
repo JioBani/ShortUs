@@ -1,11 +1,11 @@
 import type { JudgeInput } from '@shortus/contract';
-import type { LlmPort } from '../llm/llm-types';
+import type { LlmCallStatus, LlmPort } from '../llm/llm-types';
 import type { CallInput, CallOutputs, LlmCall } from './calls/llm-call';
 import type { JudgeOptions } from './judge.service';
 import type { CompiledParameters, Policy } from './policy';
 
 export class LlmCallFailed extends Error {
-  constructor(readonly callId: string) {
+  constructor(readonly callId: string, readonly callStatus: LlmCallStatus) {
     super(`LLM 호출 실패: ${callId}`);
   }
 }
@@ -71,7 +71,7 @@ export class CheckContext {
       effort: this.llmSettings.effort,
       timeoutMs: this.llmSettings.timeout_ms,
     });
-    if (!result.ok) throw new LlmCallFailed(call.id);
+    if (!result.ok) throw new LlmCallFailed(call.id, result.callStatus);
     return result.output;
   }
 }

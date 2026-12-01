@@ -1,7 +1,14 @@
 import type { Check, CheckOutcome } from '@shortus/contract';
+import type { LlmCallStatus } from '../../llm/llm-types';
 import type { CallOutputs, LlmCall } from '../calls/llm-call';
 import { LlmCallFailed, type CheckContext } from '../check-context';
 import { ResourceMissingError, resourceMissingOutcome } from '../shared/resources';
+
+const failureCause: Partial<Record<LlmCallStatus, string>> = {
+  timeout: 'LLM 호출이 시간 초과되었습니다.',
+  parse_error: 'LLM 응답을 JSON으로 읽을 수 없었습니다.',
+  schema_error: 'LLM 응답이 검사에 필요한 형식과 일치하지 않았습니다.',
+};
 
 export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
   abstract readonly id: string;
@@ -59,9 +66,11 @@ export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {
         if (!(result.reason instanceof LlmCallFailed)) throw result.reason;
+        const cause = failureCause[result.reason.callStatus] ??
+          'LLM 실행에 실패했습니다. LLM 로그인 상태와 사용 한도를 확인하세요.';
         return {
           status: 'execution_failed', provenance: 'unmeasured', reasonCode: 'llm_call_failed',
-          summary: result.reason.message, evidence: [], value: null,
+          summary: `${cause} 새 판정을 요청하세요.`, evidence: [], value: null,
         };
       }
       outputs[this.calls[index].id] = result.value;

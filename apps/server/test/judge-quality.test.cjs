@@ -55,6 +55,24 @@ for (const [i, [item, expected, change]] of originalCases.entries()) {
 const success = (status, fields = {}) => ({ ok: true, output: { status, script_quotes: [], source_quotes: [], reason: '', ...fields } });
 const failed = { ok: false, callStatus: 'process_error' };
 
+test('검사 실행 실패는 실패 종류와 새 판정 요청 방법을 요약에 표시한다', async () => {
+  for (const [callStatus, expected] of [
+    ['timeout', /시간 초과/],
+    ['parse_error', /JSON으로 읽을 수 없었습니다/],
+    ['schema_error', /필요한 형식과 일치하지 않았습니다/],
+    ['process_error', /로그인 상태와 사용 한도를 확인하세요/],
+  ]) {
+    const judge = makeJudge(['L2'], { async run() { return { ok: false, callStatus }; } });
+    const { decision, reasonCodes, rows } = await judge.judge(judgeInput(), options);
+    assert.equal(decision, 'REVIEW');
+    assert.deepEqual(reasonCodes, ['gate_execution_failed']);
+    assert.equal(rows[0].status, 'execution_failed');
+    assert.equal(rows[0].reasonCode, 'llm_call_failed');
+    assert.match(rows[0].summary, expected);
+    assert.match(rows[0].summary, /새 판정을 요청하세요\.$/);
+  }
+});
+
 for (const [results, status, code] of [
   [[failed, success('pass'), success('pass')], 'pass', null],
   [[failed, success('pass'), failed], 'execution_failed', 'llm_call_failed'],
