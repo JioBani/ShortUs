@@ -1,7 +1,8 @@
 import type { JudgeInput } from '@shortus/contract';
-import type { LlmCallStatus, LlmPort } from '../llm/llm-types';
+import type { LlmCallStatus, LlmPort, LlmRequest } from '../llm/llm-types';
 import type { CallInput, CallOutputs, LlmCall } from './calls/llm-call';
 import type { JudgeOptions } from './judge.service';
+import type { JudgeProgressReporter } from './judge-progress';
 import type { CompiledParameters, Policy } from './policy';
 
 export class LlmCallFailed extends Error {
@@ -21,6 +22,7 @@ export class CheckContext {
     private readonly params: CompiledParameters,
     private readonly options: JudgeOptions,
     private readonly llm: LlmPort,
+    readonly reportProgress?: JudgeProgressReporter,
   ) {}
 
   paramsOf(id: string) {
@@ -31,20 +33,20 @@ export class CheckContext {
     return this.llmSettings.repeats ?? 1;
   }
 
-  callLlm(call: LlmCall, repetition = 1) {
+  callLlm(call: LlmCall, repetition = 1, checkId?: string) {
     const key = JSON.stringify([call.id, repetition]);
     let pending = this.calls.get(key);
     if (!pending) {
-      pending = this.runCall(call, repetition);
+      pending = this.runCall(call, repetition, checkId);
       this.calls.set(key, pending);
     }
     return pending;
   }
 
-  private async runCall(call: LlmCall, repetition: number) {
+  private async runCall(call: LlmCall, repetition: number, checkId?: string) {
     if (this.input.source === null && call.inputs.includes('source')) throw new SourceMissing();
     const outputs: CallOutputs = Object.create(null);
-    const dependencies = await Promise.allSettled(call.after.map((dependency) => this.callLlm(dependency, repetition)));
+    const dependencies = await Promise.allSettled(call.after.map((dependency) => this.callLlm(dependency, repetition, checkId)));
     for (const [index, result] of dependencies.entries()) {
       if (result.status === 'fulfilled') {
         outputs[call.after[index].id] = result.value;
@@ -61,6 +63,12 @@ export class CheckContext {
     if (call.inputs.includes('script')) visible.script = this.input.script;
     if (call.inputs.includes('targetSec')) visible.targetSec = this.input.targetSec;
 
+    const onAttempt: LlmRequest['onAttempt'] = checkId && this.reportProgress ? ({ phase, attempt }) => {
+      this.reportProgress?.({
+        type: phase === 'started' ? 'attempt_started' : 'attempt_finished',
+        checkId, callId: call.id, repetition, attempt,
+      });
+    } : undefined;
     const result = await this.llm.run({
       ...this.options,
       model: this.llmSettings.provider_models?.[this.options.provider] ?? this.options.model,
@@ -70,6 +78,7 @@ export class CheckContext {
       schema: call.schema,
       effort: this.llmSettings.effort,
       timeoutMs: this.llmSettings.timeout_ms,
+      ...(onAttempt && { onAttempt }),
     });
     if (!result.ok) throw new LlmCallFailed(call.id, result.callStatus);
     return result.output;

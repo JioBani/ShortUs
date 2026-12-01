@@ -206,3 +206,36 @@ test('code and LLM checks report missing lazy resources without calling a model'
     ['not_measured', 'resource_missing'], ['not_measured', 'resource_missing'],
   ]);
 });
+
+test('preflight excludes unavailable LLM checks before publishing the plan', async () => {
+  const call = { id: 'shared', inputs: [], after: [], files: [], schema: {},
+    parseParams() {}, buildPrompt() { return 'test'; } };
+  class TestCheck extends LlmCheck {
+    reasonCodes = [];
+    calls = [call];
+    constructor(id, prepare) {
+      super();
+      this.id = this.name = id;
+      this.prepare = prepare;
+    }
+    parseParams() {}
+    interpret() { return { status: 'pass', reasonCode: null, provenance: 'model', summary: null, value: null, evidence: [] }; }
+  }
+  const unavailable = lazyResource('absent-test-resource', () => assert.fail('resource fixture should be absent'));
+  const selection = { ...policy, content: { ...policy.content, usage: { missing: 'diagnostic', broken: 'diagnostic', ready: 'gate' } } };
+  const events = [];
+  let executions = 0;
+  const judge = new JudgeService(selection, [
+    new TestCheck('missing', unavailable),
+    new TestCheck('broken', () => { throw new Error('broken preflight'); }),
+    new TestCheck('ready', () => {}),
+  ], { async run() { executions++; return { ok: true, output: {} }; } }, 'test');
+  const result = await judge.judge(input, options, event => events.push(event));
+  assert.equal(executions, 1);
+  assert.equal(result.decision, 'PASS');
+  assert.deepEqual(result.rows.map(row => row.reasonCode), ['resource_missing', 'check_error', null]);
+  assert.deepEqual(events, [
+    { type: 'plan', checks: [{ checkId: 'ready', checkName: 'ready', totalRounds: 1 }] },
+    { type: 'round_finished', checkId: 'ready', repetition: 1, ok: true },
+  ]);
+});

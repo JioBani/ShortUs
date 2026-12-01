@@ -8,6 +8,11 @@ export type LlmUsage = {
   model: string | null;
 };
 
+export interface LlmAttemptEvent {
+  phase: 'started' | 'finished';
+  attempt: number;
+}
+
 export interface LlmRequest {
   jobId: string;
   callId: string;
@@ -18,6 +23,7 @@ export interface LlmRequest {
   schema: JsonSchema;
   effort: string;
   timeoutMs: number;
+  onAttempt?: (event: LlmAttemptEvent) => void;
 }
 
 export interface RawOutput {

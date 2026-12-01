@@ -18,6 +18,10 @@ export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
   abstract parseParams(raw: unknown): P;
 
   async run(ctx: CheckContext): Promise<CheckOutcome> {
+    return await this.prepareForRun(ctx) ?? this.runPrepared(ctx);
+  }
+
+  async prepareForRun(ctx: CheckContext): Promise<CheckOutcome | undefined> {
     if (!ctx.input.script.sections.some(section => section.text.trim())) {
       return {
         status: 'not_applicable', provenance: 'unmeasured', reasonCode: 'script_empty',
@@ -33,7 +37,25 @@ export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
 
     try {
       await this.prepare(ctx);
-      const results = await Promise.allSettled(Array.from({ length: ctx.repetitions }, (_, index) => this.runOnce(ctx, index + 1)));
+    } catch (error) {
+      if (error instanceof ResourceMissingError) return resourceMissingOutcome(error);
+      throw error;
+    }
+  }
+
+  async runPrepared(ctx: CheckContext): Promise<CheckOutcome> {
+    try {
+      const results = await Promise.allSettled(Array.from({ length: ctx.repetitions }, async (_, index) => {
+        const repetition = index + 1;
+        let ok = false;
+        try {
+          const outcome = await this.runOnce(ctx, repetition);
+          ok = outcome.status !== 'execution_failed';
+          return outcome;
+        } finally {
+          ctx.reportProgress?.({ type: 'round_finished', checkId: this.id, repetition, ok });
+        }
+      }));
       const outcomes = results.map(result => {
         if (result.status === 'rejected') throw result.reason;
         return result.value;
@@ -61,7 +83,7 @@ export abstract class LlmCheck<P = unknown> implements Check<CheckContext> {
   protected prepare(_ctx: CheckContext): void | Promise<void> {}
 
   private async runOnce(ctx: CheckContext, repetition: number): Promise<CheckOutcome> {
-    const results = await Promise.allSettled(this.calls.map((call) => ctx.callLlm(call, repetition)));
+    const results = await Promise.allSettled(this.calls.map((call) => ctx.callLlm(call, repetition, this.id)));
     const outputs: CallOutputs = Object.create(null);
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {

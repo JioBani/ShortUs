@@ -71,6 +71,41 @@ test('C3 요약의 시간은 소수 첫째 자리까지 표시한다', async () 
 const success = (status, fields = {}) => ({ ok: true, output: { status, script_quotes: [], source_quotes: [], reason: '', ...fields } });
 const failed = { ok: false, callStatus: 'process_error' };
 
+test('진행률은 실행할 LLM 검사만 계획하고 재시도는 한 회차로 센다', async () => {
+  const events = [];
+  const judge = makeJudge(['C1', 'L2', 'L5'], { async run(request) {
+    assert.equal(events[0].type, 'plan');
+    const attempts = request.repetition === 2 ? [1] : [1, 2];
+    for (const attempt of attempts) {
+      request.onAttempt({ phase: 'started', attempt });
+      request.onAttempt({ phase: 'finished', attempt });
+    }
+    return request.repetition === 3 ? failed : success('pass');
+  } });
+  const judgement = await judge.judge(judgeInput(base, null), options, event => {
+    events.push(event);
+    if (event.type === 'attempt_started') throw new Error('observer failure');
+  });
+  assert.deepEqual(events[0], {
+    type: 'plan',
+    checks: [{ checkId: 'L5', checkName: '훅의 기대 회수', totalRounds: 3 }],
+  });
+  assert.equal(events.filter(event => event.type === 'plan').length, 1);
+  assert.deepEqual(events.filter(event => event.repetition === 1).map(({ type, attempt }) => [type, attempt]), [
+    ['attempt_started', 1], ['attempt_finished', 1],
+    ['attempt_started', 2], ['attempt_finished', 2], ['round_finished', undefined],
+  ]);
+  assert.deepEqual(events.filter(event => event.type === 'round_finished').map(({ repetition, ok }) => [repetition, ok]),
+    [[1, true], [2, true], [3, false]]);
+  assert.equal(judgement.rows.find(row => row.checkId === 'L5').status, 'pass');
+});
+
+test('빈 대본의 LLM 진행 계획에는 회차가 없다', async () => {
+  const events = [];
+  await makeJudge(['C1', 'L2', 'L4']).judge(judgeInput({ sections: [] }), options, event => events.push(event));
+  assert.deepEqual(events, [{ type: 'plan', checks: [] }]);
+});
+
 test('검사 실행 실패는 실패 종류와 새 판정 요청 방법을 요약에 표시한다', async () => {
   for (const [callStatus, expected] of [
     ['timeout', /시간 초과/],

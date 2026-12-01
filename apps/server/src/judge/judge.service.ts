@@ -1,7 +1,9 @@
-import type { Check, CheckRow, JudgeInput } from '@shortus/contract';
+import type { Check, CheckOutcome, CheckRow, JudgeInput } from '@shortus/contract';
 import type { LlmPort } from '../llm/llm-types';
 import { CheckContext } from './check-context';
+import { LlmCheck } from './checks/llm-check';
 import { decide, type Verdict } from './decide';
+import type { JudgeProgressReporter } from './judge-progress';
 import { compileParameters, enabledChecks, getPromptVersion, requiresLlm, type CompiledParameters, type PolicyVersion } from './policy';
 
 export interface JudgeOptions { jobId: string; provider: string; model: string }
@@ -32,12 +34,34 @@ export class JudgeService {
     this.params = compileParameters(policy.content, activeChecks);
   }
 
-  async judge(input: JudgeInput, options: JudgeOptions): Promise<Judgement> {
-    const ctx = new CheckContext(input, this.policy.content.llm, this.params, options, this.llm);
+  async judge(input: JudgeInput, options: JudgeOptions, onProgress?: JudgeProgressReporter): Promise<Judgement> {
+    const reportProgress: JudgeProgressReporter | undefined = onProgress && (event => {
+      try { onProgress(event); } catch { /* Progress observers cannot affect evaluation. */ }
+    });
+    const ctx = new CheckContext(input, this.policy.content.llm, this.params, options, this.llm, reportProgress);
+    const prepared = new Map<string, PromiseSettledResult<CheckOutcome | undefined>>();
+    if (reportProgress) {
+      const llmChecks = this.active.map(({ check }) => check).filter(check => check instanceof LlmCheck);
+      const results = await Promise.allSettled(llmChecks.map(check => check.prepareForRun(ctx)));
+      const plan = [];
+      for (const [index, check] of llmChecks.entries()) {
+        const result = results[index];
+        prepared.set(check.id, result);
+        if (result.status === 'fulfilled' && result.value === undefined) {
+          plan.push({ checkId: check.id, checkName: check.name, totalRounds: ctx.repetitions });
+        }
+      }
+      reportProgress({ type: 'plan', checks: plan });
+    }
     const rows = await Promise.all(this.active.map(async ({ check, usage }): Promise<CheckRow> => {
       const metadata = { checkId: check.id, checkName: check.name, usage };
       try {
-        return { ...await check.run(ctx), ...metadata };
+        const readiness = prepared.get(check.id);
+        if (readiness?.status === 'rejected') throw readiness.reason;
+        const outcome = check instanceof LlmCheck && readiness
+          ? readiness.value ?? await check.runPrepared(ctx)
+          : await check.run(ctx);
+        return { ...outcome, ...metadata };
       } catch {
         return {
           ...metadata, status: 'execution_failed', provenance: 'unmeasured',
