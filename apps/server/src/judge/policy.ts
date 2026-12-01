@@ -18,7 +18,7 @@ export interface Policy {
     timeout_ms: number;
     provider_models?: Record<string, string>;
     repeats?: 1 | 3;
-    validated?: { provider: string; model: string; effort: string };
+    validated?: { provider: string; model: string; effort: string; timeout_ms?: number };
   };
 }
 
@@ -65,6 +65,7 @@ const policyValidator = new Ajv().compile({
             provider: { const: 'codex' },
             model: { const: 'gpt-6.2-sol' },
             effort: { const: 'low' },
+            timeout_ms: { const: 240000 },
           },
         },
         effort: { enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
