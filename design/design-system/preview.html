@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대본 판정 도구 · 디자인 시스템 미리보기</title>
+<!-- Pretendard: SIL OFL 1.1 공개 배포본 (쇼더스 자체 호스팅 파일 아님) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="../../packages/ui-tokens/shortus.css">
+<style>
+  body { margin: 0; }
+  .pv-shell { display: flex; min-height: 100dvh; }
+  .pv-main { flex: 1 1 0; min-width: 0; }
+  .pv-header { max-width: var(--su-page-cap); margin: 0 auto; padding: var(--su-page-header-pad); }
+  .pv-body { max-width: var(--su-page-cap); margin: 0 auto; padding: var(--su-page-pad); display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; }
+  .pv-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+  .pv-sw { border: 1px solid var(--su-line); border-radius: var(--su-radius-nested); overflow: hidden; background: var(--su-card); }
+  .pv-sw i { display: block; height: 52px; border-bottom: 1px solid var(--su-line); }
+  .pv-sw div { padding: 8px 10px; font-size: 12px; line-height: 1.45; }
+  .pv-sw b { display: block; font-weight: 600; }
+  .pv-sw code, .pv-mono { font-family: var(--su-font-mono); font-size: 11px; color: var(--su-ink-500); }
+  .pv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pv-type { display: grid; grid-template-columns: 180px 1fr; gap: 8px 16px; align-items: baseline; }
+  .pv-type code { font-family: var(--su-font-mono); font-size: 11px; color: var(--su-ink-500); }
+  .pv-box { width: 88px; height: 56px; background: var(--su-card); border: 1px solid var(--su-line); display: grid; place-items: center; font-size: 11px; color: var(--su-ink-500); }
+  .pv-cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .pv-h2 { margin: 8px 0 0; font: var(--su-type-subhead); }
+  .pv-frame { border: 1px solid var(--su-line); border-radius: var(--su-radius-lg); overflow: hidden; box-shadow: var(--su-shadow-modal); }
+  .pv-frame .su-sidebar { min-height: 0; position: static; }
+  .pv-ico { width: 18px; height: 18px; flex: none; }
+  .pv-brand { padding: 0 8px 22px; }
+  .pv-brand strong { display: block; color: #fff; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .pv-brand span { display: block; margin-top: 4px; font-size: 10px; font-weight: 700; color: var(--su-sidebar-dim); }
+  .pv-foot { margin-top: auto; font-size: 11px; color: var(--su-sidebar-muted); padding: 0 8px; line-height: 1.5; }
+  /* 견본 화면 */
+  .rs-content { flex: 1 1 0; min-width: 0; background: var(--su-bg); display: flex; flex-direction: column; }
+  .rs-inner { padding: 12px 40px 0; }
+  .rs-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--su-side-col); gap: 24px; align-items: start; padding: 20px 40px 32px; }
+  .rs-side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .rs-meta { margin: 8px 0 0; font-size: 14px; color: var(--su-ink-500); }
+  .rs-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--su-line); cursor: pointer; }
+  .rs-item:first-of-type { border-top: 0; }
+  .rs-item:hover .rs-name { text-decoration: underline; text-underline-offset: 3px; }
+  .rs-item[aria-expanded="true"] .rs-name { color: var(--su-ink); }
+  .rs-name { font: var(--su-type-body-strong); }
+  .rs-id { font-family: var(--su-font-mono); font-size: 11px; color: var(--su-ink-400); margin-right: 6px; }
+  .rs-reason { grid-column: 2 / 4; margin: 0; font-size: 13px; line-height: 1.55; color: var(--su-ink-500); }
+  .rs-ev { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .rs-src { font-size: 14px; line-height: var(--su-lh-doc); margin: 0; }
+  .rs-sec { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px dashed var(--su-line); }
+  .rs-sec:first-child { border-top: 0; padding-top: 0; }
+  .rs-sec p { margin: 0; font: var(--su-type-script); font-size: 15px; }
+  .rs-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--su-ink-500); }
+  .rs-legend .su-mark { cursor: default; }
+  .rs-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .rs-verdict-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .rs-kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+  .rs-kv dt { color: var(--su-ink-500); }
+  .rs-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .toast-demo { position: static; animation: none; max-width: 420px; }
+</style>
+</head>
+<body class="su-root">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- 일반 도형 아이콘 (lucide 형태 참고, 직접 작성) -->
+  <symbol id="i-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-fail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-na" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+</svg>
+
+<div class="pv-main">
+  <header class="pv-header">
+    <div class="su-eyebrow">디자인 시스템 미리보기</div>
+    <h1 class="su-h1">쇼더스 Studio 시각 언어 · 대시보드 토큰</h1>
+    <p class="su-sub">쇼더스 Studio 화면에서 뽑은 값과 패턴이에요. 판정 배지·근거 하이라이트는 가장 가까운 쇼더스 패턴에서 이어 만든 확장 규칙이에요.</p>
+  </header>
+
+  <main class="pv-body">
+    <div class="su-notice su-notice--warn" role="note">
+      <svg class="pv-ico" style="width:16px;height:16px;margin-top:2px"><use href="#i-warn"/></svg>
+      <div>이 화면은 <b>쇼더스 연동 대본 판정 도구(패스트뷰 AI Engineer 사전 과제 제출물)</b>의 미리보기입니다. 쇼더스 공식 화면이 아니며 로고·이미지·아이콘 파일은 쓰지 않았습니다.</div>
+    </div>
+
+    <!-- ───────── 1. 색 ───────── -->
+    <section class="su-card">
+      <h2 class="su-section-title">색</h2>
+      <p class="su-hint">출처: Studio <code class="pv-mono">:root</code> 계산값. 밝은 면이 기본이고, 어두운 면은 사이드바에만 써요.</p>
+      <span class="su-label" style="margin-top:8px">표면 · 텍스트</span>
+      <div class="pv-grid">
+        <div class="pv-sw"><i style="background:var(--su-bg)"></i><div><b>--su-bg</b><code>#f7f8fa</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-card)"></i><div><b>--su-card</b><code>#ffffff</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-fill-muted)"></i><div><b>--su-fill-muted</b><code>#eef0f4</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-line)"></i><div><b>--su-line</b><code>#e5e7eb</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-ink)"></i><div><b>--su-ink</b><code>#1a1a1a</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-ink-500)"></i><div><b>--su-ink-500</b><code>#5f6673</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-ink-400)"></i><div><b>--su-ink-400</b><code>#9ca3af</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-disabled)"></i><div><b>--su-disabled</b><code>#d1d5db</code></div></div>
+      </div>
+      <span class="su-label" style="margin-top:8px">강조 · 사이드바</span>
+      <div class="pv-grid">
+        <div class="pv-sw"><i style="background:var(--su-accent)"></i><div><b>--su-accent</b><code>#e8112d</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-accent-deep)"></i><div><b>--su-accent-deep</b><code>#c20e26</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-accent-tint)"></i><div><b>--su-accent-tint</b><code>#fce8eb</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-navy-900)"></i><div><b>--su-navy-900</b><code>#0f1117</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-navy-800)"></i><div><b>--su-navy-800</b><code>#16181f</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-sidebar-muted)"></i><div><b>--su-sidebar-muted</b><code>#9aa1ae</code></div></div>
+      </div>
+      <span class="su-label" style="margin-top:8px">상태</span>
+      <div class="pv-grid">
+        <div class="pv-sw"><i style="background:var(--su-success-bg)"></i><div><b>success</b><code>#e3f4e9 / #187534</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-warn-bg)"></i><div><b>warn</b><code>#fef3c7 / #92600a</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-fail-bg)"></i><div><b>fail</b><code>#e8112d / #ffffff</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-fail-ink)"></i><div><b>fail-ink</b><code>#a63d3d</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-neutral-bg)"></i><div><b>neutral</b><code>#eef0f4 / #5f6673</code></div></div>
+        <div class="pv-sw"><i style="background:var(--su-warn-line)"></i><div><b>warn-line</b><code>#f0dca3</code></div></div>
+      </div>
+    </section>
+
+    <!-- ───────── 2. 타이포 · 모서리 · 그림자 ───────── -->
+    <section class="pv-cols2">
+      <div class="su-card">
+        <h2 class="su-section-title">타이포 (Pretendard)</h2>
+        <div class="pv-type">
+          <code>hero 700 30 · -0.025em</code><span style="font:var(--su-type-hero);letter-spacing:var(--su-ls-hero)">대본과 나레이션</span>
+          <code>hero-sm 700 24</code><span style="font:var(--su-type-hero-sm);letter-spacing:var(--su-ls-hero)">라이브러리</span>
+          <code>subhead 700 18</code><span style="font:var(--su-type-subhead)">판정 결과</span>
+          <code>section 700 16</code><span style="font:var(--su-type-section-title)">게이트 항목</span>
+          <code>script 400 16 / 1.55</code><span style="font:var(--su-type-script)">다음 주 월요일부터 운영합니다.</span>
+          <code>body-strong 600 14</code><span style="font:var(--su-type-body-strong)">낭독 불필요물</span>
+          <code>body 400 14</code><span style="font:var(--su-type-body)">섹션마다 들어보고 고칠 수 있어요.</span>
+          <code>caps 500 12</code><span style="font:var(--su-type-caps);color:var(--su-ink-500)">대본 점검</span>
+          <code>hint 400 12</code><span class="su-hint">약 5크레딧 · 완성될 때 차감</span>
+        </div>
+      </div>
+      <div class="su-card">
+        <h2 class="su-section-title">모서리 · 그림자</h2>
+        <div class="pv-row">
+          <div class="pv-box" style="border-radius:var(--su-radius-sm)">6 sm</div>
+          <div class="pv-box" style="border-radius:var(--su-radius-nested)">10 nested</div>
+          <div class="pv-box" style="border-radius:var(--su-radius-control)">18 control</div>
+          <div class="pv-box" style="border-radius:var(--su-radius-lg)">24 card</div>
+          <div class="pv-box" style="border-radius:var(--su-radius-pill);width:120px">999 pill</div>
+        </div>
+        <div class="pv-row" style="margin-top:12px">
+          <div class="pv-box" style="border:0;border-radius:var(--su-radius-lg);box-shadow:var(--su-shadow-card);width:120px">shadow-card</div>
+          <div class="pv-box" style="border:0;border-radius:var(--su-radius-lg);box-shadow:var(--su-shadow-card-hover);width:120px">card-hover</div>
+          <div class="pv-box" style="border:0;border-radius:var(--su-radius-control);box-shadow:var(--su-shadow-modal);width:120px">shadow-modal</div>
+        </div>
+        <p class="su-hint" style="margin-top:8px">모션: 기본 0.15s cubic-bezier(.4,0,.2,1) · 토스트 0.16s ease-out (아래에서 8px) · 스켈레톤 1.2s 맥동</p>
+      </div>
+    </section>
+
+    <!-- ───────── 3. 컴포넌트 ───────── -->
+    <section class="su-card">
+      <h2 class="su-section-title">버튼</h2>
+      <div class="pv-row">
+        <button class="su-btn su-btn--primary su-btn--lg">판정 시작</button>
+        <button class="su-btn su-btn--primary">디자인 단계로</button>
+        <button class="su-btn">JSON 내려받기</button>
+        <button class="su-btn su-btn--pill"><svg class="pv-ico" style="width:16px;height:16px"><use href="#i-redo"/></svg>다시 판정</button>
+        <button class="su-btn su-btn--ghost">되돌리기</button>
+        <button class="su-btn su-btn--danger">판정 기록 삭제</button>
+        <button class="su-btn su-btn--dark su-btn--compact">한국어</button>
+        <button class="su-btn su-btn--tiny">첫 문장</button>
+      </div>
+      <div class="pv-row">
+        <button class="su-btn su-btn--primary" disabled>판정 시작</button>
+        <button class="su-btn" disabled>JSON 내려받기</button>
+        <button class="su-btn su-btn--primary" disabled aria-busy="true"><span class="su-spinner"></span>판정하는 중</button>
+        <a class="su-link" href="#">판정 기준 보기</a>
+      </div>
+    </section>
+
+    <section class="pv-cols2">
+      <div class="su-card">
+        <h2 class="su-section-title">입력</h2>
+        <label class="su-label" for="pv-id">쇼더스 대본 ID</label>
+        <input id="pv-id" class="su-input" placeholder="대본 ID를 붙여넣으세요">
+        <label class="su-label" for="pv-src" style="margin-top:8px">원문</label>
+        <textarea id="pv-src" class="su-textarea" placeholder="기사·블로그 본문을 붙여넣으세요"></textarea>
+        <p class="su-hint">최대 20,000자 · 원문이 없으면 원문 대조 항목은 미측정으로 표시돼요.</p>
+        <textarea class="su-textarea" aria-invalid="true" style="min-height:60px">{ "sections": [ </textarea>
+        <p class="su-inline-note"><svg style="width:14px;height:14px;flex:none;margin-top:2px"><use href="#i-warn"/></svg>대본 JSON을 읽을 수 없어요. 괄호와 쉼표를 확인해 주세요.</p>
+      </div>
+      <div class="su-card">
+        <h2 class="su-section-title">배지 · 칩</h2>
+        <div class="pv-row">
+          <span class="su-badge">대기</span>
+          <span class="su-badge su-badge--success">완성</span>
+          <span class="su-badge su-badge--warn">확인 필요</span>
+          <span class="su-badge su-badge--fail">실패</span>
+          <span class="su-badge su-badge--accent">추천</span>
+          <span class="su-badge su-badge--outline">진단</span>
+          <span class="su-badge su-badge--fail-soft">위반(진단)</span>
+        </div>
+        <span class="su-label" style="margin-top:6px">판정 배지 [확장]</span>
+        <div class="pv-row">
+          <span class="su-verdict" data-verdict="PASS"><svg style="width:16px;height:16px"><use href="#i-ok"/></svg>PASS</span>
+          <span class="su-verdict" data-verdict="REVIEW"><svg style="width:16px;height:16px"><use href="#i-warn"/></svg>REVIEW</span>
+          <span class="su-verdict" data-verdict="REVISE"><svg style="width:16px;height:16px"><use href="#i-fail"/></svg>REVISE</span>
+        </div>
+        <span class="su-label" style="margin-top:6px">대본 역할</span>
+        <div class="pv-row">
+          <span class="su-role su-role--hook">훅</span><span class="su-role su-role--point">포인트</span><span class="su-role su-role--quote">인용</span><span class="su-role su-role--stat">수치</span><span class="su-role su-role--cta">행동 유도</span>
+        </div>
+        <span class="su-label" style="margin-top:6px">필터 칩</span>
+        <div class="pv-row">
+          <button class="su-chip is-active" aria-pressed="true">전체</button><button class="su-chip" aria-pressed="false">REVISE</button><button class="su-chip" aria-pressed="false">REVIEW</button><button class="su-chip" aria-pressed="false">PASS</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="su-card">
+      <h2 class="su-section-title">단계 표시 · 탭</h2>
+      <nav class="su-stepper" aria-label="작업 단계">
+        <div class="su-step" data-state="done"><span class="su-step-label"><span class="su-step-dot"><svg style="width:12px;height:12px"><use href="#i-check"/></svg></span>입력</span><span class="su-step-line"></span></div>
+        <div class="su-step" data-state="done"><span class="su-step-label"><span class="su-step-dot"><svg style="width:12px;height:12px"><use href="#i-check"/></svg></span>대본 수집</span><span class="su-step-line"></span></div>
+        <div class="su-step" data-state="current"><span class="su-step-label" aria-current="step"><span class="su-step-dot">3</span>판정</span><span class="su-step-line"></span></div>
+        <div class="su-step"><span class="su-step-label"><span class="su-step-dot">4</span>결과</span></div>
+      </nav>
+      <div class="pv-row" style="margin-top:8px;gap:24px">
+        <div class="su-seg" role="tablist"><button class="su-seg-tab" role="tab" aria-selected="true">항목별</button><button class="su-seg-tab" role="tab" aria-selected="false">원문 대조</button><button class="su-seg-tab" role="tab" aria-selected="false">원본 JSON</button></div>
+        <div class="su-tabs" role="tablist" style="flex:1"><button class="su-tab" role="tab" aria-selected="true">게이트</button><button class="su-tab" role="tab" aria-selected="false">진단</button><button class="su-tab" role="tab" aria-selected="false">호출 기록</button></div>
+      </div>
+    </section>
+
+    <section class="pv-cols2">
+      <div class="su-card">
+        <h2 class="su-section-title">알림 · 토스트</h2>
+        <div class="su-notice su-notice--success"><svg class="pv-ico" style="width:16px;height:16px;margin-top:2px"><use href="#i-ok"/></svg><span>판정을 마쳤어요. 게이트 항목을 모두 통과했어요.</span></div>
+        <div class="su-notice su-notice--warn"><svg class="pv-ico" style="width:16px;height:16px;margin-top:2px"><use href="#i-warn"/></svg><span>원문이 길어 앞부분 12,000자만 대조했어요. 뒷부분 근거는 직접 확인해 주세요.</span></div>
+        <div class="su-notice su-notice--fail"><svg class="pv-ico" style="width:16px;height:16px;margin-top:2px"><use href="#i-fail"/></svg><span>쇼더스 하루 생성 한도를 다 썼어요. 내일 다시 시도하거나 대본 ID로 판정해 주세요.</span></div>
+        <div class="su-toast toast-demo" role="status"><b style="font-size:14px">판정 기록을 저장했어요</b><span class="su-hint">11. 30. 오후 3:12 · REVISE</span></div>
+      </div>
+      <div class="su-card">
+        <h2 class="su-section-title">로딩 · 빈 상태</h2>
+        <div style="display:flex;gap:12px;align-items:center"><span class="su-status" data-tone="busy">대본 수집 중</span><span class="su-status" data-tone="ok">완료</span><span class="su-status" data-tone="warn">확인 필요</span><span class="su-status" data-tone="fail">실패</span></div>
+        <div class="su-progress" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><span style="width:62%"></span></div>
+        <div style="display:grid;gap:8px"><div class="su-skeleton" style="height:14px;width:70%"></div><div class="su-skeleton" style="height:14px;width:90%"></div><div class="su-skeleton" style="height:14px;width:55%"></div></div>
+        <div class="su-empty"><svg style="width:28px;height:28px;color:var(--su-ink-400)"><use href="#i-doc"/></svg><div><b style="color:var(--su-ink);font-size:16px">아직 판정한 대본이 없어요</b><p class="su-hint" style="margin-top:4px">원문이나 쇼더스 대본 ID를 넣고 판정을 시작해 보세요.</p></div><button class="su-btn su-btn--primary su-btn--lg"><svg style="width:16px;height:16px"><use href="#i-plus"/></svg>새 판정</button></div>
+      </div>
+    </section>
+
+    <section class="su-card">
+      <h2 class="su-section-title">근거 하이라이트 [확장]</h2>
+      <p class="su-hint">대본 검수 화면의 '근거 없는 수치' 표시(경고 배경 + 점선 밑줄)를 위반·미확정·근거 일치 세 가지로 나눴어요. 항목 행을 누르면 해당 구간이 진하게 바뀌어요.</p>
+      <p class="rs-src">1인당 하루 <mark class="su-mark" data-kind="violation">5권까지</mark> 바꿔 갈 수 있고, <mark class="su-mark">예상 밖의 공간</mark>이에요. 평일 <mark class="su-mark" data-kind="grounded">오전 9시부터</mark> 열어요. <mark class="su-mark" data-open="true">선택된 미확정 구간</mark></p>
+    </section>
+
+    <!-- ───────── 4. 판정 결과 견본 ───────── -->
+    <h2 class="pv-h2">판정 결과 화면 견본</h2>
+    <p class="su-hint" style="margin-top:-16px">가상의 원문·대본으로 만든 견본이에요. 항목명은 판정 계약(check-contract.ts)의 검사명을 그대로 썼어요.</p>
+
+    <div class="pv-frame" style="display:flex">
+      <aside class="su-sidebar">
+        <div class="pv-brand"><strong>대본 판정</strong><span>쇼더스 연동 판정 도구 · 과제 제출물</span></div>
+        <nav class="su-nav">
+          <a class="su-nav-row" href="#"><svg class="pv-ico"><use href="#i-plus"/></svg>새 판정</a>
+          <a class="su-nav-row" href="#" aria-current="page"><svg class="pv-ico"><use href="#i-list"/></svg>판정 기록</a>
+          <a class="su-nav-row" href="#"><svg class="pv-ico"><use href="#i-doc"/></svg>판정 기준</a>
+        </nav>
+        <div class="su-sidebar-sep pv-foot">패스트뷰 AI Engineer<br>사전 과제 제출물<br>쇼더스 공식 화면 아님</div>
+      </aside>
+
+      <div class="rs-content">
+        <div class="rs-inner">
+          <nav class="su-stepper" aria-label="작업 단계">
+            <div class="su-step" data-state="done"><span class="su-step-label"><span class="su-step-dot"><svg style="width:12px;height:12px"><use href="#i-check"/></svg></span>입력</span><span class="su-step-line"></span></div>
+            <div class="su-step" data-state="done"><span class="su-step-label"><span class="su-step-dot"><svg style="width:12px;height:12px"><use href="#i-check"/></svg></span>대본 수집</span><span class="su-step-line"></span></div>
+            <div class="su-step" data-state="done"><span class="su-step-label"><span class="su-step-dot"><svg style="width:12px;height:12px"><use href="#i-check"/></svg></span>판정</span><span class="su-step-line"></span></div>
+            <div class="su-step" data-state="current"><span class="su-step-label" aria-current="step"><span class="su-step-dot">4</span>결과</span></div>
+          </nav>
+          <div style="margin-top:20px" class="su-eyebrow">4단계 · 판정 결과</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
+            <span class="su-verdict su-verdict--lg" data-verdict="REVISE"><svg style="width:18px;height:18px"><use href="#i-fail"/></svg>REVISE</span>
+            <h1 class="su-h1" style="margin:0;font:var(--su-type-hero-sm);letter-spacing:var(--su-ls-hero)">해솔도서관, 반납함 옆에 도서 교환대 운영</h1>
+          </div>
+          <p class="rs-meta su-num">섹션 4 · 약 24.1초 · 원문 대조 · 11. 30. 오후 3:12</p>
+        </div>
+
+        <div class="rs-body">
+          <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+            <div class="su-card">
+              <div class="rs-group-head"><h2 class="su-section-title">게이트 항목</h2><span class="su-hint">결정에 반영돼요</span></div>
+              <div role="list">
+                <div class="rs-item" role="listitem" tabindex="0" data-marks="c4" aria-expanded="true">
+                  <svg style="width:18px;height:18px;color:var(--su-accent);margin-top:1px"><use href="#i-fail"/></svg>
+                  <span class="rs-name"><span class="rs-id">C4</span>낭독 불필요물</span>
+                  <span class="su-badge su-badge--fail">위반</span>
+                  <p class="rs-reason">섹션 3에 괄호 안 주소가 있어요. 나레이션으로 읽으면 어색하니 빼거나 자막으로 옮겨 주세요.</p>
+                </div>
+                <div class="rs-item" role="listitem" tabindex="0">
+                  <svg style="width:18px;height:18px;color:var(--su-success-text);margin-top:1px"><use href="#i-ok"/></svg>
+                  <span class="rs-name"><span class="rs-id">C1</span>구조</span>
+                  <span class="su-badge su-badge--success">통과</span>
+                  <p class="rs-reason">섹션 4개 · 모든 섹션 5~300자 · 첫 섹션이 훅</p>
+                </div>
+                <div class="rs-item" role="listitem" tabindex="0">
+                  <svg style="width:18px;height:18px;color:var(--su-success-text);margin-top:1px"><use href="#i-ok"/></svg>
+                  <span class="rs-name"><span class="rs-id">C2</span>변환 모드 준수</span>
+                  <span class="su-badge su-badge--success">통과</span>
+                  <p class="rs-reason">AI 재작성 모드 · 원문 문장 그대로 옮긴 비율 18%</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="su-card">
+              <div class="rs-group-head"><h2 class="su-section-title">진단 항목</h2><span class="su-hint">표시만 하고 결정에는 반영하지 않아요</span></div>
+              <div role="list">
+                <div class="rs-item" role="listitem" tabindex="0" data-marks="l2">
+                  <svg style="width:18px;height:18px;color:var(--su-fail-ink);margin-top:1px"><use href="#i-fail"/></svg>
+                  <span class="rs-name"><span class="rs-id">L2</span>수치·대상·검산</span>
+                  <span style="display:flex;gap:6px"><span class="su-badge su-badge--outline">진단</span><span class="su-badge su-badge--fail-soft">위반</span></span>
+                  <p class="rs-reason">대본은 '하루 5권', 원문은 '하루 3권'이에요.</p>
+                </div>
+                <div class="rs-item" role="listitem" tabindex="0" data-marks="l1">
+                  <svg style="width:18px;height:18px;color:var(--su-warn-text);margin-top:1px"><use href="#i-warn"/></svg>
+                  <span class="rs-name"><span class="rs-id">L1</span>주장 근거</span>
+                  <span style="display:flex;gap:6px"><span class="su-badge su-badge--outline">진단</span><span class="su-badge su-badge--warn">미확정</span></span>
+                  <p class="rs-reason">'예상 밖의 공간'은 원문에 직접 근거가 없어요. 표현 과장인지 확인해 주세요.</p>
+                </div>
+                <div class="rs-item" role="listitem" tabindex="0">
+                  <svg style="width:18px;height:18px;color:var(--su-ink-400);margin-top:1px"><use href="#i-na"/></svg>
+                  <span class="rs-name"><span class="rs-id">L4</span>명시적 약속 이행</span>
+                  <span style="display:flex;gap:6px"><span class="su-badge su-badge--outline">진단</span><span class="su-badge">해당 없음</span></span>
+                  <p class="rs-reason">'세 가지' 같은 열거 약속이 없는 대본이에요.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="su-card">
+              <div class="rs-group-head"><h2 class="su-section-title">원문과 대본</h2>
+                <div class="rs-legend"><span><mark class="su-mark" data-kind="violation">위반</mark></span><span><mark class="su-mark">미확정</mark></span><span><mark class="su-mark" data-kind="grounded">근거 일치</mark></span></div>
+              </div>
+              <div class="rs-ev">
+                <div class="su-box" style="padding:14px 16px">
+                  <span class="su-label">원문</span>
+                  <p class="rs-src">가상의 해솔도서관은 12월 1일(월)부터 반납함 옆에 도서 교환대를 운영한다. 교환대는 평일 <mark class="su-mark" data-kind="grounded" data-m="g">오전 9시부터</mark> 오후 6시까지 열며, 1인당 <mark class="su-mark" data-kind="violation" data-m="l2">하루 3권까지</mark> 교환할 수 있다. 훼손된 책은 받지 않으며 어린이책과 소설을 우선 비치한다.</p>
+                </div>
+                <div class="su-box" style="padding:14px 16px">
+                  <span class="su-label">대본</span>
+                  <div class="rs-sec"><span class="su-role su-role--hook">훅</span><p>해솔도서관이 반납함 옆에 <mark class="su-mark" data-m="l1">예상 밖의 공간</mark>을 만들어요.</p></div>
+                  <div class="rs-sec"><span class="su-role su-role--point">포인트</span><p>다음 주 월요일부터 다 읽은 책을 두고 다른 책을 골라 가는 교환대를 운영합니다.</p></div>
+                  <div class="rs-sec"><span class="su-role su-role--point">포인트</span><p>1인당 <mark class="su-mark" data-kind="violation" data-m="l2">하루 5권까지</mark> 바꿔 갈 수 있고 평일 <mark class="su-mark" data-kind="grounded" data-m="g">오전 9시부터</mark> 열어요<mark class="su-mark" data-kind="violation" data-m="c4" data-open="true">(자세한 내용은 haesol.example)</mark>.</p></div>
+                  <div class="rs-sec"><span class="su-role su-role--cta">행동 유도</span><p>안 읽는 책 한 권 챙겨서 들러 보세요.</p></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="rs-side">
+            <div class="su-card">
+              <div class="rs-verdict-head"><span class="su-label" style="margin:0">판정</span><span class="su-num" style="font-size:12px;font-weight:600;color:var(--su-accent)">게이트 2/3 통과</span></div>
+              <div class="su-meter" aria-hidden="true"><span data-tone="ok"></span><span data-tone="ok"></span><span data-tone="fail"></span></div>
+              <span class="su-verdict su-verdict--lg" data-verdict="REVISE" style="align-self:flex-start">REVISE · 수정 필요</span>
+              <p class="su-hint">게이트 항목 하나라도 위반이면 다른 항목이 좋아도 REVISE예요.</p>
+              <ul class="su-checks">
+                <li class="su-check"><svg style="width:15px;height:15px;color:var(--su-success-text);margin-top:2px;flex:none"><use href="#i-ok"/></svg>구조</li>
+                <li class="su-check"><svg style="width:15px;height:15px;color:var(--su-success-text);margin-top:2px;flex:none"><use href="#i-ok"/></svg>변환 모드 준수</li>
+                <li class="su-check"><svg style="width:15px;height:15px;color:var(--su-accent);margin-top:2px;flex:none"><use href="#i-fail"/></svg>낭독 불필요물</li>
+              </ul>
+            </div>
+            <div class="su-card">
+              <span class="su-label" style="margin:0">판정 정보</span>
+              <dl class="rs-kv">
+                <dt>입력</dt><dd>원문</dd>
+                <dt>쇼더스 대본</dt><dd class="pv-mono">scr_7f3a…</dd>
+                <dt>판정 시간</dt><dd>38.2초</dd>
+                <dt>정책</dt><dd class="pv-mono">policy 1.2 · 9c1e</dd>
+              </dl>
+            </div>
+          </aside>
+        </div>
+
+        <div class="su-fab-bar" style="position:static;padding:12px 40px">
+          <span class="su-hint" style="margin-right:auto">판정은 저장돼요. 대본을 고친 뒤 다시 판정할 수 있어요.</span>
+          <button class="su-btn"><svg style="width:16px;height:16px"><use href="#i-down"/></svg>JSON 내려받기</button>
+          <button class="su-btn su-btn--primary su-btn--lg">다시 판정</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  // 항목 행을 누르면 해당 근거 구간을 강조한다 (data-open)
+  const items = document.querySelectorAll('.rs-item[data-marks]');
+  const marks = document.querySelectorAll('.rs-ev .su-mark[data-m]');
+  function open(key, row) {
+    items.forEach(r => r.setAttribute('aria-expanded', r === row ? 'true' : 'false'));
+    marks.forEach(m => m.toggleAttribute('data-open', m.dataset.m === key));
+    marks.forEach(m => { if (m.dataset.m === key) m.setAttribute('data-open', 'true'); });
+  }
+  items.forEach(row => {
+    const go = () => open(row.dataset.marks, row);
+    row.addEventListener('click', go);
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+</script>
+</body>
+</html>

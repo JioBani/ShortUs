@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판정 서비스 모듈 설계</title>
+<style>
+@font-face{font-family:"CalmPretendard";font-weight:400;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Regular.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:500;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Medium.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:600;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-SemiBold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:700;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Bold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")}
+
+/* calm_ui lib/src/foundation 토큰 */
+:root{
+  --page:#F2F4F6; --surface:#FFFFFF; --surface-subtle:#F9FAFB; --fill:#F2F4F6; --fill-hover:#E5E8EB; --divider:#F2F4F6;
+  --text-strong:#191F28; --text-primary:#333D4B; --text-secondary:#6B7684; --text-tertiary:#8B95A1; --text-disabled:#B0B8C1; --icon-muted:#D1D6DB; --on-accent:#FFFFFF;
+  --accent:#3182F6; --accent-pressed:#1B64DA; --accent-subtle:#E8F3FF; --accent-muted:#B8D6FC;
+  --danger:#F04452; --danger-pressed:#D22030; --danger-subtle:#FFEEF0;
+  --scrim:rgba(0,0,0,.4); --shadow-menu:rgba(0,0,0,.25);
+  --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px; --page-x:40px; --page-y:28px; --card-gap:16px; --card-padding:28px;
+  --r-sm:6px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-card:22px; --r-dialog:24px;
+  --font:"CalmPretendard","Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--page-y)}
+body{margin:0;background:var(--page);color:var(--text-primary);font:500 15px/1.7 var(--font);letter-spacing:-.1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--xl);max-width:1600px;margin:0 auto;padding:var(--page-y) var(--page-x)}
+nav.toc{position:sticky;top:var(--page-y);align-self:start;max-height:calc(100vh - 2 * var(--page-y));overflow:auto;background:var(--surface);border-radius:var(--r-card);padding:var(--lg) var(--md)}
+nav.toc .toc-title{font-size:12px;color:var(--text-tertiary);padding:0 var(--md) var(--sm)}
+nav.toc a{display:block;text-decoration:none;border-radius:var(--r-md);padding:3px var(--md);line-height:1.45;transition:background .14s,color .14s,transform .11s}
+nav.toc a.l2{font-size:14px;font-weight:600;color:var(--text-primary);margin-top:2px}
+nav.toc a.l3{font-size:13px;font-weight:500;color:var(--text-tertiary);padding-left:26px}
+nav.toc a:hover{background:var(--surface-subtle);color:var(--text-strong)}
+nav.toc a:active{transform:scale(.97)}
+nav.toc a.active{background:var(--accent-subtle);color:var(--accent-pressed);font-weight:700}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--card-gap)}
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--card-padding) 32px}
+h1{font-size:26px;line-height:1.35;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--md)}
+h2{font-size:20px;line-height:1.4;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--lg)}
+h3{font-size:17px;line-height:1.45;font-weight:700;color:var(--text-strong);letter-spacing:-.3px;margin:0 0 var(--md)}
+h2 .badge,h3 .badge{position:relative;top:-2px}
+.sub{margin-top:var(--xxl);padding-top:var(--xl);border-top:1px solid var(--divider)}
+h2 + .sub{margin-top:0;padding-top:0;border-top:0}
+p{margin:0 0 var(--lg)}
+.card > :last-child,.sub > :last-child{margin-bottom:0}
+.hero p{color:var(--text-secondary);font-size:14px;margin-bottom:var(--sm)}
+ul,ol{margin:0 0 var(--lg);padding-left:20px}
+li{margin:var(--sm) 0}
+li::marker{color:var(--text-tertiary)}
+strong{font-weight:700;color:var(--text-strong)}
+a.ref{color:var(--accent-pressed);text-decoration:none;font-weight:600}
+a.ref:hover{text-decoration:underline}
+a.ref > code{color:var(--accent-pressed)}
+code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+:not(pre) > code{background:var(--fill);border-radius:var(--r-sm);padding:1px 4px;color:var(--text-primary);overflow-wrap:anywhere;word-break:break-word;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+:not(pre) > code.ko{font-family:var(--font);font-size:.93em;word-break:keep-all;overflow-wrap:normal}
+:not(pre) > code.nw{white-space:nowrap}
+
+/* 배지 (CalmTag). 색과 함께 글자·기호를 둔다 */
+.badge{display:inline-block;font-family:var(--font);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.1px;border-radius:var(--r-sm);padding:1px 7px;white-space:nowrap;vertical-align:1px;background:var(--fill);color:var(--text-secondary)}
+.badge.fixed{background:var(--fill-hover);color:var(--text-primary)}
+.badge.fixed::before{content:"✓ "}
+.badge.proposed{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.proposed::before{content:"◇ "}
+.badge.pass{background:var(--fill-hover);color:var(--text-primary)}
+.badge.pass::before{content:"✓ "}
+.badge.revise{background:var(--danger);color:var(--on-accent)}
+.badge.revise::before{content:"✕ "}
+.badge.review{background:var(--danger-subtle);color:var(--danger-pressed)}
+.badge.review::before{content:"? "}
+.badge.issue{background:var(--fill);color:var(--text-primary)}
+.badge.doing{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.doing::before{content:"● "}
+.badge.waiting{background:var(--fill-hover);color:var(--text-secondary)}
+.badge.waiting::before{content:"○ "}
+.badge.done::before{content:"✓ "}
+.badge.prov.code{background:var(--text-secondary);color:var(--on-accent)}
+.badge.prov.model{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.prov.unmeasured{background:var(--surface);color:var(--text-secondary);outline:1px dashed var(--text-disabled);outline-offset:-1px}
+.marks .badge + .vh + .badge{margin-left:var(--xs)}
+.vh{font-size:0}
+.marks{margin:0 2px}
+
+/* 표 */
+.table-wrap{overflow-x:auto;margin:0 0 var(--lg);background:var(--surface-subtle);border-radius:var(--r-xl);padding:var(--xs) var(--sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--text-tertiary);padding:var(--md);border-bottom:1px solid var(--fill-hover);white-space:nowrap}
+td{padding:var(--md);vertical-align:top;border-bottom:1px solid var(--fill-hover)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--surface)}
+td:first-child{font-weight:600;color:var(--text-strong);min-width:104px}
+td:first-child code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+td.short{white-space:nowrap}
+table.prose td:first-child{font-weight:500;color:var(--text-primary)}
+table.issues td:first-child{min-width:0;width:1%;white-space:nowrap}
+table.issues th:first-child{width:1%}
+table.issues td:nth-child(2){font-weight:600;color:var(--text-strong);width:22%}
+table.issues td:nth-child(3){color:var(--text-secondary);width:37%}
+table.num td:first-child,table.num th:first-child{width:1%;min-width:0;white-space:nowrap}
+table.matrix{font-size:13.5px}
+table.matrix th,table.matrix td{padding:var(--md) var(--sm)}
+table.matrix td:first-child{min-width:0;white-space:nowrap}
+/* 이어지는 표들의 열 위치를 맞춘다 */
+table.schema{table-layout:fixed}
+table.schema th:nth-child(1){width:208px}
+table.schema th:nth-child(2){width:176px}
+table.schema th:nth-child(3){width:28%}
+table.codes th:first-child{width:280px}
+/* 표 이름 줄: 앞 표와는 띄우고 자기 표에는 붙인다 */
+p.tname{margin:var(--xxl) 0 var(--sm);color:var(--text-secondary);font-size:14px}
+p.tname > code:first-child{background:none;padding:0;font-size:15px;font-weight:700;color:var(--text-strong)}
+h3 + p.tname{margin-top:0}
+
+/* 코드 */
+.code{background:var(--surface-subtle);border-radius:var(--r-xl);margin:0 0 var(--lg);overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sm);padding:var(--sm) var(--sm) 0 var(--lg);font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.code pre{margin:0;padding:var(--sm) var(--lg) var(--lg);overflow-x:auto}
+.code code{font-size:13px;line-height:1.75;color:var(--text-primary);word-break:normal;overflow-wrap:normal;white-space:pre}
+.code .badge{font-family:var(--mono);vertical-align:0;line-height:1.4;padding:0 6px}
+.code .q{opacity:.65}
+.t-com{color:var(--text-secondary);font-family:var(--font);letter-spacing:0}
+.t-kw{color:var(--text-strong);font-weight:700}
+.t-str{color:var(--accent-pressed)}
+.t-num,.t-key{color:var(--text-strong);font-weight:600}
+button.soft{font:600 12.5px/1 var(--font);color:var(--text-primary);background:var(--fill);border:0;border-radius:var(--r-md);height:34px;padding:0 var(--md);cursor:pointer;transition:background .14s,transform .11s}
+button.soft:hover{background:var(--fill-hover)}
+button.soft:active{transform:scale(.97)}
+
+/* 다이어그램 */
+.diagram{margin:0 0 var(--xl);padding-top:var(--xs);background:var(--surface);border-radius:var(--r-xl)}
+.diagram-head{display:flex;justify-content:flex-end;margin-bottom:var(--sm)}
+.canvas{overflow-x:auto;text-align:center;color:var(--text-tertiary);font-size:13px}
+.canvas svg{height:auto;display:block;margin:0 auto}
+.diagram.sequence .canvas svg{min-width:880px}
+.canvas.failed{color:var(--danger-pressed);background:var(--danger-subtle);border-radius:var(--r-xl);padding:var(--lg);text-align:left;white-space:pre-wrap}
+dialog{border:0;border-radius:var(--r-dialog);padding:var(--lg);width:96vw;max-width:96vw;height:92vh;background:var(--surface);box-shadow:0 12px 40px var(--shadow-menu)}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{display:flex;flex-direction:column;gap:var(--md)}
+dialog .bar{display:flex;justify-content:flex-end;gap:var(--sm)}
+dialog .stage{flex:1;overflow:auto;outline:0}
+dialog .stage svg{display:block;margin:0 auto;max-width:none!important;height:auto}
+
+@media (max-width:1200px){
+  .layout{display:flex;flex-direction:column;gap:var(--card-gap);padding:var(--lg)}
+  main{display:contents}
+  header.hero{order:-2}
+  nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:3 200px;column-gap:var(--lg)}
+  nav.toc .toc-title{column-span:all}
+  nav.toc .toc-group{break-inside:avoid}
+}
+/* 넓은 문서: 폭과 상관없이 목차를 위에 */
+body.wide .layout{display:flex;flex-direction:column;gap:var(--card-gap)}
+body.wide main{display:contents}
+body.wide header.hero{order:-2}
+body.wide nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:4 200px;column-gap:var(--lg)}
+body.wide nav.toc .toc-title{column-span:all}
+body.wide nav.toc .toc-group{break-inside:avoid}
+@media (max-width:860px){
+  .card{padding:var(--xl) var(--lg)}
+  table{min-width:640px}
+  table.schema{min-width:720px}
+  table.schema th:nth-child(1){width:190px}
+  table.schema th:nth-child(2){width:146px}
+  table.schema th:nth-child(3){width:24%}
+}
+@media print{nav.toc,.diagram-head,.copy{display:none}.layout{display:block;padding:0}.card{padding:var(--lg) 0}}
+/* React 다이어그램: 흰 바탕, 연한 파랑 클러스터, 회색 직각 선. 색은 Calm 토큰만 쓴다 */
+.canvas.react{overflow:visible;text-align:left;color:inherit;font-size:inherit}
+.dg-scroll{overflow-x:auto}
+.dg-sizer{margin:0 auto;overflow:hidden}
+.dg-canvas{position:relative;transform-origin:0 0;line-height:18px}
+.dg-cluster{position:absolute;border-radius:var(--r-lg);border:1px solid var(--accent-muted);background:var(--accent-subtle)}
+.dg-cluster.white{background:var(--surface)}
+.dg-cluster.dashed{background:transparent;border-style:dashed;border-color:var(--text-disabled)}
+.dg-cluster-head{position:absolute;left:var(--md);top:var(--sm);display:flex;align-items:center;gap:6px}
+.dg-chip{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:600;color:var(--text-secondary);background:var(--surface);border-radius:var(--r-sm);padding:0 6px;white-space:nowrap}
+.dg-chip:hover{color:var(--accent-pressed)}
+.dg-cluster-head.stacked{flex-direction:column;align-items:flex-start;gap:2px}
+.dg-cluster-title{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap}
+.dg-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dg-line{fill:none;stroke:var(--text-tertiary);stroke-width:1.25;transition:opacity .14s,stroke .14s}
+.dg-line.dotted{stroke-dasharray:5 4}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-line.dim{opacity:.2}
+.dg-head path{fill:var(--text-tertiary)}
+.dg-head.on path,.dg-head.strong path{fill:var(--accent)}
+.dg-line.strong{stroke:var(--accent);stroke-width:2.25}
+.dg-node{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:var(--r-lg);transition:opacity .14s,background .14s,box-shadow .14s,scale .11s}
+.dg-icons{display:flex;gap:10px;margin-bottom:6px}
+.dg-icon{display:block;object-fit:contain}
+.dg-title{font-size:13.5px;font-weight:600;color:var(--text-strong);white-space:nowrap}
+.dg-sub{font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+.dg-node.plain{justify-content:center;background:var(--surface);border:1px solid var(--accent-muted)}
+.dg-node.block{justify-content:center;gap:var(--xs);padding:var(--md);background:var(--accent-subtle);border:1px solid var(--accent-muted);border-radius:var(--r-xl)}
+.dg-node.block .dg-title{font-size:18px;line-height:26px}
+.dg-node.block .dg-sub{font-size:13px;line-height:20px}
+.dg-node.block .dg-icons{margin-bottom:var(--sm)}
+.dg-node.cylinder{justify-content:center;padding-top:16px}
+.dg-cylinder{position:absolute;inset:0;overflow:visible}
+.dg-cylinder path,.dg-cylinder ellipse{fill:var(--surface);stroke:var(--accent-muted);stroke-width:1.5}
+.dg-node.cylinder .dg-title{position:relative}
+.dg-node.cylinder.on{box-shadow:none}
+.dg-node.cylinder.on path,.dg-node.cylinder.on ellipse{stroke:var(--accent);stroke-width:2}
+.dg-node.optional{border:1.5px dashed var(--text-tertiary)}
+.dg-node.on{box-shadow:0 0 0 2px var(--accent)}
+.dg-node.dim{opacity:.35}
+.dg-label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:max-content;background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:500;color:var(--text-secondary);text-align:center;transition:opacity .14s,color .14s}
+.dg-label.on{color:var(--accent-pressed);font-weight:700}
+.dg-label.dim{opacity:.25}
+/* 번호 흐름: 번호 배지 + 설명을 가로로 */
+.dg-label.numbered{flex-direction:row;gap:6px;text-align:left;font-size:12.5px;color:var(--text-primary);padding:3px var(--sm) 3px 4px;border-radius:var(--r-lg)}
+.dg-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12.5px;font-weight:700}
+.dg-rows{display:flex;flex-direction:column}
+.dg-label.side-left{transform:translate(-100%,-50%)}
+.dg-label.side-right{transform:translate(0,-50%)}
+/* 핵심 흐름은 진하게, 보조 경로는 한 단계 약하게(회색 점선 + 라벨 글자) */
+.dg-line.core{stroke:var(--text-secondary);stroke-width:1.75}
+.dg-line.weak{stroke:var(--text-disabled)}
+.dg-head.core path{fill:var(--text-secondary)}
+.dg-head.weak path{fill:var(--text-disabled)}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-label.weak{color:var(--text-secondary);font-weight:500}
+.dg-node.weak{justify-content:center;border:1.5px dashed var(--icon-muted);background:var(--surface-subtle)}
+.dg-node.weak .dg-icon{opacity:.4}
+.dg-node.weak .dg-title{color:var(--text-secondary)}
+/* 꼭 보여야 하는 조건 */
+.dg-label.key{gap:3px;font-size:12.5px;color:var(--text-primary);padding:var(--xs) var(--sm)}
+.dg-pill{background:var(--accent);color:var(--on-accent);border-radius:var(--r-sm);padding:1px var(--sm);font-size:13px;font-weight:700}
+.dg-canvas .jump{cursor:pointer}
+.dg-node.jump:active{scale:.98}
+.dg-cluster-title.jump:hover{color:var(--accent-pressed)}
+.dg-legend{display:flex;justify-content:center;gap:var(--lg);padding-top:var(--lg);font-size:12px;color:var(--text-secondary)}
+.dg-legend span{display:inline-flex;align-items:center;gap:6px}
+.dg-swatch{width:22px;height:14px;border-radius:5px;background:var(--surface);border:1.5px solid var(--accent-muted)}
+.dg-legend + .dg-caption{padding-top:var(--sm)}
+.dg-caption{padding-top:var(--lg);text-align:center;font-size:14px;font-weight:600;color:var(--text-primary)}
+tbody tr.flash,tbody tr.flash:hover{animation:flash 2.2s ease}
+@keyframes flash{0%,60%{background:var(--accent-subtle)}100%{background:transparent}}
+/* ERD: 테이블 카드(연한 강조색 머리 + 줄무늬), 직각 선 + crow's foot */
+.erd-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--md);padding-bottom:var(--md)}
+.erd-legend{display:flex;flex-wrap:wrap;gap:var(--xs) var(--lg);font-size:12px;color:var(--text-secondary)}
+.erd-legend span{display:inline-flex;align-items:center;gap:6px}
+.erd-legend .erd-key{width:24px}
+.erd-bar .soft{flex:none}
+.erd-hint{font-size:12px;color:var(--text-tertiary);padding-bottom:var(--sm)}
+.erd-table{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;line-height:18px;transition:opacity .14s,box-shadow .14s}
+.erd-head{box-sizing:border-box;height:40px;display:flex;align-items:center;gap:var(--sm);padding:0 var(--md);background:var(--accent-muted);color:var(--text-strong);white-space:nowrap}
+.erd-head b{font-family:var(--mono);font-size:14px;font-weight:700}
+.erd-head span{font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.erd-row{box-sizing:border-box;height:28px;display:flex;align-items:center;gap:var(--sm);padding:0 10px 0 var(--sm);white-space:nowrap}
+.erd-row:nth-child(odd){background:var(--surface-subtle)}
+.erd-row.lit{background:var(--accent-subtle);box-shadow:inset 3px 0 0 var(--accent)}
+.erd-key{flex:none;box-sizing:border-box;width:22px;height:15px;border-radius:4px;font-family:var(--font);font-size:9.5px;line-height:13px;font-weight:700;text-align:center;border:1px solid transparent}
+.erd-key.PK{background:var(--accent-pressed);border-color:var(--accent-pressed);color:var(--on-accent)}
+.erd-key.FK{background:var(--surface);border-color:var(--accent);color:var(--accent-pressed)}
+.erd-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text-strong)}
+.erd-comment{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:500;color:var(--text-secondary)}
+.erd-type{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--text-tertiary)}
+.erd-rel path,.erd-rel circle,.erd-mark path,.erd-mark circle{fill:none;stroke:var(--text-tertiary);stroke-width:1.4}
+.erd-rel circle,.erd-mark circle{fill:var(--surface)}
+.erd-mark{overflow:visible}
+.erd-rel{transition:opacity .14s}
+.erd-rel.on path,.erd-rel.on circle{stroke:var(--accent);stroke-width:2.2}
+.erd-rel.dim{opacity:.2}
+.erd-label{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:600;color:var(--text-primary);white-space:nowrap;cursor:default;transition:opacity .14s,color .14s}
+.erd-label.left{transform:translate(0,-50%)}
+.erd-label.right{transform:translate(-100%,-50%)}
+.erd-label.on{color:var(--accent-pressed);font-weight:700}
+.erd-label.dim{opacity:.25}
+.erd-table.on{box-shadow:0 0 0 2px var(--accent)}
+.erd-table.dim{opacity:.4}
+.erd-zoom .stage .dg-sizer{margin:0 auto}
+/* 클래스 다이어그램: 머리글(이름) / 속성 / 메서드, UML 관계 4종 */
+.uml-card{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;transition:opacity .14s,box-shadow .14s}
+.uml-head{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--accent-muted);color:var(--text-strong);line-height:18px;white-space:nowrap}
+.uml-head span{font-size:11.5px;font-weight:600;color:var(--text-primary)}
+.uml-head b{font-size:15px;font-weight:700}
+.uml-card.abstract .uml-head b{font-style:italic}
+.uml-card.example{border:1.5px dashed var(--accent)}
+.uml-card.example .uml-head{background:var(--accent-subtle)}
+.uml-section{padding:6px 11px}
+.uml-section + .uml-section{border-top:1px solid var(--fill-hover)}
+.uml-head + .uml-section{border-top:1px solid transparent}
+.uml-line{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:0;color:var(--text-primary);white-space:pre}
+.uml-line.more{padding-left:2ch}
+.uml-line i{font-style:normal;color:var(--accent-pressed);font-weight:700}
+.uml-line b{font-weight:700;color:var(--text-strong)}
+.uml-rel{transition:opacity .14s}
+.uml-rel path,.uml-rel polygon{stroke:var(--text-tertiary);stroke-width:1.4;fill:none}
+.uml-rel.depends .uml-link,.uml-rel.implements .uml-link{stroke-dasharray:6 4}
+.uml-rel .uml-triangle{fill:var(--surface)}
+.uml-rel .uml-diamond{fill:var(--text-tertiary)}
+.uml-rel .uml-hit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+.uml-dot{fill:var(--text-tertiary)}
+.uml-rel.on path:not(.uml-hit),.uml-rel.on polygon{stroke:var(--accent);stroke-width:2.2}
+.uml-rel.on .uml-diamond{fill:var(--accent)}
+.uml-rel.dim{opacity:.18}
+.uml-card.on{box-shadow:0 0 0 2px var(--accent)}
+.uml-card.dim{opacity:.4}
+.uml-mark{overflow:visible}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="목차"><div class="toc-title">목차</div><div class="toc-group"><a class="l2" href="#s1">1. 판정 서버 Component</a><a class="l3" href="#s1-1">1.1 JudgeService 내부</a></div><div class="toc-group"><a class="l2" href="#s2">2. 판정 1건 처리 순서</a></div><div class="toc-group"><a class="l2" href="#s3">3. 대시보드 Component</a></div><div class="toc-group"><a class="l2" href="#s4">4. 디렉터리 구조</a></div></nav>
+<main><header class="card hero" id="top"><h1>판정 서비스 모듈 설계</h1><p><a class="ref" href="architecture.html"><code class="nw">architecture.md</code></a>의 Container 중 판정 서버와 대시보드의 내부 구조(C4 Level 3 Component)다. 흐름은 한 줄(작업 생성 → 수집 → 검사 → 결정 → 저장 → 조회)이고, 플러그인 시스템과 캐시는 없다.</p></header><section class="card" id="s1"><h2>1. 판정 서버 Component (C4 Level 3)</h2><figure class="diagram" data-diagram="s1"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart TB
+  DASH["중간 서버 · 대시보드"]
+  subgraph SRV["판정 서버 (NestJS)"]
+    CTL["Controller<br/>jobs · evaluations · health · settings"]
+    JOB["JobService<br/>작업 생성 · 실행 · 조회"]
+    SHS["ShortusService<br/>대본 생성 · 조회 · 쿼터 · 키"]
+    JDG["JudgeService<br/>검사 실행 · 결정"]
+    LLS["LlmService<br/>공급자 선택 · 실행 제한"]
+    RJ["JobRepository<br/>evaluation_job<br/>source_document<br/>script_snapshot"]
+    RE["EvaluationRepository<br/>evaluation<br/>check_result"]
+    RP["PolicyVersionRepository<br/>policy_version"]
+    RL["LlmCallRepository<br/>llm_call"]
+  end
+  SH["쇼더스 API"]
+  CLI["Claude Code · Codex CLI"]
+  DB[("PostgreSQL")]
+
+  DASH -- "HTTP 요청" --> CTL
+  CTL -- "요청 DTO" --> JOB
+  JOB -- "원문 · 대본 ID" --> SHS
+  JOB -- "JudgeInput" --> JDG
+  JOB -- "작업 · 원문 · 대본" --> RJ
+  JOB -- "판정 · 항목 결과" --> RE
+  JDG -- "프롬프트 + 스키마" --> LLS
+  SHS -- "HTTPS" --> SH
+  LLS -- "stdin/stdout" --> CLI
+  JDG -- "정책" --> RP
+  LLS -- "호출 기록" --> RL
+  RJ -- "SQL" --> DB
+  RE -- "SQL" --> DB
+  RP -- "SQL" --> DB
+  RL -- "SQL" --> DB</script></figure><p>그림 읽는 법: 상자는 처리 계층, 화살표는 호출 방향, 화살표 위 글자는 넘기는 데이터다. DB는 Repository만 접근한다. Repository는 함께 저장되는 단위로 나눴고, 이름 아래에 담당 테이블을 적었다. 의존은 위에서 아래로만 흐른다. 클래스는 <a class="ref" href="classes.html"><code class="nw">classes.md</code></a>에 있다.</p><div class="table-wrap"><table class=""><thead><tr><th>서비스</th><th>책임</th><th>주요 메서드</th><th>계약 파일</th></tr></thead><tbody><tr><td class="short" data-label="서비스">Controller</td><td data-label="책임">HTTP 입출력, 요청 검증, 오류 형식 통일. <code class="nw">health</code>는 <code class="nw">ShortusService.status()</code>와 <code class="nw">LlmService.status()</code>를 모아 돌려주고, <code class="nw">settings</code>는 <code class="nw">ShortusService.setKey()</code>를 부른다</td><td data-label="주요 메서드"><code class="nw">openapi.yaml</code>의 경로 그대로</td><td class="short" data-label="계약 파일">—</td></tr><tr><td class="short" data-label="서비스">JobService</td><td data-label="책임">작업 생성(시작 전 쿼터 확인, 켜진 LLM 검사가 있으면 로그인 확인), 프로세스 안 작업 큐, 상태 전이 <code>queued → collecting → judging → done/failed</code>, 판정과 항목 결과를 한 트랜잭션으로 저장</td><td data-label="주요 메서드"><code class="nw">create(req)</code>, <code class="nw">get(id)</code>, <code class="nw">getResult(id)</code>, 내부 <code class="nw">run(jobId)</code></td><td data-label="계약 파일"><code class="nw">Decision</code>, <code class="nw">JudgeInput</code></td></tr><tr><td data-label="서비스">ShortusService</td><td data-label="책임">쇼더스와 관련된 일 전부: 생성 요청·폴링·조회·쿼터, 분당 호출 제한, 생성 요청 직렬화, 응답을 <code>sections[{index, role, text}]</code>로 변환, API 키 보관</td><td data-label="주요 메서드"><code>collect(input, jobId): Collected</code>, <code>status(): ShortusStatus</code>, <code class="nw">setKey(key)</code></td><td class="short" data-label="계약 파일"><code class="nw">Section</code></td></tr><tr><td class="short" data-label="서비스">JudgeService</td><td data-label="책임">정책 로드(시작 시, 해시를 <code class="nw">policy_version</code>에 등록), 켜진 검사 선택, 필요한 LLM 호출 실행, 검사 실행, <code class="nw">decide()</code>. 검사는 <code class="nw">Check</code> 인터페이스로만 부른다</td><td data-label="주요 메서드"><code>judge(input: JudgeInput, options: JudgeOptions): Judgement</code></td><td data-label="계약 파일"><code class="nw">Check</code>, <code class="nw">CheckOutcome</code>, <code class="nw">Decision</code></td></tr><tr><td class="short" data-label="서비스">LlmService</td><td data-label="책임">공급자 선택, 동시 실행 4개 제한, 1회 재시도, 응답 스키마 재검증, 호출마다 <code class="nw">llm_call</code> 기록, 설치·로그인 상태. 공급자는 <code class="nw">LlmProvider</code> 인터페이스로만 부른다</td><td data-label="주요 메서드"><code>run(request: LlmRequest): LlmResult</code>, <code>status(): ProviderStatus[]</code></td><td class="short" data-label="계약 파일">—</td></tr></tbody></table></div><p>검사 클래스와 <code class="nw">decide</code>는 NestJS·TypeORM에 의존하지 않고, LLM은 <code class="nw">LlmPort</code> 인터페이스로만 부른다. 그래서 실제 대본 결과 파일을 기대값으로 DB·CLI 없이 단위 시험할 수 있다.</p><div class="sub" id="s1-1"><h3>1.1 JudgeService 내부</h3><figure class="diagram" data-diagram="s1-1"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart LR
+  IN["JudgeInput"]
+  POL["정책 파일"]
+  subgraph JDG["JudgeService"]
+    SEL["켜진 검사 선택"]
+    RUN["검사 실행<br/>Check.run"]
+    CTX["CheckContext<br/>LLM 호출 · 결과 공유"]
+    DEC["decide"]
+  end
+  LLS["LlmService"]
+
+  POL -- "켜진 검사 id" --> SEL
+  SEL -- "Check 목록" --> RUN
+  IN -- "원문 · 대본" --> CTX
+  RUN -- "필요한 호출" --> CTX
+  CTX -- "원문 · 대본 · 호출 출력" --> RUN
+  CTX -- "프롬프트 + 스키마" --> LLS
+  RUN -- "검사 결과" --> DEC</script></figure><ul><li><code class="nw">JudgeService</code>는 어떤 검사가 있는지 모른다. 검사를 추가·교체·삭제해도 이 그림은 바뀌지 않는다. 검사와 LLM 공급자의 클래스 구조는 <a class="ref" href="classes.html"><code class="nw">classes.md</code></a> <a class="ref" href="classes.html#s2">§2</a>, <a class="ref" href="#s3">§3</a>에 있다.</li><li>검사 하나가 실패하면 그 검사만 <code class="nw">execution_failed</code>이고 나머지는 계속 실행한다.</li><li>형태소 분석(C7·C8·C13, L4의 용어 후보)은 서버 안에서 <code class="nw">kiwi-nlp</code> 0.25.0을 쓴다. 모델 파일(105MB)은 저장소에 넣지 않고 <code>npm start</code>가 없을 때 받는다(<a class="ref" href="run-and-demo.html"><code class="nw">run-and-demo.md</code></a> <a class="ref" href="run-and-demo.html#s1">§1</a>). 국립국어원 어휘 목록(공공누리 제1유형)은 출처를 표시해 저장소에 넣는다. 자원이 없으면 해당 검사는 <code class="nw">not_measured</code>(<code class="nw">resource_missing</code>)다.</li></ul></div></section><section class="card" id="s2"><h2>2. 판정 1건 처리 순서</h2><figure class="diagram sequence" id="d3"><div class="diagram-head" data-chrome><button type="button" class="soft zoom" aria-label="2. 판정 1건 처리 순서 크게 보기">크게 보기</button></div><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">sequenceDiagram
+  participant D as 중간 서버
+  participant C as Controller
+  participant J as JobService
+  participant S as ShortusService
+  participant G as JudgeService
+  participant L as LlmService
+  participant R as PostgreSQL
+
+  D->>C: POST /api/jobs (원문)
+  C->>J: create(req)
+  J->>S: status() (남은 생성 횟수)
+  J->>L: status() (켜진 LLM 검사가 있을 때, CLI 로그인)
+  J->>R: evaluation_job 저장 (queued)
+  C-->>D: 202 job_id
+  J->>R: status = collecting
+  J->>S: collect(input, jobId)
+  S->>S: 쇼더스 생성 요청 → 완료까지 폴링 (상한 3분)
+  S-->>J: 원문 + 쇼더스 응답 + sections
+  J->>R: source_document, script_snapshot 저장
+  J->>R: status = judging
+  J->>G: judge(JudgeInput, 공급자 · 모델)
+  loop 켜진 검사마다 (동시)
+    G->>G: Check.run
+    opt 처음 요청된 LLM 호출(회차마다)
+      G->>L: run(LlmRequest)
+      L->>R: llm_call 행 (호출·재시도마다)
+      L-->>G: LlmResult
+    end
+  end
+  G->>G: decide
+  G-->>J: Judgement
+  J->>R: evaluation + check_result 저장, status = done (한 트랜잭션)
+  loop 3초마다
+    D->>C: GET /api/jobs/{id}
+  end
+  D->>C: GET /api/jobs/{id}/result
+  C->>J: getResult(id)
+  J->>R: 조회
+  C-->>D: EvaluationDetail</script></figure><p>판정 중 진행률은 <code class="nw">JudgeService</code>가 회차의 시작·시도·종료를 알리고 <code class="nw">JobRunner</code>가 작업별로 메모리에 두어 <code>GET /api/jobs/{id}</code>의 <code class="nw">progress</code>로 준다. DB에 저장하지 않고, 작업이 끝나거나 서버를 재시작하면 사라진다. 다수결 전이므로 항목별 통과·위반은 담지 않는다.</p><p>대본 ID 입력은 <code class="nw">ShortusService</code>가 생성·폴링 대신 대본·원문을 조회하고, JSON 입력은 쇼더스 호출 없이 형식 변환만 한다. 어느 단계든 막히면 <code class="nw">JobService</code>가 <code class="nw">failed</code>와 <code class="nw">failure_code</code>·<code class="nw">failure_detail</code>을 저장하고 멈춘다.</p></section><section class="card" id="s3"><h2>3. 대시보드 Component (C4 Level 3)</h2><figure class="diagram" data-diagram="s3"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart LR
+  subgraph WEB["대시보드 (React)"]
+    NEW["새 판정<br/>입력 3종 · 사전 상태 배지"]
+    PRG["진행 상태<br/>단계 표시줄"]
+    DET["판정 상세<br/>결정 · 항목 표 · 근거 하이라이트"]
+    LST["판정 목록"]
+    SET["설정<br/>쇼더스 키 · LLM 공급자"]
+    CLI["API 클라이언트<br/>openapi.yaml에서 생성"]
+  end
+  SRV["판정 서버 API"]
+
+  NEW -- "작업 입력" --> CLI
+  NEW -- "job_id" --> PRG
+  PRG -- "완료된 job_id" --> DET
+  LST -- "선택한 job_id" --> DET
+  PRG -- "상태 폴링" --> CLI
+  DET -- "결과 요청" --> CLI
+  LST -- "목록 조건" --> CLI
+  SET -- "키 · 공급자" --> CLI
+  CLI -- "REST/JSON" --> SRV</script></figure><div class="table-wrap"><table class=""><thead><tr><th>화면</th><th>쓰는 API</th><th>보여 주는 것</th></tr></thead><tbody><tr><td class="short" data-label="화면">새 판정</td><td data-label="쓰는 API"><code>GET /health/integrations</code>, <code>POST /jobs</code></td><td data-label="보여 주는 것">원문 / 대본 ID / JSON 입력, LLM 공급자 선택, 쇼더스 남은 횟수와 CLI 로그인 상태(막힘이 있으면 시작 버튼 옆에 이유)</td></tr><tr><td class="short" data-label="화면">진행 상태</td><td data-label="쓰는 API"><code>GET /jobs/{id}</code></td><td data-label="보여 주는 것"><code>queued → collecting → judging → done</code> 단계 표시줄, 판정 중에는 진행 바(끝난 회차/예정 회차)와 검사별 상태·실행 중인 호출(재시도 표시), 실패 시 이유와 다음 행동</td></tr><tr><td class="short" data-label="화면">판정 상세</td><td data-label="쓰는 API"><code>GET /jobs/{id}/result</code></td><td data-label="보여 주는 것">결정과 이유, 결정을 만든 게이트 항목, 자동 판정 / 참고 지적 / 값 표시 3구분(상태·점수·요약·근거), 검증 범위 안내, 대본 섹션(T#)과 원문 인용 하이라이트, LLM 호출별 시간·토큰</td></tr><tr><td class="short" data-label="화면">판정 목록</td><td data-label="쓰는 API"><code>GET /evaluations</code></td><td class="short" data-label="보여 주는 것">결정·기간 필터, 페이지</td></tr><tr><td class="short" data-label="화면">설정</td><td data-label="쓰는 API"><code>PUT /settings/shortus-key</code>, <code class="nw">/settings/llm/*</code></td><td data-label="보여 주는 것">쇼더스 키 입력, LLM 로그인 연결·해제(<a class="ref" href="login-connect.html"><code class="nw">login-connect.md</code></a>)</td></tr></tbody></table></div><p>대시보드는 쇼더스 공개 화면에서 추출한 디자인 시스템을 쓰고, 토큰은 CSS 변수 파일 하나(<code class="nw">packages/ui-tokens/shortus.css</code>)로 둔다.</p></section><section class="card" id="s4"><h2>4. 디렉터리 구조</h2><div class="code"><div class="code-head" data-chrome><span></span><button type="button" class="soft copy">복사</button></div><pre><code>/
+├─ packages/contract/src/       공통 타입만. 항목별 타입·프롬프트는 넣지 않음
+│   └─ index.ts                  Check, CheckOutcome, Evidence, CheckRow, Decision, CheckStatus, CheckUsage, Provenance, JudgeInput, Section
+├─ apps/server/config/          policy.json(14개 항목), policy.dev.json(예시 검사)
+├─ apps/server/resources/        어휘 목록과 출처, 내려받은 Kiwi 모델(커밋하지 않음)
+├─ apps/server/src/
+│   ├─ controllers/              jobs, evaluations, health, settings, dto
+│   ├─ job/                      job.service.ts(생성·조회), job-runner.ts(수집 → 판정 → 저장)
+│   ├─ shortus/                  shortus.service.ts, shortus.client.ts(HTTP·호출 제한), script-formatter.ts
+│   ├─ judge/
+│   │   ├─ judge.service.ts, check-context.ts, decide.ts, policy.ts
+│   │   ├─ checks/               code-check.ts, measurement-check.ts, llm-check.ts(추상 클래스), 검사마다 폴더 하나(클래스, 항목별 타입)
+│   │   ├─ calls/                llm-call.ts(추상 클래스), 호출마다 폴더 하나(클래스, 프롬프트, 스키마)
+│   │   ├─ shared/               evidence-verifier.ts, 수치 추출, 형태소 분석(kiwi-nlp)
+│   │   └─ check-list.ts, dev-check-list.ts  검사 목록(14개), 예시를 더한 개발용 목록
+│   ├─ llm/
+│   │   ├─ llm.service.ts
+│   │   └─ providers/            llm-provider.ts(인터페이스), cli-llm-provider.ts(추상 클래스), claude-code, codex, provider-list.ts
+│   └─ db/                       repositories/, entities/, migrations/
+├─ apps/web/src/
+│   ├─ api/                      openapi.yaml로 생성한 클라이언트
+│   └─ pages/                    new-job, job-progress, evaluation-detail, evaluations, settings
+├─ packages/ui-tokens/shortus.css  쇼더스 공개 화면에서 추출한 디자인 토큰(CSS 변수)
+├─ tools/codex, tools/claude     버전을 고정한 LLM CLI(`npm run setup:*`로 골라 설치)
+├─ demo/seed/                   예시 데이터 시드
+├─ design/openapi.yaml
+└─ docker-compose.yml            PostgreSQL</code></pre></div><p><code class="nw">packages/contract</code>는 서버와 대시보드가 직접 import한다(npm workspaces). 항목별 코드는 <code class="nw">judge/checks</code>와 <code class="nw">judge/calls</code>에만 있다. 예시 검사 2개와 예시 호출 1개는 <code class="nw">checks/examples</code>와 <code class="nw">calls/examples</code>에 두고 개발용 목록에만 등록한다(<a class="ref" href="classes.html"><code class="nw">classes.md</code></a> <a class="ref" href="classes.html#s4-1">§4.1</a>).</p></section></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<dialog id="zoom" aria-label="다이어그램 크게 보기">
+<div class="bar"><button type="button" class="soft" data-act="out">− 축소</button><button type="button" class="soft" data-act="in">+ 확대</button><button type="button" class="soft" data-act="close">닫기</button></div>
+<div class="stage" tabindex="-1" autofocus></div>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(() => {
+  // 목차 스크롤 추적
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const targets = links.map(a => document.getElementById(a.hash.slice(1)));
+  let ticking = false;
+  const spy = () => {
+    ticking = false;
+    let i = 0;
+    targets.forEach((t, k) => { if (t.getBoundingClientRect().top <= 120) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    links.forEach((a, k) => {
+      const on = k === i;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    const nav = document.querySelector('nav.toc'), a = links[i];
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)
+      nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+
+  // 코드 복사
+  document.querySelectorAll('button.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = '복사했어요'; }
+    catch { b.textContent = '복사하지 못했어요'; }
+    setTimeout(() => b.textContent = '복사', 1600);
+  }));
+
+  // 크게 보기
+  const dlg = document.getElementById('zoom'), stage = dlg.querySelector('.stage');
+  let scale = 1, base = 0;
+  const apply = () => { const s = stage.querySelector('svg'); if (s) s.style.width = (base * scale) + 'px'; };
+  document.querySelectorAll('button.zoom').forEach(b => b.addEventListener('click', () => {
+    const svg = b.closest('.diagram').querySelector('.canvas svg');
+    if (!svg) return;
+    stage.replaceChildren();
+    // 같은 id를 유지해야 mermaid가 svg에 넣은 스타일이 적용된다
+    const copy = svg.cloneNode(true);
+    stage.appendChild(copy);
+    base = svg.viewBox.baseVal.width; scale = 1;
+    dlg.showModal(); apply();
+  }));
+  dlg.querySelector('[data-act=in]').onclick = () => { scale *= 1.2; apply(); };
+  dlg.querySelector('[data-act=out]').onclick = () => { scale /= 1.2; apply(); };
+  dlg.querySelector('[data-act=close]').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  // mermaid
+  async function draw() {
+    const figs = [...document.querySelectorAll('.diagram:not([data-diagram])')];
+    const fail = (fig, msg) => { const c = fig.querySelector('.canvas'); c.classList.add('failed'); c.textContent = msg + '\n\n' + fig.querySelector('.mmd').textContent; };
+    if (!window.mermaid) { figs.forEach(f => fail(f, '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')); return; }
+    // 글꼴이 준비된 뒤 그려야 글자 폭이 맞는다
+    await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(w + ' 14px CalmPretendard', '가A').catch(() => {})));
+    const css = getComputedStyle(document.documentElement);
+    const v = n => css.getPropertyValue(n).trim();
+    const font = 'CalmPretendard, Pretendard, Malgun Gothic, sans-serif';
+    mermaid.initialize({
+      startOnLoad: false, theme: 'base', securityLevel: 'loose', fontFamily: font,
+      flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 28, rankSpacing: 30, padding: 10 },
+      sequence: { mirrorActors: false, wrap: true, actorMargin: 24, width: 132, height: 44, messageMargin: 28, messageFontSize: 13, actorFontSize: 14, noteFontSize: 13, messageFontFamily: font, actorFontFamily: font, noteFontFamily: font },
+      er: { useMaxWidth: true },
+      themeVariables: {
+        fontFamily: font, fontSize: '14px', background: v('--surface'),
+        primaryColor: v('--fill'), primaryTextColor: v('--text-strong'), primaryBorderColor: v('--icon-muted'),
+        secondaryColor: v('--surface-subtle'), secondaryBorderColor: v('--fill-hover'), secondaryTextColor: v('--text-primary'),
+        tertiaryColor: v('--surface-subtle'), tertiaryBorderColor: v('--fill-hover'), tertiaryTextColor: v('--text-secondary'),
+        lineColor: v('--text-disabled'), textColor: v('--text-primary'),
+        mainBkg: v('--fill'), nodeBorder: v('--icon-muted'), clusterBkg: v('--surface-subtle'), clusterBorder: v('--fill-hover'), titleColor: v('--text-secondary'),
+        edgeLabelBackground: v('--surface'),
+        actorBkg: v('--fill'), actorBorder: v('--icon-muted'), actorTextColor: v('--text-strong'), actorLineColor: v('--fill-hover'),
+        signalColor: v('--text-tertiary'), signalTextColor: v('--text-primary'),
+        labelBoxBkgColor: v('--accent-subtle'), labelBoxBorderColor: v('--accent-muted'), labelTextColor: v('--accent-pressed'), loopTextColor: v('--text-secondary'),
+        activationBkgColor: v('--fill-hover'), activationBorderColor: v('--icon-muted'),
+        noteBkgColor: v('--surface-subtle'), noteBorderColor: v('--fill-hover'),
+        attributeBackgroundColorOdd: v('--surface'), attributeBackgroundColorEven: v('--surface-subtle')
+      },
+      themeCSS: '.node rect,.node polygon{rx:10px;ry:10px} .cluster rect{rx:16px;ry:16px} rect.actor{rx:10px;ry:10px} .loopLine{stroke:' + v('--accent-muted') + '} .er.entityBox{rx:10px;ry:10px}'
+    });
+    let n = 0;
+    for (const fig of figs) {
+      const id = 'mmd-' + (++n), canvas = fig.querySelector('.canvas');
+      try {
+        const { svg } = await mermaid.render(id, fig.querySelector('.mmd').textContent);
+        canvas.innerHTML = svg;
+      } catch (e) { fail(fig, '다이어그램을 그리지 못했어요: ' + e.message); }
+    }
+    document.body.dataset.diagrams = document.querySelectorAll('.canvas svg').length;
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    spy();
+  }
+  draw();
+})();
+</script>
+<script>window.DIAGRAM_ICONS={"api-cloud": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTE3IDUyYTE0IDE0IDAgMCAxLTItMjcuOEExOCAxOCAwIDAgMSA1MCAyMmExNS41IDE1LjUwMCAwIDAgMS0yIDMwWiIgZmlsbD0iIzMzM0Q0QiIvPjxwYXRoIGQ9Ik0yMyAzM2wtNiA2IDYgNk00MSAzM2w2IDYtNiA2TTM1IDMxbC02IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K", "browser": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNCIgeT0iMTAiIHdpZHRoPSI1NiIgaGVpZ2h0PSI0NCIgcng9IjYiIGZpbGw9IiMzMzNENEIiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjE4IiByPSIyLjUiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSIyMCIgY3k9IjE4IiByPSIyLjUiIGZpbGw9IiNGRkZGRkYiLz48Y2lyY2xlIGN4PSIyOCIgY3k9IjE4IiByPSIyLjUiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSI5IiB5PSIyNSIgd2lkdGg9IjQ2IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iI0ZGRkZGRiIvPjwvc3ZnPgo=", "claude": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==", "file": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTE0IDRoMjRsMTQgMTR2NDBhMiAyIDAgMCAxLTIgMkgxNGEyIDIgMCAwIDEtMi0yVjZhMiAyIDAgMCAxIDItMloiIGZpbGw9IiMzMzNENEIiLz48cGF0aCBkPSJNMzggNHYxMmEyIDIgMCAwIDAgMiAyaDEyWiIgZmlsbD0iIzhCOTVBMSIvPjxwYXRoIGQ9Ik0yMiAzMGgyME0yMiAzOWgyME0yMiA0OGgxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=", "openai": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik0yMS41NSAxMC4wMDRhNS40MTYgNS40MTYgMCAwMC0uNDc4LTQuNTAxYy0xLjIxNy0yLjA5LTMuNjYyLTMuMTY2LTYuMDUtMi42NkE1LjU5IDUuNTkgMCAwMDEwLjgzMSAxQzguMzkuOTk1IDYuMjI0IDIuNTQ2IDUuNDczIDQuODM4QTUuNTUzIDUuNTUzIDAgMDAxLjc2IDcuNDk2YTUuNDg3IDUuNDg3IDAgMDAuNjkxIDYuNSA1LjQxNiA1LjQxNiAwIDAwLjQ3NyA0LjUwMmMxLjIxNyAyLjA5IDMuNjYyIDMuMTY1IDYuMDUgMi42NkE1LjU4NiA1LjU4NiAwIDAwMTMuMTY4IDIzYzIuNDQzLjAwNiA0LjYxLTEuNTQ2IDUuMzYxLTMuODRhNS41NTMgNS41NTMgMCAwMDMuNzE1LTIuNjYgNS40ODggNS40ODggMCAwMC0uNjkzLTYuNDk3di4wMDF6bS04LjM4MSAxMS41NThhNC4xOTkgNC4xOTkgMCAwMS0yLjY3NS0uOTU0Yy4wMzQtLjAxOC4wOTMtLjA1LjEzMi0uMDc0bDQuNDQtMi41M2EuNzEuNzEgMCAwMC4zNjQtLjYyM3YtNi4xNzZsMS44NzcgMS4wNjljLjAyLjAxLjAzMy4wMjkuMDM2LjA1djUuMTE1Yy0uMDAzIDIuMjc0LTEuODcgNC4xMTgtNC4xNzQgNC4xMjN6TTQuMTkyIDE3Ljc4YTQuMDU5IDQuMDU5IDAgMDEtLjQ5OC0yLjc2M2MuMDMyLjAyLjA5LjA1NS4xMzEuMDc4bDQuNDQgMi41M2MuMjI1LjEzLjUwNC4xMy43MyAwbDUuNDItMy4wODh2Mi4xMzhhLjA2OC4wNjggMCAwMS0uMDI3LjA1N0w5LjkgMTkuMjg4Yy0xLjk5OSAxLjEzNi00LjU1Mi40Ni01LjcwNy0xLjUxaC0uMDAxek0zLjAyMyA4LjIxNkE0LjE1IDQuMTUgMCAwMTUuMTk4IDYuNDFsLS4wMDIuMTUxdjUuMDZhLjcxMS43MTEgMCAwMC4zNjQuNjI0bDUuNDIgMy4wODctMS44NzYgMS4wN2EuMDY3LjA2NyAwIDAxLS4wNjMuMDA1bC00LjQ4OS0yLjU1OWMtMS45OTUtMS4xNC0yLjY3OS0zLjY1OC0xLjUzLTUuNjNoLjAwMXptMTUuNDE3IDMuNTRsLTUuNDItMy4wODhMMTQuODk2IDcuNmEuMDY3LjA2NyAwIDAxLjA2My0uMDA2bDQuNDg5IDIuNTU3YzEuOTk4IDEuMTQgMi42ODMgMy42NjIgMS41MjkgNS42MzNhNC4xNjMgNC4xNjMgMCAwMS0yLjE3NCAxLjgwN1YxMi4zOGEuNzEuNzEgMCAwMC0uMzYzLS42MjN6bTEuODY3LTIuNzczYTYuMDQgNi4wNCAwIDAwLS4xMzItLjA3OGwtNC40NC0yLjUzYS43MzEuNzMxIDAgMDAtLjcyOSAwbC01LjQyIDMuMDg4VjcuMzI1YS4wNjguMDY4IDAgMDEuMDI3LS4wNTdMMTQuMSA0LjcxM2MyLTEuMTM3IDQuNTU1LS40NiA1LjcwNyAxLjUxMy40ODcuODMzLjY2NCAxLjgwOS40OTkgMi43NTdoLjAwMXptLTExLjc0MSAzLjgxbC0xLjg3Ny0xLjA2OGEuMDY1LjA2NSAwIDAxLS4wMzYtLjA1MVY2LjU1OWMuMDAxLTIuMjc3IDEuODczLTQuMTIyIDQuMTgxLTQuMTIuOTc2IDAgMS45Mi4zMzggMi42NzEuOTU0LS4wMzQuMDE4LS4wOTIuMDUtLjEzMS4wNzNsLTQuNDQgMi41M2EuNzEuNzEgMCAwMC0uMzY1LjYyM2wtLjAwMyA2LjE3M3YuMDAyem0xLjAyLTIuMTY4TDEyIDkuMjVsMi40MTQgMS4zNzV2Mi43NUwxMiAxNC43NWwtMi40MTUtMS4zNzV2LTIuNzV6Ij48L3BhdGg+PC9zdmc+", "server": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNiIgeT0iNCIgd2lkdGg9IjUyIiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzMzM0Q0QiIvPjxyZWN0IHg9IjYiIHk9IjI0IiB3aWR0aD0iNTIiIGhlaWdodD0iMTYiIHJ4PSI0IiBmaWxsPSIjMzMzRDRCIi8+PHJlY3QgeD0iNiIgeT0iNDQiIHdpZHRoPSI1MiIgaGVpZ2h0PSIxNiIgcng9IjQiIGZpbGw9IiMzMzNENEIiLz48cmVjdCB4PSIxMyIgeT0iNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMjEiIHk9IjciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjI5IiB5PSI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIzNyIgeT0iNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMTMiIHk9IjI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIyMSIgeT0iMjciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjI5IiB5PSIyNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMzciIHk9IjI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIxMyIgeT0iNDciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjIxIiB5PSI0NyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMjkiIHk9IjQ3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIzNyIgeT0iNDciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMTAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMzAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjwvc3ZnPgo="};</script>
+<script>// modules.md 의 flowchart 를 React 로 그리기 위한 데이터. 원본은 md 이고, 라벨이 다르면 build.py 가 실패한다.
+// 형식은 diagrams_check.py 첫 설명 참고. `window.DIAGRAMS =` 뒤는 엄격한 JSON 이어야 한다. 고친 뒤 `python build.py modules.md`.
+// §2 sequenceDiagram 은 mermaid 로 그리므로 여기에 없다.
+window.DIAGRAMS = {
+  "s1": {
+    "width": 1040, "minScale": 0.6, "height": 880, "iconSize": 48,
+    "caption": "C4 Level 3 · 판정 서버 Component",
+    "legend": [{"text": "상자 = 처리 계층 · 원통 = 저장소 · 화살표 = 호출 방향 · 화살표 글자 = 넘기는 데이터", "plain": true}],
+    "clusters": [
+      {"id": "SRV", "label": "판정 서버 (NestJS)", "x": 20, "y": 100, "w": 970, "h": 620, "members": ["CTL", "JOB", "SHS", "JDG", "LLS", "RJ", "RE", "RP", "RL"]}
+    ],
+    "nodes": [
+      {"id": "DASH", "label": "중간 서버 · 대시보드", "icon": "browser", "x": 400, "y": 0, "w": 200},
+      {"id": "CTL", "label": "Controller<br/>jobs · evaluations · health · settings", "x": 360, "y": 140, "w": 280, "h": 60},
+      {"id": "JOB", "label": "JobService<br/>작업 생성 · 실행 · 조회", "x": 380, "y": 250, "w": 240, "h": 60},
+      {"id": "SHS", "label": "ShortusService<br/>대본 생성 · 조회 · 쿼터 · 키", "x": 40, "y": 380, "w": 205, "h": 60},
+      {"id": "JDG", "label": "JudgeService<br/>검사 실행 · 결정", "x": 640, "y": 380, "w": 180, "h": 60},
+      {"id": "LLS", "label": "LlmService<br/>공급자 선택 · 실행 제한", "x": 785, "y": 495, "w": 190, "h": 60},
+      {"id": "RJ", "label": "JobRepository<br/>evaluation_job<br/>source_document<br/>script_snapshot", "x": 255, "y": 610, "w": 170, "h": 90},
+      {"id": "RE", "label": "EvaluationRepository<br/>evaluation<br/>check_result", "x": 440, "y": 610, "w": 170, "h": 90},
+      {"id": "RP", "label": "PolicyVersionRepository<br/>policy_version", "x": 618, "y": 610, "w": 172, "h": 90},
+      {"id": "RL", "label": "LlmCallRepository<br/>llm_call", "x": 798, "y": 610, "w": 138, "h": 90},
+      {"id": "SH", "label": "쇼더스 API", "icon": "api-cloud", "x": 62, "y": 800, "w": 160},
+      {"id": "DB", "label": "PostgreSQL", "kind": "cylinder", "x": 290, "y": 800, "w": 560, "h": 72},
+      {"id": "CLI", "label": "Claude Code · Codex CLI", "icons": ["claude", "openai"], "x": 865, "y": 800, "w": 160}
+    ],
+    "edges": [
+      {"from": "DASH", "to": "CTL", "label": "HTTP 요청", "points": [[500, 75], [500, 140]], "labelAt": [500, 116]},
+      {"from": "CTL", "to": "JOB", "label": "요청 DTO", "points": [[500, 200], [500, 250]], "labelAt": [500, 224]},
+      {"from": "JOB", "to": "SHS", "label": "원문 · 대본 ID", "points": [[380, 280], [142, 280], [142, 380]], "labelAt": [260, 280]},
+      {"from": "JOB", "to": "JDG", "label": "JudgeInput", "points": [[620, 280], [730, 280], [730, 380]], "labelAt": [730, 330]},
+      {"from": "JOB", "to": "RJ", "label": "작업 · 원문 · 대본", "points": [[400, 310], [400, 610]], "labelAt": [390, 470]},
+      {"from": "JOB", "to": "RE", "label": "판정 · 항목 결과", "points": [[525, 310], [525, 610]], "labelAt": [525, 530]},
+      {"from": "JDG", "to": "LLS", "label": "프롬프트 + 스키마", "points": [[820, 410], [880, 410], [880, 495]], "labelAt": [885, 456]},
+      {"from": "JDG", "to": "RP", "label": "정책", "points": [[697, 440], [697, 610]], "labelAt": [697, 530]},
+      {"from": "LLS", "to": "RL", "label": "호출 기록", "points": [[845, 555], [845, 610]], "labelAt": [845, 582]},
+      {"from": "RJ", "to": "DB", "label": "SQL", "points": [[340, 700], [340, 806]], "labelAt": [340, 758]},
+      {"from": "RE", "to": "DB", "label": "SQL", "points": [[525, 700], [525, 803]], "labelAt": [525, 758]},
+      {"from": "RP", "to": "DB", "label": "SQL", "points": [[697, 700], [697, 803]], "labelAt": [697, 758]},
+      {"from": "RL", "to": "DB", "label": "SQL", "points": [[825, 700], [825, 808]], "labelAt": [825, 758]},
+      {"from": "SHS", "to": "SH", "label": "HTTPS", "points": [[142, 440], [142, 797]], "labelAt": [142, 600]},
+      {"from": "LLS", "to": "CLI", "label": "stdin/stdout", "points": [[955, 555], [955, 797]], "labelAt": [955, 758]}
+    ]
+  },
+  "s1-1": {
+    "width": 1000, "minScale": 0.6, "height": 490, "iconSize": 48,
+    "caption": "JudgeService 내부",
+    "legend": [{"text": "상자 = 처리 · 화살표 글자 = 넘기는 데이터", "plain": true}],
+    "clusters": [
+      {"id": "JDG", "label": "JudgeService", "x": 140, "y": 60, "w": 850, "h": 310, "members": ["SEL", "RUN", "CTX", "DEC"]}
+    ],
+    "nodes": [
+      {"id": "POL", "label": "정책 파일", "icon": "file", "x": 0, "y": 124, "w": 90},
+      {"id": "IN", "label": "JudgeInput", "icon": "file", "x": 0, "y": 294, "w": 90},
+      {"id": "SEL", "label": "켜진 검사 선택", "x": 250, "y": 120, "w": 160, "h": 56},
+      {"id": "RUN", "label": "검사 실행<br/>Check.run", "x": 520, "y": 120, "w": 180, "h": 56},
+      {"id": "CTX", "label": "CheckContext<br/>LLM 호출 · 결과 공유", "x": 510, "y": 290, "w": 200, "h": 56},
+      {"id": "DEC", "label": "decide", "x": 810, "y": 120, "w": 150, "h": 56},
+      {"id": "LLS", "label": "LlmService", "x": 530, "y": 430, "w": 160, "h": 56}
+    ],
+    "edges": [
+      {"from": "POL", "to": "SEL", "label": "켜진 검사 id", "points": [[80, 148], [250, 148]], "labelAt": [188, 148]},
+      {"from": "SEL", "to": "RUN", "label": "Check 목록", "points": [[410, 148], [520, 148]], "labelAt": [462, 148]},
+      {"from": "IN", "to": "CTX", "label": "원문 · 대본", "points": [[80, 318], [510, 318]], "labelAt": [330, 318]},
+      {"from": "RUN", "to": "CTX", "label": "필요한 호출", "points": [[560, 176], [560, 290]], "labelAt": [550, 212]},
+      {"from": "CTX", "to": "RUN", "label": "원문 · 대본 · 호출 출력", "points": [[660, 290], [660, 176]], "labelAt": [672, 252]},
+      {"from": "CTX", "to": "LLS", "label": "프롬프트 + 스키마", "points": [[610, 346], [610, 430]], "labelAt": [610, 396]},
+      {"from": "RUN", "to": "DEC", "label": "검사 결과", "points": [[700, 148], [810, 148]], "labelAt": [752, 148]}
+    ]
+  },
+  "s3": {
+    "width": 1000, "minScale": 0.6, "height": 524, "iconSize": 56,
+    "caption": "C4 Level 3 · 대시보드 Component",
+    "legend": [{"text": "상자 = 화면·모듈 · 화살표 글자 = 넘기는 데이터", "plain": true}],
+    "clusters": [
+      {"id": "WEB", "label": "대시보드 (React)", "x": 0, "y": 0, "w": 780, "h": 524, "members": ["NEW", "PRG", "DET", "LST", "SET", "CLI"]}
+    ],
+    "nodes": [
+      {"id": "NEW", "label": "새 판정<br/>입력 3종 · 사전 상태 배지", "x": 40, "y": 42, "w": 260, "h": 56},
+      {"id": "PRG", "label": "진행 상태<br/>단계 표시줄", "x": 40, "y": 142, "w": 260, "h": 56},
+      {"id": "DET", "label": "판정 상세<br/>결정 · 항목 표 · 근거 하이라이트", "x": 40, "y": 242, "w": 260, "h": 56},
+      {"id": "LST", "label": "판정 목록", "x": 40, "y": 342, "w": 260, "h": 56},
+      {"id": "SET", "label": "설정<br/>쇼더스 키 · LLM 공급자", "x": 40, "y": 442, "w": 260, "h": 56},
+      {"id": "CLI", "label": "API 클라이언트<br/>openapi.yaml에서 생성", "x": 560, "y": 42, "w": 180, "h": 456},
+      {"id": "SRV", "label": "판정 서버 API", "icon": "server", "x": 860, "y": 242, "w": 130}
+    ],
+    "edges": [
+      {"from": "NEW", "to": "CLI", "label": "작업 입력", "points": [[300, 70], [560, 70]], "labelAt": [430, 70]},
+      {"from": "NEW", "to": "PRG", "label": "job_id", "points": [[170, 98], [170, 142]], "labelAt": [170, 119]},
+      {"from": "PRG", "to": "DET", "label": "완료된 job_id", "points": [[170, 198], [170, 242]], "labelAt": [170, 219]},
+      {"from": "LST", "to": "DET", "label": "선택한 job_id", "points": [[170, 342], [170, 298]], "labelAt": [170, 319]},
+      {"from": "PRG", "to": "CLI", "label": "상태 폴링", "points": [[300, 170], [560, 170]], "labelAt": [430, 170]},
+      {"from": "DET", "to": "CLI", "label": "결과 요청", "points": [[300, 270], [560, 270]], "labelAt": [430, 270]},
+      {"from": "LST", "to": "CLI", "label": "목록 조건", "points": [[300, 370], [560, 370]], "labelAt": [430, 370]},
+      {"from": "SET", "to": "CLI", "label": "키 · 공급자", "points": [[300, 470], [560, 470]], "labelAt": [430, 470]},
+      {"from": "CLI", "to": "SRV", "label": "REST/JSON", "points": [[740, 270], [885, 270]], "labelAt": [820, 270]}
+    ]
+  }
+};
+</script>
+<script>// diagrams.js 데이터를 React(UMD) + htm 으로 그린다. 그림별 내용·좌표는 여기에 두지 않는다.
+// 모양: 아이콘 노드 + 아래 라벨, 연한 파랑 둥근 클러스터(좌상단 제목), 회색 직각 선, 하단 캡션.
+// type 'erd' 는 테이블 카드 + 직각 선 + crow's foot, type 'class' 는 클래스 카드 + UML 관계로 따로 그린다.
+(() => {
+  const figures = [...document.querySelectorAll('figure[data-diagram]')];
+  if (!window.React || !window.ReactDOM || !window.htm) {
+    figures.forEach(f => {
+      const c = f.querySelector('.canvas');
+      c.classList.add('failed');
+      c.textContent = '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.\n\n' + f.querySelector('.mmd').textContent;
+    });
+    return;
+  }
+  const { useState, useRef, useLayoutEffect, createElement } = React;
+  const html = htm.bind(createElement);
+  const ICONS = window.DIAGRAM_ICONS ?? {};
+  const LINE = 18; // 라벨 한 줄 높이
+  const lines = label => label.split('<br/>');
+  const iconsOf = item => item.icons ?? (item.icon ? [item.icon] : []);
+  const ICON_GAP = 10;
+
+  // 노드·클러스터의 상자와 선이 붙는 자리를 계산한다
+  function boxOf(item, kind, iconSize) {
+    if (kind === 'cluster' || item.kind === 'block') return { x: item.x, y: item.y, w: item.w, h: item.h, solid: true };
+    const w = item.w ?? 140;
+    const count = iconsOf(item).length;
+    const h = item.h ?? (count ? iconSize + 6 : 0) + LINE * lines(item.label).length + (item.optional || item.weak ? 8 : 0);
+    return { x: item.x, y: item.y, w, h, solid: !count || !!item.weak, iconSize, iconWidth: count * iconSize + Math.max(0, count - 1) * ICON_GAP };
+  }
+
+  function anchor(box, side, shift = 0) {
+    const cx = box.x + box.w / 2;
+    // 아이콘 노드의 좌우 연결점은 라벨 상자가 아니라 아이콘 옆이다
+    const cy = box.solid ? box.y + box.h / 2 : box.y + box.iconSize / 2;
+    const half = box.solid ? box.w / 2 : box.iconWidth / 2 + 8;
+    const gap = box.solid ? 0 : 3;
+    if (side === 'left') return [cx - half - gap, cy + shift];
+    if (side === 'right') return [cx + half + gap, cy + shift];
+    if (side === 'top') return [cx + shift, box.y - gap];
+    return [cx + shift, box.y + box.h + gap];
+  }
+
+  // 직각 선
+  function route(edge, a, b) {
+    if (edge.points) return edge.points;
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2), dy = b.y + b.h / 2 - (a.y + a.h / 2);
+    const flat = Math.abs(dx) >= Math.abs(dy);
+    const from = edge.fromSide ?? (flat ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top'));
+    const to = edge.toSide ?? (flat ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom'));
+    const p = anchor(a, from, edge.fromShift), q = anchor(b, to, edge.toShift);
+    const horizontal = s => s === 'left' || s === 'right';
+    if (from === to) {
+      const out = from === 'left' || from === 'top' ? -1 : 1;
+      const k = horizontal(from) ? 0 : 1;
+      const m = edge.mid ?? (out < 0 ? Math.min(p[k], q[k]) : Math.max(p[k], q[k])) + out * 24;
+      return horizontal(from) ? [p, [m, p[1]], [m, q[1]], q] : [p, [p[0], m], [q[0], m], q];
+    }
+    if (horizontal(from) && horizontal(to)) {
+      if (Math.abs(p[1] - q[1]) < 1) return [p, q];
+      const m = edge.mid ?? (p[0] + q[0]) / 2;
+      return [p, [m, p[1]], [m, q[1]], q];
+    }
+    if (!horizontal(from) && !horizontal(to)) {
+      if (Math.abs(p[0] - q[0]) < 1) return [p, q];
+      const m = edge.mid ?? (p[1] + q[1]) / 2;
+      return [p, [p[0], m], [q[0], m], q];
+    }
+    return horizontal(from) ? [p, [q[0], p[1]], q] : [p, [p[0], q[1]], q];
+  }
+
+  function middle(points) {
+    let best = 0, length = -1;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const l = Math.abs(points[i + 1][0] - points[i][0]) + Math.abs(points[i + 1][1] - points[i][1]);
+      if (l > length) { best = i; length = l; }
+    }
+    return [(points[best][0] + points[best + 1][0]) / 2, (points[best][1] + points[best + 1][1]) / 2];
+  }
+
+  function jumpTo(jump) {
+    const target = document.getElementById(jump.section);
+    if (!target) return;
+    if (!jump.row) { target.scrollIntoView({ behavior: 'smooth' }); return; }
+    const row = [...target.querySelectorAll('tbody tr')].find(r => r.cells[0].textContent.trim().startsWith(jump.row));
+    if (!row) return;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.remove('flash');
+    void row.offsetWidth;
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 2200);
+  }
+
+  const clickable = jump => jump ? {
+    role: 'button', tabIndex: 0, title: '해당 설명으로 이동',
+    onClick: () => jumpTo(jump),
+    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpTo(jump); } },
+  } : {};
+
+  const Icon = ({ name, size }) => ICONS[name] && html`<img className="dg-icon" src=${ICONS[name]} width=${size} height=${size} alt="" />`;
+
+  // 선 라벨 내용: 번호 흐름이면 번호 배지, pill 이 있으면 그 말만 칩으로 (괄호는 화면에서 뺀다)
+  // breaks 에 적은 말 앞에서 줄을 바꾼다
+  const wrapAt = (text, marks = []) => marks.reduce((rows, mark) => rows.flatMap(t => {
+    const at = t.indexOf(mark);
+    return at > 0 ? [t.slice(0, at).trim(), t.slice(at)] : [t];
+  }), lines(text));
+  const stack = rows => html`<span className="dg-rows">${rows.map((t, k) => html`<span key=${k}>${t}</span>`)}</span>`;
+
+  function labelBody(edge, numbered) {
+    const step = numbered && edge.label.match(/^(\d+)\s+(.*)$/);
+    if (step) return html`<b className="dg-step">${step[1]}</b>${stack(wrapAt(step[2], edge.breaks))}`;
+    if (edge.pill && edge.label.includes(edge.pill)) {
+      const rest = edge.label.replace(`(${edge.pill})`, '').replace(edge.pill, '').trim();
+      return html`<b className="dg-pill">${edge.pill}</b><span>${rest}</span>`;
+    }
+    return stack(wrapAt(edge.label, edge.breaks));
+  }
+
+  function Diagram({ spec, uid }) {
+    const [active, setActive] = useState(null); // {id} 또는 {edge}
+    const [scale, setScale] = useState(1);
+    const wrap = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => setScale(Math.max(spec.minScale ?? 0.75, Math.min(1, wrap.current.clientWidth / spec.width)));
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+
+    const iconSize = spec.iconSize ?? 56;
+    const clusters = spec.clusters ?? [], nodes = spec.nodes ?? [], edges = spec.edges ?? [];
+    const boxes = {};
+    clusters.forEach(c => { boxes[c.id] = boxOf(c, 'cluster', iconSize); });
+    nodes.forEach(n => { boxes[n.id] = boxOf(n, 'node', iconSize); });
+    const paths = edges.map(e => route(e, boxes[e.from], boxes[e.to]));
+
+    const lit = new Set(), litEdges = new Set();
+    if (active) {
+      edges.forEach((e, i) => {
+        if (i === active.edge || e.from === active.id || e.to === active.id) { litEdges.add(i); lit.add(e.from); lit.add(e.to); }
+      });
+      if (active.id) lit.add(active.id);
+    }
+    // 연결이 하나도 없는 대상에 올리면 흐리게 하지 않는다
+    const dimming = litEdges.size > 0;
+    const state = on => !active ? '' : on ? ' on' : dimming ? ' dim' : '';
+    const kind = e => e.weak ? 'weak' : e.emphasis ? 'strong' : spec.numbered || spec.flow ? 'core' : '';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const at = b => ({ left: b.x, top: b.y, width: b.w, height: b.h });
+
+    return html`
+      <div className="dg">
+        <div className="dg-scroll" ref=${wrap}>
+          <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+            <div className="dg-canvas" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+              ${clusters.map(c => html`
+                <div key=${c.id} data-id=${c.id} className=${`dg-cluster ${c.tone ?? 'blue'}`} style=${at(boxes[c.id])}>
+                  <span className=${'dg-cluster-head' + (c.chipBelow ? ' stacked' : '')}>
+                    <span className=${'dg-cluster-title' + (c.jump ? ' jump' : '')} ...${over({ id: c.id })} ...${clickable(c.jump)}>${c.label}</span>
+                    ${c.chip && html`<span className="dg-chip jump" ...${clickable(c.jump)}>${c.chip}</span>`}
+                  </span>
+                </div>`)}
+              <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+                <defs>
+                  ${['', 'on', 'strong', 'core', 'weak'].map(k => html`
+                    <marker key=${k} id=${`${uid}-head${k}`} className=${'dg-head ' + k} viewBox="0 0 12 8" refX="12" refY="4" markerWidth="11" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+                      <path d="M0,0 L12,4 L0,8 Z" />
+                    </marker>`)}
+                </defs>
+                ${edges.map((e, i) => html`
+                  <path key=${i} data-edge=${i} className=${`dg-line ${kind(e)}${e.dotted ? ' dotted' : ''}${state(litEdges.has(i))}`}
+                    d=${'M' + paths[i].map(p => p.join(',')).join(' L')}
+                    markerEnd=${e.arrow === false ? null : `url(#${uid}-head${litEdges.has(i) ? 'on' : kind(e)})`} />`)}
+              </svg>
+              ${nodes.map(n => {
+                const [title, ...sub] = wrapAt(n.label, n.breaks);
+                const block = n.kind === 'block';
+                return html`
+                  <div key=${n.id} data-id=${n.id} tabIndex="0" style=${at(boxes[n.id])}
+                    className=${`dg-node${block ? ' block' : ''}${n.kind === 'cylinder' ? ' cylinder' : !iconsOf(n).length && !block ? ' plain' : ''}${n.optional ? ' optional' : ''}${n.weak ? ' weak' : ''}${n.jump ? ' jump' : ''}${state(lit.has(n.id))}`}
+                    ...${over({ id: n.id })} ...${clickable(n.jump)}>
+                    ${n.kind === 'cylinder' && html`
+                      <svg className="dg-cylinder" width=${boxes[n.id].w} height=${boxes[n.id].h} aria-hidden="true">
+                        <path d=${`M1,11 V${boxes[n.id].h - 11} A${boxes[n.id].w / 2 - 1},10 0 0 0 ${boxes[n.id].w - 1},${boxes[n.id].h - 11} V11`} />
+                        <ellipse cx=${boxes[n.id].w / 2} cy="11" rx=${boxes[n.id].w / 2 - 1} ry="10" />
+                      </svg>`}
+                    ${iconsOf(n).length > 0 && html`<span className="dg-icons">${iconsOf(n).map(name => html`<${Icon} key=${name} name=${name} size=${iconSize} />`)}</span>`}
+                    <span className="dg-title">${title}</span>
+                    ${sub.map((t, k) => html`<span key=${k} className="dg-sub">${t}</span>`)}
+                  </div>`;
+              })}
+              ${edges.map((e, i) => {
+                if (!e.label || e.hideLabel) return null;
+                const [x, y, w] = e.labelAt ?? middle(paths[i]);
+                return html`
+                  <div key=${i} data-label=${i} className=${`dg-label${spec.numbered && !e.weak ? ' numbered' : ''}${e.weak ? ' weak' : ''}${e.labelSide ? ' side-' + e.labelSide : ''}${e.pill ? ' key' : ''}${state(litEdges.has(i))}${e.jump ? ' jump' : ''}`} style=${{ left: x, top: y, maxWidth: w ?? 160 }}
+                    ...${over({ edge: i })} ...${clickable(e.jump)}>
+                    ${labelBody(e, spec.numbered)}
+                  </div>`;
+              })}
+            </div>
+          </div>
+        </div>
+        ${spec.legend && html`
+          <div className="dg-legend">
+            ${spec.legend.map(item => html`<span key=${item.text}>${item.plain ? null : item.icon ? html`<${Icon} name=${item.icon} size=${16} />` : html`<i className="dg-swatch"></i>`}${item.text}</span>`)}
+          </div>`}
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- ERD (테이블 카드 + crow's foot)
+  const HEAD = 40, ROW = 28;
+  const KINDS = { one: '정확히 1', zeroOne: '0 또는 1', zeroMany: '0개 이상', oneMany: '1개 이상' };
+  const cardHeight = t => HEAD + t.columns.length * ROW + 2;
+  const rowY = (t, i) => t.y + 1 + HEAD + i * ROW + ROW / 2;
+  const pkRow = t => t.columns.findIndex(c => c[3] === 'PK');
+  const fkRow = (t, name) => t.columns.findIndex(c => c[0] === name);
+
+  function erdPath(r, from, to, width) {
+    if (r.fromSide === 'bottom') {
+      const points = [[r.fromX, from.y + cardHeight(from)], [r.fromX, r.midY], [r.toX, r.midY], [r.toX, to.y]];
+      return r.fromX === r.toX ? [points[0], points[3]] : points;
+    }
+    const edgeX = (t, side) => side === 'left' ? t.x : t.x + width;
+    const a = [edgeX(from, r.fromSide), rowY(from, pkRow(from))], b = [edgeX(to, r.toSide), rowY(to, fkRow(to, r.fk))];
+    return [a, [r.lane, a[1]], [r.lane, b[1]], b];
+  }
+
+  // 선 끝(카드 테두리 위 점)에서 next 방향으로 카디널리티 기호를 그린다
+  function crow(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side];
+    const seg = (p, q) => `M${p.join(',')} L${q.join(',')}`;
+    const bar = d => seg(at(d, 6), at(d, -6));
+    const foot = seg(at(12), at(0, 7)) + seg(at(12), at(0, -7));
+    const d = kind === 'one' ? bar(7) + bar(12) : kind === 'zeroOne' ? bar(7) : kind === 'zeroMany' ? foot : foot + bar(16);
+    const ring = kind === 'zeroOne' ? at(16) : kind === 'zeroMany' ? at(17) : null;
+    return html`<g><path d=${d} />${ring && html`<circle cx=${ring[0]} cy=${ring[1]} r="4" />`}</g>`;
+  }
+
+  function ErdCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {table} 또는 {rel}
+    const width = spec.cardWidth;
+    const tables = Object.fromEntries(spec.tables.map(t => [t.id, t]));
+    const paths = spec.relations.map(r => erdPath(r, tables[r.from], tables[r.to], width));
+    const lit = new Set(), rows = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.table && r.to !== active.table) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+        rows.add(r.from + '.' + tables[r.from].columns[pkRow(tables[r.from])][0]);
+        rows.add(r.to + '.' + r.fk);
+      });
+      if (active.table) cards.add(active.table);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    // 강조한 선이 위에 오도록 마지막에 그린다
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas erd" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i], p = paths[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${'erd-rel' + state(lit.has(i))}>
+                  <path className="erd-line" d=${'M' + p.map(x => x.join(',')).join(' L')} />
+                  ${crow(r.fromCard, p[0], p[1])}${crow(r.toCard, p[p.length - 1], p[p.length - 2])}
+                </g>`;
+            })}
+          </svg>
+          ${spec.tables.map(t => html`
+            <div key=${t.id} data-id=${t.id} tabIndex="0" className=${'erd-table' + state(cards.has(t.id))}
+              style=${{ left: t.x, top: t.y, width, height: cardHeight(t) }} ...${over({ table: t.id })}>
+              <div className="erd-head"><b>${t.id}</b><span>${t.ko}</span></div>
+              ${t.columns.map(([name, type, comment, key]) => html`
+                <div key=${name} className=${'erd-row' + (rows.has(t.id + '.' + name) ? ' lit' : '')}>
+                  <span className=${'erd-key ' + key}>${key}</span>
+                  <span className="erd-name">${name}</span>
+                  <span className="erd-comment">${comment}</span>
+                  <span className="erd-type">${type}</span>
+                </div>`)}
+            </div>`)}
+          ${spec.relations.map((r, i) => {
+            const [x, y, align] = r.labelAt;
+            return html`
+              <div key=${i} data-label=${i} tabIndex="0" className=${`erd-label ${align}${state(lit.has(i))}`} style=${{ left: x, top: y }}
+                title=${`${r.from} (${KINDS[r.fromCard]}) · ${r.to} (${KINDS[r.toCard]}) · ${r.to}.${r.fk}`} ...${over({ rel: i })}>${r.label}</div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const Notation = ({ kind }) => html`
+    <svg className="erd-mark" width="30" height="16" aria-hidden="true"><path className="erd-line" d="M0,8 L30,8" />${crow(kind, [30, 8], [0, 8])}</svg>`;
+
+  // ---------------------------------------------------------------- 클래스 다이어그램 (카드 + UML 관계)
+  const UML = { head: 34, stereo: 50, line: 20, pad: 6, ch: 7.65 };
+  const UML_KINDS = { extends: '상속', implements: '구현', depends: '의존', composes: '합성' };
+  const STEREO = { interface: '«interface»', abstract: '«abstract»' };
+
+  // 긴 시그니처는 괄호·쉼표·반환 타입 앞에서 줄을 바꾼다. 줄을 이어 붙이면 원문과 같다
+  function wrapMember(text, width) {
+    const n = Math.floor((width - 24) / UML.ch);
+    if (text.length <= n) return [text];
+    const parts = text.split(/(?<=\()|(?<=, )|(?<=\) )/).flatMap(p => p.length > n - 2 ? p.split(/(?<= )/) : [p]);
+    const rows = [];
+    let row = '';
+    for (const p of parts) {
+      if (row && (row + p).trimEnd().length > (rows.length ? n - 2 : n)) { rows.push(row); row = p; } else row += p;
+    }
+    rows.push(row);
+    return rows;
+  }
+
+  function umlBox(c) {
+    const sections = [c.members.filter(m => !m.includes('(')), c.members.filter(m => m.includes('('))]
+      .filter(s => s.length).map(s => s.map(m => wrapMember(m, c.w)));
+    const head = c.stereotype ? UML.stereo : UML.head;
+    const h = head + sections.reduce((sum, s) => sum + s.flat().length * UML.line + 2 * UML.pad + 1, 0) + 2;
+    return { x: c.x, y: c.y, w: c.w, h, head, sections };
+  }
+
+  function umlPath(r, a, b) {
+    const point = (box, [side, off]) => side === 'top' ? [box.x + off, box.y] : side === 'bottom' ? [box.x + off, box.y + box.h]
+      : side === 'left' ? [box.x, box.y + off] : [box.x + box.w, box.y + off];
+    const s = point(a, r.a), e = point(b, r.b), ref = { sx: s[0], sy: s[1], ex: e[0], ey: e[1] };
+    return [s, ...(r.via ?? []).map(p => p.map(v => ref[v] ?? v)), e];
+  }
+
+  // 선 끝(end)에서 next 방향으로 UML 기호를 그린다
+  function umlMark(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side].join(',');
+    if (kind === 'depends') return html`<path className="uml-arrow" d=${`M${at(10, 5)} L${at(0)} L${at(10, -5)}`} />`;
+    if (kind === 'composes') return html`<polygon className="uml-diamond" points=${[at(0), at(9, 5.5), at(18), at(9, -5.5)].join(' ')} />`;
+    return html`<polygon className="uml-triangle" points=${[at(0), at(13, 7.5), at(13, -7.5)].join(' ')} />`;
+  }
+  // 합성 표시는 소유자(from) 끝에, 나머지는 대상(to) 끝에
+  const umlEnd = (kind, p) => kind === 'composes' ? umlMark(kind, p[0], p[1]) : umlMark(kind, p[p.length - 1], p[p.length - 2]);
+
+  function MemberRows({ rows }) {
+    return rows.map((lines, k) => {
+      const name = lines[0].match(/^([+\-#~])([^(:]*)(.*)$/);
+      return lines.map((text, i) => html`
+        <div key=${k + '-' + i} className=${'uml-line' + (i ? ' more' : '')}>${i === 0 && name
+          ? html`<i>${name[1]}</i><b>${name[2]}</b>${name[3]}` : text}</div>`);
+    });
+  }
+
+  function ClassCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {id} 또는 {rel}
+    const boxes = Object.fromEntries(spec.classes.map(c => [c.id, umlBox(c)]));
+    const paths = spec.relations.map(r => umlPath(r, boxes[r.from], boxes[r.to]));
+    const lit = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.id && r.to !== active.id) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+      });
+      if (active.id) cards.add(active.id);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+    const line = p => 'M' + p.map(x => x.join(',')).join(' L');
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas uml" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${`uml-rel ${r.type}${state(lit.has(i))}`}>
+                  <path className="uml-link" d=${line(paths[i])} />
+                  <path className="uml-hit" d=${line(paths[i])} ...${over({ rel: i })}><title>${`${r.from} · ${UML_KINDS[r.type]} · ${r.to}`}</title></path>
+                </g>`;
+            })}
+            ${order.map(i => html`<g key=${'m' + i} className=${`uml-rel ${spec.relations[i].type}${state(lit.has(i))}`}>${umlEnd(spec.relations[i].type, paths[i])}</g>`)}
+            ${(spec.dots ?? []).map(([x, y], i) => html`<circle key=${'d' + i} className="uml-dot" cx=${x} cy=${y} r="3.5" />`)}
+          </svg>
+          ${spec.classes.map(c => {
+            const box = boxes[c.id];
+            return html`
+              <div key=${c.id} data-id=${c.id} tabIndex="0" ...${over({ id: c.id })}
+                className=${`uml-card ${c.stereotype === 'abstract' ? 'abstract' : c.stereotype === '추가 예시' ? 'example' : ''}${state(cards.has(c.id))}`}
+                style=${{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+                <div className="uml-head" style=${{ height: box.head }}>
+                  ${c.stereotype && html`<span>${STEREO[c.stereotype] ?? `«${c.stereotype}»`}</span>`}<b>${c.id}</b>
+                </div>
+                ${box.sections.map((rows, k) => html`<div key=${k} className="uml-section"><${MemberRows} rows=${rows} /></div>`)}
+              </div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const umlLegend = () => Object.entries(UML_KINDS).map(([kind, text]) => html`
+    <span key=${kind}>
+      <svg className="uml-mark" width="42" height="16" aria-hidden="true">
+        <g className=${'uml-rel ' + kind}><path className="uml-link" d="M0,8 L42,8" />${umlEnd(kind, [[0, 8], [42, 8]])}</g>
+      </svg>${text}
+    </span>`);
+
+  const erdLegend = () => html`
+    ${Object.entries(KINDS).map(([kind, text]) => html`<span key=${kind}><${Notation} kind=${kind} />${text}</span>`)}
+    <span><b className="erd-key PK">PK</b>기본 키</span>
+    <span><b className="erd-key FK">FK</b>외래 키</span>`;
+
+  // 카드형 그림 공통 틀: 범례, 크게 보기, 가로 스크롤
+  const BOARDS = {
+    erd: { Canvas: ErdCanvas, legend: erdLegend, hint: '옆으로 밀면 오른쪽 테이블이 보여요', name: 'ERD 크게 보기' },
+    class: { Canvas: ClassCanvas, legend: umlLegend, hint: '옆으로 밀면 오른쪽 클래스가 보여요', name: '클래스 다이어그램 크게 보기' },
+  };
+
+  function Board({ spec }) {
+    const { Canvas, legend, hint, name } = BOARDS[spec.type];
+    const [scale, setScale] = useState(1);
+    const [overflow, setOverflow] = useState(false);
+    const [zoom, setZoom] = useState(null); // 크게 보기 배율. null 이면 닫힘
+    const wrap = useRef(null), dialog = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => {
+        const room = wrap.current.clientWidth, next = Math.max(spec.minScale, Math.min(1, room / spec.width));
+        setScale(next);
+        setOverflow(spec.width * next > room + 1);
+      };
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+    useLayoutEffect(() => {
+      if (zoom !== null && !dialog.current.open) dialog.current.showModal();
+    }, [zoom]);
+    const close = () => dialog.current.close();
+
+    return html`
+      <div className="dg">
+        <div className="erd-bar">
+          <div className="erd-legend">${legend()}</div>
+          <button type="button" className="soft" onClick=${() => setZoom(1)}>크게 보기</button>
+        </div>
+        ${overflow && html`<div className="erd-hint">${hint}</div>`}
+        <div className="dg-scroll" ref=${wrap}><${Canvas} spec=${spec} scale=${scale} /></div>
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+        <dialog ref=${dialog} className="erd-zoom" aria-label=${name} onClose=${() => setZoom(null)}
+          onClick=${e => { if (e.target === dialog.current) close(); }}>
+          ${zoom !== null && html`
+            <div className="bar">
+              <button type="button" className="soft" onClick=${() => setZoom(zoom / 1.2)}>− 축소</button>
+              <button type="button" className="soft" onClick=${() => setZoom(zoom * 1.2)}>+ 확대</button>
+              <button type="button" className="soft" onClick=${close}>닫기</button>
+            </div>
+            <div className="stage"><${Canvas} spec=${spec} scale=${zoom} /></div>`}
+        </dialog>
+      </div>`;
+  }
+
+  let drawn = 0;
+  figures.forEach((figure, i) => {
+    const canvas = figure.querySelector('.canvas');
+    canvas.textContent = '';
+    canvas.classList.add('react');
+    const spec = window.DIAGRAMS[figure.dataset.diagram];
+    ReactDOM.flushSync(() => ReactDOM.createRoot(canvas).render(BOARDS[spec.type] ? html`<${Board} spec=${spec} />` : html`<${Diagram} spec=${spec} uid=${'dg' + i} />`));
+    drawn++;
+  });
+  document.body.dataset.diagrams = drawn;
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  dispatchEvent(new Event('resize'));
+})();
+</script>
+</body>
+</html>

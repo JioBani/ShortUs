@@ -1,0 +1,134 @@
+/* React 다이어그램: 흰 바탕, 연한 파랑 클러스터, 회색 직각 선. 색은 Calm 토큰만 쓴다 */
+.canvas.react{overflow:visible;text-align:left;color:inherit;font-size:inherit}
+.dg-scroll{overflow-x:auto}
+.dg-sizer{margin:0 auto;overflow:hidden}
+.dg-canvas{position:relative;transform-origin:0 0;line-height:18px}
+.dg-cluster{position:absolute;border-radius:var(--r-lg);border:1px solid var(--accent-muted);background:var(--accent-subtle)}
+.dg-cluster.white{background:var(--surface)}
+.dg-cluster.dashed{background:transparent;border-style:dashed;border-color:var(--text-disabled)}
+.dg-cluster-head{position:absolute;left:var(--md);top:var(--sm);display:flex;align-items:center;gap:6px}
+.dg-chip{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:600;color:var(--text-secondary);background:var(--surface);border-radius:var(--r-sm);padding:0 6px;white-space:nowrap}
+.dg-chip:hover{color:var(--accent-pressed)}
+.dg-cluster-head.stacked{flex-direction:column;align-items:flex-start;gap:2px}
+.dg-cluster-title{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap}
+.dg-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dg-line{fill:none;stroke:var(--text-tertiary);stroke-width:1.25;transition:opacity .14s,stroke .14s}
+.dg-line.dotted{stroke-dasharray:5 4}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-line.dim{opacity:.2}
+.dg-head path{fill:var(--text-tertiary)}
+.dg-head.on path,.dg-head.strong path{fill:var(--accent)}
+.dg-line.strong{stroke:var(--accent);stroke-width:2.25}
+.dg-node{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:var(--r-lg);transition:opacity .14s,background .14s,box-shadow .14s,scale .11s}
+.dg-icons{display:flex;gap:10px;margin-bottom:6px}
+.dg-icon{display:block;object-fit:contain}
+.dg-title{font-size:13.5px;font-weight:600;color:var(--text-strong);white-space:nowrap}
+.dg-sub{font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+.dg-node.plain{justify-content:center;background:var(--surface);border:1px solid var(--accent-muted)}
+.dg-node.block{justify-content:center;gap:var(--xs);padding:var(--md);background:var(--accent-subtle);border:1px solid var(--accent-muted);border-radius:var(--r-xl)}
+.dg-node.block .dg-title{font-size:18px;line-height:26px}
+.dg-node.block .dg-sub{font-size:13px;line-height:20px}
+.dg-node.block .dg-icons{margin-bottom:var(--sm)}
+.dg-node.cylinder{justify-content:center;padding-top:16px}
+.dg-cylinder{position:absolute;inset:0;overflow:visible}
+.dg-cylinder path,.dg-cylinder ellipse{fill:var(--surface);stroke:var(--accent-muted);stroke-width:1.5}
+.dg-node.cylinder .dg-title{position:relative}
+.dg-node.cylinder.on{box-shadow:none}
+.dg-node.cylinder.on path,.dg-node.cylinder.on ellipse{stroke:var(--accent);stroke-width:2}
+.dg-node.optional{border:1.5px dashed var(--text-tertiary)}
+.dg-node.on{box-shadow:0 0 0 2px var(--accent)}
+.dg-node.dim{opacity:.35}
+.dg-label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:max-content;background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:500;color:var(--text-secondary);text-align:center;transition:opacity .14s,color .14s}
+.dg-label.on{color:var(--accent-pressed);font-weight:700}
+.dg-label.dim{opacity:.25}
+/* 번호 흐름: 번호 배지 + 설명을 가로로 */
+.dg-label.numbered{flex-direction:row;gap:6px;text-align:left;font-size:12.5px;color:var(--text-primary);padding:3px var(--sm) 3px 4px;border-radius:var(--r-lg)}
+.dg-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12.5px;font-weight:700}
+.dg-rows{display:flex;flex-direction:column}
+.dg-label.side-left{transform:translate(-100%,-50%)}
+.dg-label.side-right{transform:translate(0,-50%)}
+/* 핵심 흐름은 진하게, 보조 경로는 한 단계 약하게(회색 점선 + 라벨 글자) */
+.dg-line.core{stroke:var(--text-secondary);stroke-width:1.75}
+.dg-line.weak{stroke:var(--text-disabled)}
+.dg-head.core path{fill:var(--text-secondary)}
+.dg-head.weak path{fill:var(--text-disabled)}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-label.weak{color:var(--text-secondary);font-weight:500}
+.dg-node.weak{justify-content:center;border:1.5px dashed var(--icon-muted);background:var(--surface-subtle)}
+.dg-node.weak .dg-icon{opacity:.4}
+.dg-node.weak .dg-title{color:var(--text-secondary)}
+/* 꼭 보여야 하는 조건 */
+.dg-label.key{gap:3px;font-size:12.5px;color:var(--text-primary);padding:var(--xs) var(--sm)}
+.dg-pill{background:var(--accent);color:var(--on-accent);border-radius:var(--r-sm);padding:1px var(--sm);font-size:13px;font-weight:700}
+.dg-canvas .jump{cursor:pointer}
+.dg-node.jump:active{scale:.98}
+.dg-cluster-title.jump:hover{color:var(--accent-pressed)}
+.dg-legend{display:flex;justify-content:center;gap:var(--lg);padding-top:var(--lg);font-size:12px;color:var(--text-secondary)}
+.dg-legend span{display:inline-flex;align-items:center;gap:6px}
+.dg-swatch{width:22px;height:14px;border-radius:5px;background:var(--surface);border:1.5px solid var(--accent-muted)}
+.dg-legend + .dg-caption{padding-top:var(--sm)}
+.dg-caption{padding-top:var(--lg);text-align:center;font-size:14px;font-weight:600;color:var(--text-primary)}
+tbody tr.flash,tbody tr.flash:hover{animation:flash 2.2s ease}
+@keyframes flash{0%,60%{background:var(--accent-subtle)}100%{background:transparent}}
+/* ERD: 테이블 카드(연한 강조색 머리 + 줄무늬), 직각 선 + crow's foot */
+.erd-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--md);padding-bottom:var(--md)}
+.erd-legend{display:flex;flex-wrap:wrap;gap:var(--xs) var(--lg);font-size:12px;color:var(--text-secondary)}
+.erd-legend span{display:inline-flex;align-items:center;gap:6px}
+.erd-legend .erd-key{width:24px}
+.erd-bar .soft{flex:none}
+.erd-hint{font-size:12px;color:var(--text-tertiary);padding-bottom:var(--sm)}
+.erd-table{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;line-height:18px;transition:opacity .14s,box-shadow .14s}
+.erd-head{box-sizing:border-box;height:40px;display:flex;align-items:center;gap:var(--sm);padding:0 var(--md);background:var(--accent-muted);color:var(--text-strong);white-space:nowrap}
+.erd-head b{font-family:var(--mono);font-size:14px;font-weight:700}
+.erd-head span{font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.erd-row{box-sizing:border-box;height:28px;display:flex;align-items:center;gap:var(--sm);padding:0 10px 0 var(--sm);white-space:nowrap}
+.erd-row:nth-child(odd){background:var(--surface-subtle)}
+.erd-row.lit{background:var(--accent-subtle);box-shadow:inset 3px 0 0 var(--accent)}
+.erd-key{flex:none;box-sizing:border-box;width:22px;height:15px;border-radius:4px;font-family:var(--font);font-size:9.5px;line-height:13px;font-weight:700;text-align:center;border:1px solid transparent}
+.erd-key.PK{background:var(--accent-pressed);border-color:var(--accent-pressed);color:var(--on-accent)}
+.erd-key.FK{background:var(--surface);border-color:var(--accent);color:var(--accent-pressed)}
+.erd-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text-strong)}
+.erd-comment{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:500;color:var(--text-secondary)}
+.erd-type{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--text-tertiary)}
+.erd-rel path,.erd-rel circle,.erd-mark path,.erd-mark circle{fill:none;stroke:var(--text-tertiary);stroke-width:1.4}
+.erd-rel circle,.erd-mark circle{fill:var(--surface)}
+.erd-mark{overflow:visible}
+.erd-rel{transition:opacity .14s}
+.erd-rel.on path,.erd-rel.on circle{stroke:var(--accent);stroke-width:2.2}
+.erd-rel.dim{opacity:.2}
+.erd-label{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:600;color:var(--text-primary);white-space:nowrap;cursor:default;transition:opacity .14s,color .14s}
+.erd-label.left{transform:translate(0,-50%)}
+.erd-label.right{transform:translate(-100%,-50%)}
+.erd-label.on{color:var(--accent-pressed);font-weight:700}
+.erd-label.dim{opacity:.25}
+.erd-table.on{box-shadow:0 0 0 2px var(--accent)}
+.erd-table.dim{opacity:.4}
+.erd-zoom .stage .dg-sizer{margin:0 auto}
+/* 클래스 다이어그램: 머리글(이름) / 속성 / 메서드, UML 관계 4종 */
+.uml-card{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;transition:opacity .14s,box-shadow .14s}
+.uml-head{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--accent-muted);color:var(--text-strong);line-height:18px;white-space:nowrap}
+.uml-head span{font-size:11.5px;font-weight:600;color:var(--text-primary)}
+.uml-head b{font-size:15px;font-weight:700}
+.uml-card.abstract .uml-head b{font-style:italic}
+.uml-card.example{border:1.5px dashed var(--accent)}
+.uml-card.example .uml-head{background:var(--accent-subtle)}
+.uml-section{padding:6px 11px}
+.uml-section + .uml-section{border-top:1px solid var(--fill-hover)}
+.uml-head + .uml-section{border-top:1px solid transparent}
+.uml-line{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:0;color:var(--text-primary);white-space:pre}
+.uml-line.more{padding-left:2ch}
+.uml-line i{font-style:normal;color:var(--accent-pressed);font-weight:700}
+.uml-line b{font-weight:700;color:var(--text-strong)}
+.uml-rel{transition:opacity .14s}
+.uml-rel path,.uml-rel polygon{stroke:var(--text-tertiary);stroke-width:1.4;fill:none}
+.uml-rel.depends .uml-link,.uml-rel.implements .uml-link{stroke-dasharray:6 4}
+.uml-rel .uml-triangle{fill:var(--surface)}
+.uml-rel .uml-diamond{fill:var(--text-tertiary)}
+.uml-rel .uml-hit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+.uml-dot{fill:var(--text-tertiary)}
+.uml-rel.on path:not(.uml-hit),.uml-rel.on polygon{stroke:var(--accent);stroke-width:2.2}
+.uml-rel.on .uml-diamond{fill:var(--accent)}
+.uml-rel.dim{opacity:.18}
+.uml-card.on{box-shadow:0 0 0 2px var(--accent)}
+.uml-card.dim{opacity:.4}
+.uml-mark{overflow:visible}

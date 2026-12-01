@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>판정 서버 클래스 설계</title>
+<style>
+@font-face{font-family:"CalmPretendard";font-weight:400;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Regular.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:500;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Medium.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:600;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-SemiBold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:700;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Bold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")}
+
+/* calm_ui lib/src/foundation 토큰 */
+:root{
+  --page:#F2F4F6; --surface:#FFFFFF; --surface-subtle:#F9FAFB; --fill:#F2F4F6; --fill-hover:#E5E8EB; --divider:#F2F4F6;
+  --text-strong:#191F28; --text-primary:#333D4B; --text-secondary:#6B7684; --text-tertiary:#8B95A1; --text-disabled:#B0B8C1; --icon-muted:#D1D6DB; --on-accent:#FFFFFF;
+  --accent:#3182F6; --accent-pressed:#1B64DA; --accent-subtle:#E8F3FF; --accent-muted:#B8D6FC;
+  --danger:#F04452; --danger-pressed:#D22030; --danger-subtle:#FFEEF0;
+  --scrim:rgba(0,0,0,.4); --shadow-menu:rgba(0,0,0,.25);
+  --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px; --page-x:40px; --page-y:28px; --card-gap:16px; --card-padding:28px;
+  --r-sm:6px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-card:22px; --r-dialog:24px;
+  --font:"CalmPretendard","Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--page-y)}
+body{margin:0;background:var(--page);color:var(--text-primary);font:500 15px/1.7 var(--font);letter-spacing:-.1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--xl);max-width:1600px;margin:0 auto;padding:var(--page-y) var(--page-x)}
+nav.toc{position:sticky;top:var(--page-y);align-self:start;max-height:calc(100vh - 2 * var(--page-y));overflow:auto;background:var(--surface);border-radius:var(--r-card);padding:var(--lg) var(--md)}
+nav.toc .toc-title{font-size:12px;color:var(--text-tertiary);padding:0 var(--md) var(--sm)}
+nav.toc a{display:block;text-decoration:none;border-radius:var(--r-md);padding:3px var(--md);line-height:1.45;transition:background .14s,color .14s,transform .11s}
+nav.toc a.l2{font-size:14px;font-weight:600;color:var(--text-primary);margin-top:2px}
+nav.toc a.l3{font-size:13px;font-weight:500;color:var(--text-tertiary);padding-left:26px}
+nav.toc a:hover{background:var(--surface-subtle);color:var(--text-strong)}
+nav.toc a:active{transform:scale(.97)}
+nav.toc a.active{background:var(--accent-subtle);color:var(--accent-pressed);font-weight:700}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--card-gap)}
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--card-padding) 32px}
+h1{font-size:26px;line-height:1.35;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--md)}
+h2{font-size:20px;line-height:1.4;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--lg)}
+h3{font-size:17px;line-height:1.45;font-weight:700;color:var(--text-strong);letter-spacing:-.3px;margin:0 0 var(--md)}
+h2 .badge,h3 .badge{position:relative;top:-2px}
+.sub{margin-top:var(--xxl);padding-top:var(--xl);border-top:1px solid var(--divider)}
+h2 + .sub{margin-top:0;padding-top:0;border-top:0}
+p{margin:0 0 var(--lg)}
+.card > :last-child,.sub > :last-child{margin-bottom:0}
+.hero p{color:var(--text-secondary);font-size:14px;margin-bottom:var(--sm)}
+ul,ol{margin:0 0 var(--lg);padding-left:20px}
+li{margin:var(--sm) 0}
+li::marker{color:var(--text-tertiary)}
+strong{font-weight:700;color:var(--text-strong)}
+a.ref{color:var(--accent-pressed);text-decoration:none;font-weight:600}
+a.ref:hover{text-decoration:underline}
+a.ref > code{color:var(--accent-pressed)}
+code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+:not(pre) > code{background:var(--fill);border-radius:var(--r-sm);padding:1px 4px;color:var(--text-primary);overflow-wrap:anywhere;word-break:break-word;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+:not(pre) > code.ko{font-family:var(--font);font-size:.93em;word-break:keep-all;overflow-wrap:normal}
+:not(pre) > code.nw{white-space:nowrap}
+
+/* 배지 (CalmTag). 색과 함께 글자·기호를 둔다 */
+.badge{display:inline-block;font-family:var(--font);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.1px;border-radius:var(--r-sm);padding:1px 7px;white-space:nowrap;vertical-align:1px;background:var(--fill);color:var(--text-secondary)}
+.badge.fixed{background:var(--fill-hover);color:var(--text-primary)}
+.badge.fixed::before{content:"✓ "}
+.badge.proposed{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.proposed::before{content:"◇ "}
+.badge.pass{background:var(--fill-hover);color:var(--text-primary)}
+.badge.pass::before{content:"✓ "}
+.badge.revise{background:var(--danger);color:var(--on-accent)}
+.badge.revise::before{content:"✕ "}
+.badge.review{background:var(--danger-subtle);color:var(--danger-pressed)}
+.badge.review::before{content:"? "}
+.badge.issue{background:var(--fill);color:var(--text-primary)}
+.badge.doing{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.doing::before{content:"● "}
+.badge.waiting{background:var(--fill-hover);color:var(--text-secondary)}
+.badge.waiting::before{content:"○ "}
+.badge.done::before{content:"✓ "}
+.badge.prov.code{background:var(--text-secondary);color:var(--on-accent)}
+.badge.prov.model{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.prov.unmeasured{background:var(--surface);color:var(--text-secondary);outline:1px dashed var(--text-disabled);outline-offset:-1px}
+.marks .badge + .vh + .badge{margin-left:var(--xs)}
+.vh{font-size:0}
+.marks{margin:0 2px}
+
+/* 표 */
+.table-wrap{overflow-x:auto;margin:0 0 var(--lg);background:var(--surface-subtle);border-radius:var(--r-xl);padding:var(--xs) var(--sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--text-tertiary);padding:var(--md);border-bottom:1px solid var(--fill-hover);white-space:nowrap}
+td{padding:var(--md);vertical-align:top;border-bottom:1px solid var(--fill-hover)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--surface)}
+td:first-child{font-weight:600;color:var(--text-strong);min-width:104px}
+td:first-child code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+td.short{white-space:nowrap}
+table.prose td:first-child{font-weight:500;color:var(--text-primary)}
+table.issues td:first-child{min-width:0;width:1%;white-space:nowrap}
+table.issues th:first-child{width:1%}
+table.issues td:nth-child(2){font-weight:600;color:var(--text-strong);width:22%}
+table.issues td:nth-child(3){color:var(--text-secondary);width:37%}
+table.num td:first-child,table.num th:first-child{width:1%;min-width:0;white-space:nowrap}
+table.matrix{font-size:13.5px}
+table.matrix th,table.matrix td{padding:var(--md) var(--sm)}
+table.matrix td:first-child{min-width:0;white-space:nowrap}
+/* 이어지는 표들의 열 위치를 맞춘다 */
+table.schema{table-layout:fixed}
+table.schema th:nth-child(1){width:208px}
+table.schema th:nth-child(2){width:176px}
+table.schema th:nth-child(3){width:28%}
+table.codes th:first-child{width:280px}
+/* 표 이름 줄: 앞 표와는 띄우고 자기 표에는 붙인다 */
+p.tname{margin:var(--xxl) 0 var(--sm);color:var(--text-secondary);font-size:14px}
+p.tname > code:first-child{background:none;padding:0;font-size:15px;font-weight:700;color:var(--text-strong)}
+h3 + p.tname{margin-top:0}
+
+/* 코드 */
+.code{background:var(--surface-subtle);border-radius:var(--r-xl);margin:0 0 var(--lg);overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sm);padding:var(--sm) var(--sm) 0 var(--lg);font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.code pre{margin:0;padding:var(--sm) var(--lg) var(--lg);overflow-x:auto}
+.code code{font-size:13px;line-height:1.75;color:var(--text-primary);word-break:normal;overflow-wrap:normal;white-space:pre}
+.code .badge{font-family:var(--mono);vertical-align:0;line-height:1.4;padding:0 6px}
+.code .q{opacity:.65}
+.t-com{color:var(--text-secondary);font-family:var(--font);letter-spacing:0}
+.t-kw{color:var(--text-strong);font-weight:700}
+.t-str{color:var(--accent-pressed)}
+.t-num,.t-key{color:var(--text-strong);font-weight:600}
+button.soft{font:600 12.5px/1 var(--font);color:var(--text-primary);background:var(--fill);border:0;border-radius:var(--r-md);height:34px;padding:0 var(--md);cursor:pointer;transition:background .14s,transform .11s}
+button.soft:hover{background:var(--fill-hover)}
+button.soft:active{transform:scale(.97)}
+
+/* 다이어그램 */
+.diagram{margin:0 0 var(--xl);padding-top:var(--xs);background:var(--surface);border-radius:var(--r-xl)}
+.diagram-head{display:flex;justify-content:flex-end;margin-bottom:var(--sm)}
+.canvas{overflow-x:auto;text-align:center;color:var(--text-tertiary);font-size:13px}
+.canvas svg{height:auto;display:block;margin:0 auto}
+.diagram.sequence .canvas svg{min-width:880px}
+.canvas.failed{color:var(--danger-pressed);background:var(--danger-subtle);border-radius:var(--r-xl);padding:var(--lg);text-align:left;white-space:pre-wrap}
+dialog{border:0;border-radius:var(--r-dialog);padding:var(--lg);width:96vw;max-width:96vw;height:92vh;background:var(--surface);box-shadow:0 12px 40px var(--shadow-menu)}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{display:flex;flex-direction:column;gap:var(--md)}
+dialog .bar{display:flex;justify-content:flex-end;gap:var(--sm)}
+dialog .stage{flex:1;overflow:auto;outline:0}
+dialog .stage svg{display:block;margin:0 auto;max-width:none!important;height:auto}
+
+@media (max-width:1200px){
+  .layout{display:flex;flex-direction:column;gap:var(--card-gap);padding:var(--lg)}
+  main{display:contents}
+  header.hero{order:-2}
+  nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:3 200px;column-gap:var(--lg)}
+  nav.toc .toc-title{column-span:all}
+  nav.toc .toc-group{break-inside:avoid}
+}
+/* 넓은 문서: 폭과 상관없이 목차를 위에 */
+body.wide .layout{display:flex;flex-direction:column;gap:var(--card-gap)}
+body.wide main{display:contents}
+body.wide header.hero{order:-2}
+body.wide nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:4 200px;column-gap:var(--lg)}
+body.wide nav.toc .toc-title{column-span:all}
+body.wide nav.toc .toc-group{break-inside:avoid}
+@media (max-width:860px){
+  .card{padding:var(--xl) var(--lg)}
+  table{min-width:640px}
+  table.schema{min-width:720px}
+  table.schema th:nth-child(1){width:190px}
+  table.schema th:nth-child(2){width:146px}
+  table.schema th:nth-child(3){width:24%}
+}
+@media print{nav.toc,.diagram-head,.copy{display:none}.layout{display:block;padding:0}.card{padding:var(--lg) 0}}
+/* React 다이어그램: 흰 바탕, 연한 파랑 클러스터, 회색 직각 선. 색은 Calm 토큰만 쓴다 */
+.canvas.react{overflow:visible;text-align:left;color:inherit;font-size:inherit}
+.dg-scroll{overflow-x:auto}
+.dg-sizer{margin:0 auto;overflow:hidden}
+.dg-canvas{position:relative;transform-origin:0 0;line-height:18px}
+.dg-cluster{position:absolute;border-radius:var(--r-lg);border:1px solid var(--accent-muted);background:var(--accent-subtle)}
+.dg-cluster.white{background:var(--surface)}
+.dg-cluster.dashed{background:transparent;border-style:dashed;border-color:var(--text-disabled)}
+.dg-cluster-head{position:absolute;left:var(--md);top:var(--sm);display:flex;align-items:center;gap:6px}
+.dg-chip{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:600;color:var(--text-secondary);background:var(--surface);border-radius:var(--r-sm);padding:0 6px;white-space:nowrap}
+.dg-chip:hover{color:var(--accent-pressed)}
+.dg-cluster-head.stacked{flex-direction:column;align-items:flex-start;gap:2px}
+.dg-cluster-title{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap}
+.dg-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dg-line{fill:none;stroke:var(--text-tertiary);stroke-width:1.25;transition:opacity .14s,stroke .14s}
+.dg-line.dotted{stroke-dasharray:5 4}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-line.dim{opacity:.2}
+.dg-head path{fill:var(--text-tertiary)}
+.dg-head.on path,.dg-head.strong path{fill:var(--accent)}
+.dg-line.strong{stroke:var(--accent);stroke-width:2.25}
+.dg-node{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:var(--r-lg);transition:opacity .14s,background .14s,box-shadow .14s,scale .11s}
+.dg-icons{display:flex;gap:10px;margin-bottom:6px}
+.dg-icon{display:block;object-fit:contain}
+.dg-title{font-size:13.5px;font-weight:600;color:var(--text-strong);white-space:nowrap}
+.dg-sub{font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+.dg-node.plain{justify-content:center;background:var(--surface);border:1px solid var(--accent-muted)}
+.dg-node.block{justify-content:center;gap:var(--xs);padding:var(--md);background:var(--accent-subtle);border:1px solid var(--accent-muted);border-radius:var(--r-xl)}
+.dg-node.block .dg-title{font-size:18px;line-height:26px}
+.dg-node.block .dg-sub{font-size:13px;line-height:20px}
+.dg-node.block .dg-icons{margin-bottom:var(--sm)}
+.dg-node.cylinder{justify-content:center;padding-top:16px}
+.dg-cylinder{position:absolute;inset:0;overflow:visible}
+.dg-cylinder path,.dg-cylinder ellipse{fill:var(--surface);stroke:var(--accent-muted);stroke-width:1.5}
+.dg-node.cylinder .dg-title{position:relative}
+.dg-node.cylinder.on{box-shadow:none}
+.dg-node.cylinder.on path,.dg-node.cylinder.on ellipse{stroke:var(--accent);stroke-width:2}
+.dg-node.optional{border:1.5px dashed var(--text-tertiary)}
+.dg-node.on{box-shadow:0 0 0 2px var(--accent)}
+.dg-node.dim{opacity:.35}
+.dg-label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:max-content;background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:500;color:var(--text-secondary);text-align:center;transition:opacity .14s,color .14s}
+.dg-label.on{color:var(--accent-pressed);font-weight:700}
+.dg-label.dim{opacity:.25}
+/* 번호 흐름: 번호 배지 + 설명을 가로로 */
+.dg-label.numbered{flex-direction:row;gap:6px;text-align:left;font-size:12.5px;color:var(--text-primary);padding:3px var(--sm) 3px 4px;border-radius:var(--r-lg)}
+.dg-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12.5px;font-weight:700}
+.dg-rows{display:flex;flex-direction:column}
+.dg-label.side-left{transform:translate(-100%,-50%)}
+.dg-label.side-right{transform:translate(0,-50%)}
+/* 핵심 흐름은 진하게, 보조 경로는 한 단계 약하게(회색 점선 + 라벨 글자) */
+.dg-line.core{stroke:var(--text-secondary);stroke-width:1.75}
+.dg-line.weak{stroke:var(--text-disabled)}
+.dg-head.core path{fill:var(--text-secondary)}
+.dg-head.weak path{fill:var(--text-disabled)}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-label.weak{color:var(--text-secondary);font-weight:500}
+.dg-node.weak{justify-content:center;border:1.5px dashed var(--icon-muted);background:var(--surface-subtle)}
+.dg-node.weak .dg-icon{opacity:.4}
+.dg-node.weak .dg-title{color:var(--text-secondary)}
+/* 꼭 보여야 하는 조건 */
+.dg-label.key{gap:3px;font-size:12.5px;color:var(--text-primary);padding:var(--xs) var(--sm)}
+.dg-pill{background:var(--accent);color:var(--on-accent);border-radius:var(--r-sm);padding:1px var(--sm);font-size:13px;font-weight:700}
+.dg-canvas .jump{cursor:pointer}
+.dg-node.jump:active{scale:.98}
+.dg-cluster-title.jump:hover{color:var(--accent-pressed)}
+.dg-legend{display:flex;justify-content:center;gap:var(--lg);padding-top:var(--lg);font-size:12px;color:var(--text-secondary)}
+.dg-legend span{display:inline-flex;align-items:center;gap:6px}
+.dg-swatch{width:22px;height:14px;border-radius:5px;background:var(--surface);border:1.5px solid var(--accent-muted)}
+.dg-legend + .dg-caption{padding-top:var(--sm)}
+.dg-caption{padding-top:var(--lg);text-align:center;font-size:14px;font-weight:600;color:var(--text-primary)}
+tbody tr.flash,tbody tr.flash:hover{animation:flash 2.2s ease}
+@keyframes flash{0%,60%{background:var(--accent-subtle)}100%{background:transparent}}
+/* ERD: 테이블 카드(연한 강조색 머리 + 줄무늬), 직각 선 + crow's foot */
+.erd-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--md);padding-bottom:var(--md)}
+.erd-legend{display:flex;flex-wrap:wrap;gap:var(--xs) var(--lg);font-size:12px;color:var(--text-secondary)}
+.erd-legend span{display:inline-flex;align-items:center;gap:6px}
+.erd-legend .erd-key{width:24px}
+.erd-bar .soft{flex:none}
+.erd-hint{font-size:12px;color:var(--text-tertiary);padding-bottom:var(--sm)}
+.erd-table{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;line-height:18px;transition:opacity .14s,box-shadow .14s}
+.erd-head{box-sizing:border-box;height:40px;display:flex;align-items:center;gap:var(--sm);padding:0 var(--md);background:var(--accent-muted);color:var(--text-strong);white-space:nowrap}
+.erd-head b{font-family:var(--mono);font-size:14px;font-weight:700}
+.erd-head span{font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.erd-row{box-sizing:border-box;height:28px;display:flex;align-items:center;gap:var(--sm);padding:0 10px 0 var(--sm);white-space:nowrap}
+.erd-row:nth-child(odd){background:var(--surface-subtle)}
+.erd-row.lit{background:var(--accent-subtle);box-shadow:inset 3px 0 0 var(--accent)}
+.erd-key{flex:none;box-sizing:border-box;width:22px;height:15px;border-radius:4px;font-family:var(--font);font-size:9.5px;line-height:13px;font-weight:700;text-align:center;border:1px solid transparent}
+.erd-key.PK{background:var(--accent-pressed);border-color:var(--accent-pressed);color:var(--on-accent)}
+.erd-key.FK{background:var(--surface);border-color:var(--accent);color:var(--accent-pressed)}
+.erd-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text-strong)}
+.erd-comment{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:500;color:var(--text-secondary)}
+.erd-type{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--text-tertiary)}
+.erd-rel path,.erd-rel circle,.erd-mark path,.erd-mark circle{fill:none;stroke:var(--text-tertiary);stroke-width:1.4}
+.erd-rel circle,.erd-mark circle{fill:var(--surface)}
+.erd-mark{overflow:visible}
+.erd-rel{transition:opacity .14s}
+.erd-rel.on path,.erd-rel.on circle{stroke:var(--accent);stroke-width:2.2}
+.erd-rel.dim{opacity:.2}
+.erd-label{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:600;color:var(--text-primary);white-space:nowrap;cursor:default;transition:opacity .14s,color .14s}
+.erd-label.left{transform:translate(0,-50%)}
+.erd-label.right{transform:translate(-100%,-50%)}
+.erd-label.on{color:var(--accent-pressed);font-weight:700}
+.erd-label.dim{opacity:.25}
+.erd-table.on{box-shadow:0 0 0 2px var(--accent)}
+.erd-table.dim{opacity:.4}
+.erd-zoom .stage .dg-sizer{margin:0 auto}
+/* 클래스 다이어그램: 머리글(이름) / 속성 / 메서드, UML 관계 4종 */
+.uml-card{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;transition:opacity .14s,box-shadow .14s}
+.uml-head{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--accent-muted);color:var(--text-strong);line-height:18px;white-space:nowrap}
+.uml-head span{font-size:11.5px;font-weight:600;color:var(--text-primary)}
+.uml-head b{font-size:15px;font-weight:700}
+.uml-card.abstract .uml-head b{font-style:italic}
+.uml-card.example{border:1.5px dashed var(--accent)}
+.uml-card.example .uml-head{background:var(--accent-subtle)}
+.uml-section{padding:6px 11px}
+.uml-section + .uml-section{border-top:1px solid var(--fill-hover)}
+.uml-head + .uml-section{border-top:1px solid transparent}
+.uml-line{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:0;color:var(--text-primary);white-space:pre}
+.uml-line.more{padding-left:2ch}
+.uml-line i{font-style:normal;color:var(--accent-pressed);font-weight:700}
+.uml-line b{font-weight:700;color:var(--text-strong)}
+.uml-rel{transition:opacity .14s}
+.uml-rel path,.uml-rel polygon{stroke:var(--text-tertiary);stroke-width:1.4;fill:none}
+.uml-rel.depends .uml-link,.uml-rel.implements .uml-link{stroke-dasharray:6 4}
+.uml-rel .uml-triangle{fill:var(--surface)}
+.uml-rel .uml-diamond{fill:var(--text-tertiary)}
+.uml-rel .uml-hit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+.uml-dot{fill:var(--text-tertiary)}
+.uml-rel.on path:not(.uml-hit),.uml-rel.on polygon{stroke:var(--accent);stroke-width:2.2}
+.uml-rel.on .uml-diamond{fill:var(--accent)}
+.uml-rel.dim{opacity:.18}
+.uml-card.on{box-shadow:0 0 0 2px var(--accent)}
+.uml-card.dim{opacity:.4}
+.uml-mark{overflow:visible}
+</style>
+</head>
+<body class="wide">
+<div class="layout">
+<nav class="toc" aria-label="목차"><div class="toc-title">목차</div><div class="toc-group"><a class="l2" href="#s1">1. Controller · Service · Repository</a><a class="l3" href="#s1-1">1.1 Repository · Entity</a></div><div class="toc-group"><a class="l2" href="#s2">2. JudgeService: 검사 모듈</a></div><div class="toc-group"><a class="l2" href="#s3">3. LlmService: 공급자 모듈</a><a class="l3" href="#s3-1">3.1 ShortusService</a></div><div class="toc-group"><a class="l2" href="#s4">4. 결정과 값 타입</a><a class="l3" href="#s4-1">4.1 개발용 예시 검사</a></div></nav>
+<main><header class="card hero" id="top"><h1>판정 서버 클래스 설계</h1><p><a class="ref" href="modules.html"><code class="nw">modules.md</code></a>의 판정 서버를 클래스 단위로 내린 그림이다.</p><p>그림 읽는 법: 속 빈 세모와 실선 = 상속, 속 빈 세모와 점선 = 인터페이스 구현, 점선 화살표 = 의존, 채운 마름모 = 합성. 비동기 메서드의 <code class="nw">Promise</code>는 생략했다. 속성은 주요한 것만 적고, 전체 컬럼은 <a class="ref" href="architecture.html"><code class="nw">architecture.md</code></a> <a class="ref" href="architecture.html#s7">§7</a>에 있다.</p></header><section class="card" id="s1"><h2>1. Controller · Service · Repository</h2><figure class="diagram" data-diagram="s1"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction TB
+  class JobsController {
+    +create(dto: CreateJobDto) JobCreatedDto
+    +get(jobId: string) JobDto
+    +getResult(jobId: string) EvaluationDetailDto
+  }
+  class EvaluationsController {
+    +list(query: EvaluationQueryDto) EvaluationPageDto
+  }
+  class HealthController {
+    +integrations() IntegrationsDto
+  }
+  class SettingsController {
+    +setShortusKey(dto: ShortusKeyDto) void
+  }
+  class JobService {
+    +create(dto: CreateJobDto) EvaluationJob
+    +get(jobId: string) EvaluationJob
+    +getResult(jobId: string) EvaluationDetail
+    +list(query: EvaluationQuery) EvaluationPage
+  }
+  class JobRunner {
+    -queue: QueuedJob[]
+    +enqueue(jobId: string, input: JobInput) void
+    -run(jobId: string) void
+  }
+  class ShortusService {
+    +collect(input: JobInput, jobId: string, onScriptId: OnScriptId) Collected
+    +status() ShortusStatus
+    +setKey(key: string) void
+  }
+  class JudgeService {
+    +judge(input: JudgeInput, options: JudgeOptions) Judgement
+  }
+  class LlmService {
+    +run(request: LlmRequest) LlmResult
+    +status() ProviderStatus[]
+  }
+  class JobRepository {
+    +create(job: EvaluationJob) EvaluationJob
+    +findById(id: string) EvaluationJob
+    +updateStatus(id: string, status: JobStatus) void
+    +saveScriptId(id: string, scriptId: string) void
+    +fail(id: string, stage: JobStatus, failure: CollectionError) void
+    +interruptUnfinished() void
+    +saveCollected(id: string, collected: Collected) void
+  }
+  class EvaluationRepository {
+    +saveAndFinish(jobId: string, judgement: Judgement) void
+    +findDetail(jobId: string) EvaluationDetail
+    +findPage(query: EvaluationQuery) EvaluationPage
+  }
+  class LlmCallRepository {
+    +append(call: LlmCall) void
+  }
+  class PolicyVersionRepository {
+    +register(policy: PolicyVersion) void
+  }
+
+  JobsController ..> JobService
+  EvaluationsController ..> JobService
+  HealthController ..> ShortusService
+  HealthController ..> LlmService
+  SettingsController ..> ShortusService
+  JobService ..> JobRunner
+  JobService ..> ShortusService
+  JobService ..> LlmService
+  JobService ..> JobRepository
+  JobService ..> EvaluationRepository
+  JobRunner ..> ShortusService
+  JobRunner ..> JudgeService
+  JobRunner ..> JobRepository
+  JobRunner ..> EvaluationRepository
+  JudgeService ..> LlmService
+  JudgeService ..> PolicyVersionRepository
+  LlmService ..> LlmCallRepository</script></figure><ul><li><code class="nw">JobService</code>는 작업을 만들기 전에 <code class="nw">ShortusService.status()</code>로 쿼터를, 켜진 LLM 검사가 1개 이상이면 <code class="nw">LlmService.status()</code>로 로그인을 확인한다. 켜진 LLM 검사가 있는지는 <code class="nw">judge/policy.ts</code>의 함수가 정책과 검사 목록으로 계산한다.</li><li><code class="nw">JobRunner</code>는 작업을 한 번에 하나씩 실행한다. 대기열은 메모리에 있어서, 서버가 시작할 때 끝나지 않은 작업을 <code class="nw">failed</code>(<code class="nw">interrupted</code>)로 바꾼다.</li><li><code class="nw">JobRunner</code>가 <code class="nw">JudgeInput</code>을 만든다. <code class="nw">target_sec</code>은 <code class="nw">generation_params</code>에서, 나머지는 원문과 대본 응답에서 꺼낸다.</li><li>쇼더스 대본 ID는 받는 즉시 <code class="nw">saveScriptId</code>로 저장해, 수집이 실패해도 대본 ID 입력으로 이어서 판정할 수 있다.</li><li><code class="nw">saveAndFinish</code>는 판정, 항목 결과, 작업 상태 <code class="nw">done</code>을 한 트랜잭션으로 저장한다.</li></ul><div class="sub" id="s1-1"><h3>1.1 Repository · Entity</h3><figure class="diagram" data-diagram="s1-1"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction LR
+  class JobRepository
+  class EvaluationRepository
+  class LlmCallRepository
+  class PolicyVersionRepository
+  class EvaluationJob {
+    +id: string
+    +inputType: InputType
+    +status: JobStatus
+    +failureCode: string
+    +failureDetail: FailureDetail
+  }
+  class SourceDocument {
+    +id: string
+    +title: string
+    +body: string
+  }
+  class ScriptSnapshot {
+    +id: string
+    +rawResponse: object
+    +sections: Section[]
+  }
+  class Evaluation {
+    +id: string
+    +decision: Decision
+    +reasonCodes: string[]
+  }
+  class CheckResult {
+    +id: string
+    +checkId: string
+    +usage: CheckUsage
+    +status: CheckStatus
+  }
+  class LlmCall {
+    +id: string
+    +callType: string
+    +attempt: number
+    +callStatus: CallStatus
+  }
+  class PolicyVersion {
+    +id: string
+    +label: string
+    +content: object
+  }
+
+  JobRepository ..> EvaluationJob
+  JobRepository ..> SourceDocument
+  JobRepository ..> ScriptSnapshot
+  EvaluationRepository ..> Evaluation
+  EvaluationRepository ..> CheckResult
+  LlmCallRepository ..> LlmCall
+  PolicyVersionRepository ..> PolicyVersion
+  EvaluationJob ..> SourceDocument
+  EvaluationJob ..> ScriptSnapshot
+  Evaluation ..> EvaluationJob
+  Evaluation *-- CheckResult
+  Evaluation ..> PolicyVersion
+  LlmCall ..> EvaluationJob</script></figure><p>Repository는 테이블마다가 아니라 함께 저장되는 단위로 나눈다. 상세 조회는 <code>EvaluationRepository.findDetail</code>이 관련 테이블을 조인해 읽는다.</p></div></section><section class="card" id="s2"><h2>2. JudgeService: 검사 모듈</h2><p><code class="nw">JudgeService</code>는 <code class="nw">Check</code> 인터페이스만 안다. 검사는 하나하나가 독립 클래스이고 서로를 참조하지 않는다.</p><figure class="diagram" data-diagram="s2"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction TB
+  class JudgeService {
+    -checks: Check[]
+    +judge(input: JudgeInput, options: JudgeOptions) Judgement
+  }
+  class Check {
+    <<interface>>
+    +id: string
+    +name: string
+    +reasonCodes: string[]
+    +run(ctx: CheckContext) CheckOutcome
+  }
+  class CodeCheck {
+    <<abstract>>
+    +run(ctx: CheckContext) CheckOutcome
+    #inspect(input: JudgeInput, params: object) CheckOutcome
+  }
+  class LlmCheck {
+    <<abstract>>
+    #calls: LlmCall[]
+    +run(ctx: CheckContext) CheckOutcome
+    #interpret(outputs: CallOutputs, ctx: CheckContext) CheckOutcome
+  }
+  class ExampleCodeCheck {
+    #inspect(input: JudgeInput, params: object) CheckOutcome
+  }
+  class ExampleLlmCheck {
+    #interpret(outputs: CallOutputs, ctx: CheckContext) CheckOutcome
+  }
+  class CheckContext {
+    +input: JudgeInput
+    +paramsOf(checkId: string) object
+    +callLlm(call: LlmCall, repetition: number) object
+  }
+  class LlmCall {
+    <<abstract>>
+    +id: string
+    +schema: JsonSchema
+    +inputs: InputKey[]
+    +after: LlmCall[]
+    +buildPrompt(visible: CallInput) string
+  }
+  class ExampleLlmCall {
+    +buildPrompt(visible: CallInput) string
+  }
+  class LlmPort {
+    <<interface>>
+    +run(request: LlmRequest) LlmResult
+  }
+
+  JudgeService *-- Check
+  JudgeService ..> CheckContext
+  Check <|.. CodeCheck
+  Check <|.. LlmCheck
+  Check ..> CheckContext
+  CodeCheck <|-- ExampleCodeCheck
+  LlmCheck <|-- ExampleLlmCheck
+  LlmCheck ..> LlmCall
+  LlmCall <|-- ExampleLlmCall
+  CheckContext ..> LlmCall
+  CheckContext ..> LlmPort</script></figure><div class="table-wrap"><table class=""><thead><tr><th>하려는 일</th><th>고치는 곳</th><th>고치지 않는 곳</th></tr></thead><tbody><tr><td class="short" data-label="하려는 일">검사 추가</td><td data-label="고치는 곳">검사 클래스 1개, 검사 목록 1줄, 정책 1줄. 기존 호출로 부족할 때만 <code class="nw">LlmCall</code> 1개</td><td data-label="고치지 않는 곳"><code class="nw">JudgeService</code>, 다른 검사</td></tr><tr><td class="short" data-label="하려는 일">검사 교체</td><td data-label="고치는 곳">검사 목록에서 같은 id의 다른 클래스로 1줄 교체</td><td data-label="고치지 않는 곳"><code class="nw">JudgeService</code>, 다른 검사</td></tr><tr><td class="short" data-label="하려는 일">검사 끄기</td><td class="short" data-label="고치는 곳">정책에서 1줄 삭제</td><td class="short" data-label="고치지 않는 곳">코드 전부</td></tr><tr><td class="short" data-label="하려는 일">검사 삭제</td><td data-label="고치는 곳">검사 클래스와 목록·정책 줄</td><td data-label="고치지 않는 곳"><code class="nw">JudgeService</code>, 다른 검사</td></tr></tbody></table></div><ul><li><strong>검사 실행</strong>: <code class="nw">JudgeService</code>는 정책이 켠 검사를 동시에 실행하고 결과를 <code class="nw">decide()</code>에 넘긴다. 검사 하나의 예외는 그 검사의 <code class="nw">execution_failed</code>(<code class="nw">check_error</code>)가 되고 나머지는 계속 실행한다. 정책이 목록에 없는 검사를 켜면 서버가 시작하지 않는다.</li><li><strong>공통 동작은 추상 클래스</strong>: <code class="nw">CodeCheck</code>는 입력과 정책의 설정값을 꺼내 <code class="nw">inspect</code>에 넘긴다. <code class="nw">LlmCheck</code>는 <code class="nw">calls</code>의 출력을 <code class="nw">interpret</code>에 넘긴다. 호출이 하나라도 실패한 회차는 <code class="nw">execution_failed</code>(<code class="nw">llm_call_failed</code>)다. <code class="nw">interpret</code>는 원문 인용을 검증하는 공통 함수를 쓴다.</li><li><strong>값 표시 검사</strong>: <code class="nw">MeasurementCheck</code>는 <code class="nw">CodeCheck</code>를 상속한 추상 클래스다. 상태는 <code class="nw">pass</code>(값을 계산함), <code class="nw">not_applicable</code>, <code class="nw">not_measured</code>, <code class="nw">execution_failed</code>만 낸다. 정책의 <code class="nw">measurement</code>와 이 클래스가 서로 맞지 않으면 서버가 시작하지 않는다.</li><li><strong>3회 다수결</strong>: <code class="nw">LlmCheck.run</code>이 정책의 <code class="nw">repeats</code>만큼 회차를 실행한다. 회차마다 호출 출력을 <code class="nw">interpret</code>에 넘겨 상태를 정하고, 호출이 실패한 회차는 <code class="nw">execution_failed</code>다. 2회 이상 같은 상태를 쓰고, 없으면 <code class="nw">unresolved</code>(<code class="nw">no_majority</code>)다. 이유 코드·요약·근거는 그 상태를 낸 가장 앞 회차의 것이다. 만장일치가 아니면 요약에 "(3회 중 2회)"를 붙인다. <code class="nw">value</code>에는 회차별 상태와 값을 남긴다.</li><li><strong>빈 대본</strong>: 글자가 있는 섹션이 없으면 LLM 검사는 호출 없이 <code class="nw">not_applicable</code>(<code class="nw">script_empty</code>)이다.</li><li><strong>LLM 호출 공유</strong>: 검사는 <code class="ko">ctx.callLlm(call, 회차)</code>로 호출을 요청한다. 같은 호출을 여러 검사가 요청해도 회차마다 한 번만 실행한다. 아무도 요청하지 않은 호출은 실행되지 않는다.</li><li><strong>호출 순서</strong>: <code class="nw">callLlm</code>은 같은 회차의 <code class="nw">after</code> 호출을 먼저 실행한다. 선행 호출이 실패하거나 원문이 없어 실행할 수 없으면 그 출력 없이 실행한다.</li><li><strong>원문이 없을 때</strong>: <code class="nw">LlmCheck.run</code>이 호출 전에 판정한다. <code class="nw">calls</code> 중 하나라도 <code class="nw">inputs</code>에 <code class="nw">source</code>를 선언했는데 원문이 null이면 <code class="nw">not_measured</code>(<code class="nw">source_missing</code>)로 끝내고 <code class="nw">callLlm</code>을 부르지 않는다. <code class="nw">callLlm</code>도 원문이 없으면 <code class="nw">source</code>를 선언한 호출을 실행하지 않는다. 원문이 필요한 코드 검사는 <code class="nw">inspect</code>에서 같은 결과를 낸다.</li><li><strong>입력 제한</strong>: <code class="nw">inputs</code>는 <code class="nw">source</code>(원문과 유형), <code class="nw">script</code>(대본), <code class="nw">targetSec</code>(목표 시간) 중에서 고른다. <code class="nw">CallInput</code>에는 선언한 입력과 <code class="nw">after</code>의 출력만 담기고 <code class="nw">buildPrompt</code>는 <code class="nw">JudgeInput</code>을 받지 않는다. 그래서 보면 안 되는 입력은 프롬프트에 들어갈 수 없다. 수치 목록 같은 파생 값은 <code class="nw">buildPrompt</code> 안에서 계산한다.</li><li><strong>공통 결과 형식</strong>: 모든 검사가 상태, 이유 코드, 요약, 근거 목록(대본 섹션 또는 원문 인용)을 낸다. 대시보드는 이것과 검사 이름만으로 그리므로, 보여 줄 측정값은 요약에 넣는다.</li></ul></section><section class="card" id="s3"><h2>3. LlmService: 공급자 모듈</h2><p><code class="nw">LlmService</code>는 <code class="nw">LlmProvider</code> 인터페이스만 안다. Claude Code, Codex, Gemini의 차이는 공급자 클래스 안에만 있다.</p><figure class="diagram" data-diagram="s3"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction TB
+  class LlmPort {
+    <<interface>>
+    +run(request: LlmRequest) LlmResult
+  }
+  class LlmService {
+    -providers: LlmProvider[]
+    -maxConcurrent: number
+    +run(request: LlmRequest) LlmResult
+    +status() ProviderStatus[]
+  }
+  class LlmRequest {
+    +jobId: string
+    +callId: string
+    +repetition: number
+    +provider: string
+    +model: string
+    +prompt: string
+    +schema: JsonSchema
+    +effort: string
+    +timeoutMs: number
+  }
+  class LlmCallRepository
+  class LlmProvider {
+    <<interface>>
+    +id: string
+    +defaultModel: string
+    +execute(request: LlmRequest) RawOutput
+    +status() ProviderStatus
+  }
+  class CliLlmProvider {
+    <<abstract>>
+    +execute(request: LlmRequest) RawOutput
+    +status() ProviderStatus
+    #buildCommand(request: LlmRequest) CliCommand
+    #adaptSchema(schema: JsonSchema) JsonSchema
+    #parseOutput(stdout: string) RawOutput
+    #checkLogin() ProviderStatus
+  }
+  class ClaudeCodeProvider {
+    #buildCommand(request: LlmRequest) CliCommand
+    #parseOutput(stdout: string) RawOutput
+    #checkLogin() ProviderStatus
+  }
+  class CodexProvider {
+    #buildCommand(request: LlmRequest) CliCommand
+    #adaptSchema(schema: JsonSchema) JsonSchema
+    #parseOutput(stdout: string) RawOutput
+    #checkLogin() ProviderStatus
+  }
+  class GeminiProvider {
+    <<추가 예시>>
+    #buildCommand(request: LlmRequest) CliCommand
+    #parseOutput(stdout: string) RawOutput
+    #checkLogin() ProviderStatus
+  }
+
+  LlmPort <|.. LlmService
+  LlmPort ..> LlmRequest
+  LlmService *-- LlmProvider
+  LlmService ..> LlmCallRepository
+  LlmProvider <|.. CliLlmProvider
+  CliLlmProvider <|-- ClaudeCodeProvider
+  CliLlmProvider <|-- CodexProvider
+  CliLlmProvider <|-- GeminiProvider</script></figure><ul><li><strong>공급자 선택</strong>: <code class="nw">JobRunner</code>가 작업의 <code class="nw">llm_provider</code>와 <code class="nw">llm_model</code>을 <code class="nw">JudgeOptions</code>로 넘기고, <code class="nw">JudgeService</code>가 호출마다 <code class="nw">LlmRequest</code>에 옮겨 담는다. <code class="nw">LlmService</code>는 <code class="nw">providers</code> 목록에서 <code class="nw">request.provider</code>와 id가 같은 공급자를 고른다. <code class="nw">effort</code>와 <code class="nw">timeoutMs</code>는 정책에서 온다. 요청에 없는 값은 <code class="nw">JobService.create</code>가 채워 저장한다. 공급자는 정책의 <code class="nw">llm.provider</code>다. 모델은 정책의 <code class="nw">provider_models</code>에 고정한 값이고, 요청의 값이 다르면 422다. <code class="nw">provider_models</code>가 없는 개발 정책에서는 공급자가 <code class="nw">llm.provider</code>와 같으면 <code class="nw">llm.model</code>, 다르면 그 공급자의 <code class="nw">defaultModel</code>이다. 공급자가 실제로 응답한 모델을 알려 주면 <code class="nw">llm_call.usage.model</code>에 남긴다.</li><li><strong>공급자 추가</strong>: 공급자 클래스 1개와 공급자 목록 1줄이다. <code class="nw">LlmService</code>와 검사는 고치지 않는다. DB와 API의 공급자 값은 문자열이라 그대로이고, 등록되지 않은 값은 422로 거절한다. CLI면 <code class="nw">CliLlmProvider</code>를 상속하고, HTTP API면 <code class="nw">LlmProvider</code>를 직접 구현한다.</li><li><strong>공급자 공통 동작</strong>: 동시 실행 제한, 1회 재시도, 응답 스키마 재검증, <code class="nw">llm_call</code> 기록은 <code class="nw">LlmService</code>가 맡는다. 프로세스 실행과 시간 초과는 <code class="nw">CliLlmProvider</code>가 맡는다. 시간 초과와 서버 정상 종료 때 실행 중인 CLI를 프로세스 트리째 종료한다.</li><li><strong>공급자별 차이</strong>: 실행 명령, 스키마 규칙(<code class="nw">adaptSchema</code>, 기본은 그대로), 출력 형식, 로그인 확인만 각 클래스가 구현한다.</li><li><strong>화면</strong>: 공급자 선택 목록은 <code>GET /health/integrations</code> 응답으로 그린다.</li></ul><div class="sub" id="s3-1"><h3>3.1 ShortusService</h3><figure class="diagram" data-diagram="s3-1"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction LR
+  class ShortusService {
+    +collect(input: JobInput, jobId: string, onScriptId: OnScriptId) Collected
+    +status() ShortusStatus
+    +setKey(key: string) void
+  }
+  class ShortusClient {
+    -limits: RateLimits
+    +createScript(source: SourceInput, jobId: string) CreatedScript
+    +getScript(scriptId: string) RawScript
+    +getTextSource(textSourceId: string) RawTextSource
+    +getQuota() Quota
+  }
+  class ScriptFormatter {
+    +toSections(raw: RawScript) Section[]
+  }
+  class ApiKeyStore {
+    -key: string
+    +get() string
+    +set(key: string) void
+  }
+
+  ShortusService *-- ShortusClient
+  ShortusService *-- ScriptFormatter
+  ShortusService *-- ApiKeyStore
+  ShortusClient ..> ApiKeyStore</script></figure><ul><li>원문 입력은 <code>POST /v1/t2s/text-sources</code>에 <code class="nw">script_mode=rewrite</code>, <code class="nw">target_sec=35</code>, <code class="nw">hook_intensity=high</code>, <code class="nw">auto.enabled=false</code>로 보낸다. <code class="nw">auto.enabled=false</code>는 대본 이후의 자동 제작을 막는다. <code class="nw">jobId</code>를 Idempotency-Key로 쓴다. 보낸 옵션은 <code class="nw">generation_params</code>에 저장한다. 쇼더스는 제목이 필수라, 제목이 비었으면 본문에서 비어 있지 않은 첫 줄의 앞 50자를 보낸다. 이 제목은 쇼더스 요청에만 쓴다. <code class="nw">source_document.title</code>과 <code class="nw">JudgeInput.source.title</code>은 사용자가 입력한 값이고, 비웠으면 null이다. 대본 ID로 조회한 제목이 같은 규칙으로 본문에서 만든 제목과 같으면 null로 바꾼다.</li><li>폴링 간격은 응답의 <code class="nw">poll_after_seconds</code>(없으면 5초), 상한은 3분이다. <code class="nw">status=draft</code>이고 <code class="nw">sections</code>와 <code class="nw">full_text</code>가 비어 있지 않으면 완료다.</li><li>요청은 전체 분당 50회, 생성 POST는 분당 10회로 제한한다. 429가 오면 <code class="nw">Retry-After</code>만큼 기다리고, 없으면 간격을 늘려 다시 요청한다. 엔드포인트와 응답 실측은 <code class="nw">research/api/shortus_api.md</code>에 있다.</li></ul></div></section><section class="card" id="s4"><h2>4. 결정과 값 타입</h2><div class="code"><div class="code-head" data-chrome><span>TypeScript</span><button type="button" class="soft copy">복사</button></div><pre><code><span class="t-kw">function</span> decide(rows: CheckRow[]): Verdict {
+  <span class="t-kw">const</span> gates = rows.filter((r) =&gt; r.usage === <span class="t-str">'gate'</span>);
+  <span class="t-kw">const</span> has = (s: CheckStatus) =&gt; gates.some((r) =&gt; r.status === s);
+  if (has(<span class="t-str">'violation'</span>)) return { decision: <span class="t-str">'REVISE'</span>, reasonCodes: [<span class="t-str">'gate_violation'</span>] };
+  <span class="t-kw">const</span> reasons: DecisionReason[] = [];
+  if (has(<span class="t-str">'unresolved'</span>)) reasons.push(<span class="t-str">'gate_unresolved'</span>);
+  if (has(<span class="t-str">'not_measured'</span>)) reasons.push(<span class="t-str">'gate_not_measured'</span>);
+  if (has(<span class="t-str">'execution_failed'</span>)) reasons.push(<span class="t-str">'gate_execution_failed'</span>);
+  if (reasons.length === <span class="t-num">0</span> &amp;&amp; !has(<span class="t-str">'pass'</span>)) reasons.push(<span class="t-str">'no_gate_passed'</span>);
+  if (reasons.length &gt; <span class="t-num">0</span>) return { decision: <span class="t-str">'REVIEW'</span>, reasonCodes: reasons };
+  return { decision: <span class="t-str">'PASS'</span>, reasonCodes: [<span class="t-str">'all_gates_passed'</span>] };
+}</code></pre></div><p>게이트가 0개이거나 모두 <code class="nw">not_applicable</code>이면 <span class="badge verdict review">REVIEW</span>(<code class="nw">no_gate_passed</code>)다.</p><p>공통 타입(<code class="nw">packages/contract</code>):</p><div class="code"><div class="code-head" data-chrome><span>TypeScript</span><button type="button" class="soft copy">복사</button></div><pre><code><span class="t-kw">interface</span> Check&lt;Ctx&gt; {
+  id: string;
+  name: string;
+  reasonCodes: string[];
+  parseParams(raw: unknown): unknown;
+  run(ctx: Ctx): Promise&lt;CheckOutcome&gt;;
+}
+<span class="t-kw">interface</span> CheckOutcome {
+  status: CheckStatus;
+  provenance: Provenance;
+  reasonCode: string | null;
+  summary: string | null;
+  evidence: Evidence[];
+  value: unknown;
+}
+<span class="t-kw">interface</span> Evidence { kind: <span class="t-str">'script'</span> | <span class="t-str">'source'</span>; section: number | null; quote: string | null }
+<span class="t-kw">interface</span> CheckRow extends CheckOutcome { checkId: string; checkName: string; usage: CheckUsage }
+<span class="t-kw">interface</span> Section { index: number; role: string; text: string }
+<span class="t-kw">interface</span> JudgeInput {
+  source: { title: string | null; sourceType: string; body: string } | null;
+  script: { sections: Section[]; raw: unknown };
+  targetSec: number | null;
+}</code></pre></div><p><code class="nw">script.raw</code>는 쇼더스 응답 원본이다. 특정 검사만 쓰는 길이 추정치 같은 필드는 그 검사가 <code class="nw">raw</code>에서 꺼내므로 공통 타입을 늘리지 않는다.</p><p>서버 타입:</p><div class="code"><div class="code-head" data-chrome><span>TypeScript</span><button type="button" class="soft copy">복사</button></div><pre><code><span class="t-kw">interface</span> JudgeOptions { jobId: string; provider: string; model: string }
+<span class="t-kw">interface</span> Verdict { decision: Decision; reasonCodes: DecisionReason[] }
+<span class="t-kw">interface</span> Judgement extends Verdict {
+  rows: CheckRow[];
+  validationScope: ValidationScopeCode[] | null;
+  policyVersionId: string;
+  promptVersion: string;
+  judgeVersion: string;
+}
+<span class="t-kw">type</span> CallInput = { source?: JudgeInput[<span class="t-str">'source'</span>]; script?: JudgeInput[<span class="t-str">'script'</span>]; targetSec?: number | null; outputs: Record&lt;string, unknown&gt;; params: unknown }
+<span class="t-kw">type</span> CallOutputs = Record&lt;string, unknown&gt;
+<span class="t-kw">type</span> LlmResult = { ok: true; output: unknown } | { ok: false; callStatus: LlmCallStatus }
+<span class="t-kw">interface</span> RawOutput { text: string; usage: LlmUsage | null; callStatus: <span class="t-str">'ok'</span> | <span class="t-str">'timeout'</span> | <span class="t-str">'process_error'</span> }
+<span class="t-kw">interface</span> ProviderStatus { provider: string; defaultModel: string; installed: boolean; loggedIn: boolean; version: string | null; errorCode: string | null }
+<span class="t-kw">type</span> OnScriptId = (scriptId: string) =&gt; Promise&lt;void&gt;
+class CollectionError extends Error { code: JobFailureCode; httpStatus: number | null; upstream: unknown }
+<span class="t-kw">interface</span> QueuedJob { jobId: string; input: JobInput }
+<span class="t-kw">interface</span> RateLimits { allPerMinute: number; createPerMinute: number }
+<span class="t-kw">interface</span> LlmUsage { inputTokens: number | null; outputTokens: number | null; costUsd: number | null; model: string | null }
+<span class="t-kw">interface</span> CreatedScript { textSourceId: string; shortusJobId: string; scriptId: string }
+<span class="t-kw">interface</span> Collected {
+  source: { title: string | null; body: string; sourceType: string | null; textSourceId: string | null } | null;
+  script: { raw: unknown; sections: Section[]; generationParams: unknown; scriptId: string | null };
+}</code></pre></div><p><code class="nw">callLlm</code>은 <code class="nw">LlmResult</code>의 <code class="nw">output</code>을 돌려주고, 실패하면 예외를 던진다. <code class="nw">CallInput.outputs</code>의 키는 <code class="nw">after</code> 호출의 id다.</p><p>정책 파일(<code class="nw">apps/server/config/policy.json</code>):</p><div class="code"><div class="code-head" data-chrome><span>TypeScript</span><button type="button" class="soft copy">복사</button></div><pre><code><span class="t-kw">const</span> policy = {
+  label: <span class="t-str">'shorts-quality-1.3'</span>,
+  usage: { C1: <span class="t-str">'gate'</span>, C4: <span class="t-str">'gate'</span>, L2: <span class="t-str">'gate'</span>, L4: <span class="t-str">'gate'</span>, L8: <span class="t-str">'gate'</span>,
+    C3: <span class="t-str">'diagnostic'</span>, L5: <span class="t-str">'diagnostic'</span>, L9: <span class="t-str">'diagnostic'</span>,
+    C5: <span class="t-str">'measurement'</span>, C6: <span class="t-str">'measurement'</span>, C7: <span class="t-str">'measurement'</span>, C8: <span class="t-str">'measurement'</span>, C9: <span class="t-str">'measurement'</span>, C13: <span class="t-str">'measurement'</span> },
+  params: { checks: { C1: { sections_min: <span class="t-num">1</span>, chars_min: <span class="t-num">5</span>, chars_max: <span class="t-num">300</span>, roles: [<span class="t-str">'hook'</span>, <span class="t-str">'point'</span>, <span class="t-str">'quote'</span>, <span class="t-str">'stat'</span>, <span class="t-str">'cta'</span>] } }, calls: {} },
+  llm: { provider: <span class="t-str">'codex'</span>, model: <span class="t-str">'gpt-6.2-sol'</span>, effort: <span class="t-str">'low'</span>, timeout_ms: <span class="t-num">120000</span>,
+    provider_models: { codex: <span class="t-str">'gpt-6.2-sol'</span>, <span class="t-str">'claude-code'</span>: <span class="t-str">'sonnet'</span> },
+    repeats: <span class="t-num">3</span>,
+    validated: { provider: <span class="t-str">'codex'</span>, model: <span class="t-str">'gpt-6.2-sol'</span>, effort: <span class="t-str">'low'</span>, timeout_ms: <span class="t-num">240000</span> } },
+};</code></pre></div><p><code class="nw">provider_models</code>, <code class="nw">repeats</code>, <code class="nw">validated</code>는 선택이다. <code class="nw">validated.timeout_ms</code>는 실험의 제한 시간을 적어 둔 값이고 범위 판정에는 쓰지 않는다. 없으면 모델을 고정하지 않고, 1회 실행하고, 검증 범위를 기록하지 않는다.</p><p><code class="nw">usage</code>는 <code class="ko">검사 id: gate, diagnostic, measurement 중 하나</code>이고 없는 검사는 꺼진다. <code class="nw">params.checks</code>와 <code class="nw">params.calls</code>는 id별 설정값이다. 검사와 호출은 각자의 <code class="nw">parseParams</code>로 설정값을 검증하고, 서버는 시작할 때 켜진 검사와 그 호출의 <code class="nw">parseParams</code>를 실행해 잘못된 정책이면 시작하지 않는다. 기준값의 기본값을 코드에 두지 않는다. C1의 <code class="nw">sections_max</code>는 선택이고 없으면 상한이 없다.</p><ul><li><strong>자원 파일</strong>: <code class="ko">apps/server/resources/&lt;자원 id&gt;/</code>에 파일과 <code class="nw">SOURCE.md</code>(기관, 제목, URL, 이용 조건, 받은 날짜)를 둔다. 처음 쓸 때 한 번 읽고, 실패하면 <code class="nw">CodeCheck</code>와 <code class="nw">LlmCheck</code>가 <code class="nw">not_measured</code>(<code class="nw">resource_missing</code>)로 바꾼다.</li><li><strong>프롬프트·스키마 파일</strong>: <code>apps/server/src/judge/calls/&lt;id&gt;/</code>에서 읽는다. 파일이 없으면 서버가 시작하지 않는다.</li><li><strong>시험</strong>: <code class="ko">apps/server/test/judge/&lt;검사 id&gt;.test.cjs</code>, 입력은 <code class="ko">apps/server/test/fixtures/judge/&lt;검사 id&gt;/</code>.</li></ul><div class="sub" id="s4-1"><h3>4.1 개발용 예시 검사</h3><p class="tname"><code class="nw">APP_PROFILE=dev</code>로 시작하면 <code class="nw">dev-check-list.ts</code>와 <code class="nw">config/policy.dev.json</code>을 쓰고, 아니면 <code class="nw">check-list.ts</code>(14개)와 <code class="nw">config/policy.json</code>을 쓴다. 정책은 시작할 때만 읽는다. 예시 두 개는 개발 정책에서 게이트다.</p><div class="table-wrap"><table class=""><thead><tr><th>id</th><th>종류</th><th>결과</th></tr></thead><tbody><tr><td class="short" data-label="id"><code class="nw">example_code</code></td><td class="short" data-label="종류"><code class="nw">CodeCheck</code></td><td data-label="결과">설정값 <code class="nw">token</code>(기본 <code class="ko nw">[테스트]</code>)이 섹션에 있으면 <code class="nw">violation</code>(<code class="nw">example_token_found</code>), 없으면 <code class="nw">pass</code></td></tr><tr><td class="short" data-label="id"><code class="nw">example_llm</code></td><td data-label="종류"><code class="nw">LlmCheck</code>, 호출 <code class="nw">example_call</code>(<code class="nw">inputs</code>: <code class="nw">source</code>, <code class="nw">script</code>)</td><td data-label="결과">1번 섹션이 원문에 근거가 있는지 묻는다. <code class="nw">supported</code> → <code class="nw">pass</code>, <code class="nw">unsupported</code> → <code class="nw">violation</code>(<code class="nw">example_unsupported</code>), <code class="nw">unclear</code> → <code class="nw">unresolved</code>(<code class="nw">example_unclear</code>). <code class="nw">supported</code>인데 인용이 없거나 원문에 없으면 <code class="nw">unresolved</code>(<code class="nw">evidence_not_found</code>)</td></tr></tbody></table></div></div></section></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(() => {
+  // 목차 스크롤 추적
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const targets = links.map(a => document.getElementById(a.hash.slice(1)));
+  let ticking = false;
+  const spy = () => {
+    ticking = false;
+    let i = 0;
+    targets.forEach((t, k) => { if (t.getBoundingClientRect().top <= 120) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    links.forEach((a, k) => {
+      const on = k === i;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    const nav = document.querySelector('nav.toc'), a = links[i];
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)
+      nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+
+  // 코드 복사
+  document.querySelectorAll('button.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = '복사했어요'; }
+    catch { b.textContent = '복사하지 못했어요'; }
+    setTimeout(() => b.textContent = '복사', 1600);
+  }));
+
+})();
+</script>
+<script>window.DIAGRAM_ICONS={};</script>
+<script>// classes.md 의 classDiagram 을 React 로 그리기 위한 데이터. 원본은 md 이고, 클래스·멤버·관계가 다르면 build.py 가 실패한다.
+// 형식은 diagrams_check.py 첫 설명 참고. 좌표는 카드의 줄바꿈 높이를 따른다. 고친 뒤 `python build.py classes.md`.
+window.DIAGRAMS = {
+  "s1": {
+    "type": "class",
+    "width": 1300,
+    "height": 999,
+    "minScale": 0.85,
+    "caption": "Controller · Service · Repository",
+    "classes": [
+      {"id": "JobsController", "x": 335, "y": 0, "w": 300, "members": ["+create(dto: CreateJobDto) JobCreatedDto", "+get(jobId: string) JobDto", "+getResult(jobId: string) EvaluationDetailDto"]},
+      {"id": "EvaluationsController", "x": 5, "y": 0, "w": 300, "members": ["+list(query: EvaluationQueryDto) EvaluationPageDto"]},
+      {"id": "HealthController", "x": 995, "y": 0, "w": 300, "members": ["+integrations() IntegrationsDto"]},
+      {"id": "SettingsController", "x": 665, "y": 0, "w": 300, "members": ["+setShortusKey(dto: ShortusKeyDto) void"]},
+      {"id": "JobService", "x": 335, "y": 209, "w": 300, "members": ["+create(dto: CreateJobDto) EvaluationJob", "+get(jobId: string) EvaluationJob", "+getResult(jobId: string) EvaluationDetail", "+list(query: EvaluationQuery) EvaluationPage"]},
+      {"id": "JobRunner", "x": 335, "y": 468, "w": 300, "members": ["-queue: QueuedJob[]", "+enqueue(jobId: string, input: JobInput) void", "-run(jobId: string) void"]},
+      {"id": "ShortusService", "x": 665, "y": 209, "w": 300, "members": ["+collect(input: JobInput, jobId: string, onScriptId: OnScriptId) Collected", "+status() ShortusStatus", "+setKey(key: string) void"]},
+      {"id": "JudgeService", "x": 665, "y": 468, "w": 300, "members": ["+judge(input: JudgeInput, options: JudgeOptions) Judgement"]},
+      {"id": "LlmService", "x": 995, "y": 468, "w": 300, "members": ["+run(request: LlmRequest) LlmResult", "+status() ProviderStatus[]"]},
+      {"id": "JobRepository", "x": 5, "y": 662, "w": 300, "members": ["+create(job: EvaluationJob) EvaluationJob", "+findById(id: string) EvaluationJob", "+updateStatus(id: string, status: JobStatus) void", "+saveScriptId(id: string, scriptId: string) void", "+fail(id: string, stage: JobStatus, failure: CollectionError) void", "+interruptUnfinished() void", "+saveCollected(id: string, collected: Collected) void"]},
+      {"id": "EvaluationRepository", "x": 335, "y": 662, "w": 300, "members": ["+saveAndFinish(jobId: string, judgement: Judgement) void", "+findDetail(jobId: string) EvaluationDetail", "+findPage(query: EvaluationQuery) EvaluationPage"]},
+      {"id": "LlmCallRepository", "x": 995, "y": 662, "w": 300, "members": ["+append(call: LlmCall) void"]},
+      {"id": "PolicyVersionRepository", "x": 665, "y": 662, "w": 300, "members": ["+register(policy: PolicyVersion) void"]}
+    ],
+    "relations": [
+      {"from": "JobsController", "to": "JobService", "type": "depends", "a": ["bottom", 150], "b": ["top", 150]},
+      {"from": "EvaluationsController", "to": "JobService", "type": "depends", "a": ["bottom", 150], "b": ["top", 150], "via": [[155, 179], [485, 179]]},
+      {"from": "HealthController", "to": "ShortusService", "type": "depends", "a": ["bottom", 60], "b": ["top", 220], "via": [[1055, 179], [885, 179]]},
+      {"from": "HealthController", "to": "LlmService", "type": "depends", "a": ["bottom", 200], "b": ["top", 200]},
+      {"from": "SettingsController", "to": "ShortusService", "type": "depends", "a": ["bottom", 100], "b": ["top", 100]},
+      {"from": "JobService", "to": "JobRunner", "type": "depends", "a": ["bottom", 150], "b": ["top", 150]},
+      {"from": "JobService", "to": "ShortusService", "type": "depends", "a": ["right", 50], "b": ["left", 50]},
+      {"from": "JobService", "to": "LlmService", "type": "depends", "a": ["right", 171], "b": ["top", 80], "via": [[656, "sy"], [656, 444], ["ex", 444]]},
+      {"from": "JobService", "to": "JobRepository", "type": "depends", "a": ["left", 159], "b": ["top", 150], "via": [[320, "sy"], [320, 622], ["ex", 622]]},
+      {"from": "JobService", "to": "EvaluationRepository", "type": "depends", "a": ["left", 159], "b": ["top", 150], "via": [[320, "sy"], [320, 622], ["ex", 622]]},
+      {"from": "JobRunner", "to": "ShortusService", "type": "depends", "a": ["right", 20], "b": ["left", 111], "via": [[644, "sy"], [644, "ey"]]},
+      {"from": "JobRunner", "to": "JudgeService", "type": "depends", "a": ["right", 52], "b": ["left", 52]},
+      {"from": "JobRunner", "to": "JobRepository", "type": "depends", "a": ["bottom", 150], "b": ["top", 150], "via": [["sx", 622], ["ex", 622]]},
+      {"from": "JobRunner", "to": "EvaluationRepository", "type": "depends", "a": ["bottom", 150], "b": ["top", 150]},
+      {"from": "JudgeService", "to": "LlmService", "type": "depends", "a": ["right", 20], "b": ["left", 20]},
+      {"from": "JudgeService", "to": "PolicyVersionRepository", "type": "depends", "a": ["bottom", 150], "b": ["top", 150]},
+      {"from": "LlmService", "to": "LlmCallRepository", "type": "depends", "a": ["bottom", 150], "b": ["top", 150]}
+    ],
+    "dots": [[320, 622], [485, 622]]
+  },
+  "s1-1": {
+    "type": "class",
+    "width": 1120,
+    "height": 827,
+    "minScale": 0.85,
+    "caption": "Repository · Entity",
+    "classes": [
+      {"id": "JobRepository", "x": 0, "y": 253, "w": 260, "members": []},
+      {"id": "EvaluationRepository", "x": 0, "y": 505, "w": 260, "members": []},
+      {"id": "LlmCallRepository", "x": 0, "y": 20, "w": 260, "members": []},
+      {"id": "PolicyVersionRepository", "x": 0, "y": 749, "w": 260, "members": []},
+      {"id": "EvaluationJob", "x": 420, "y": 213, "w": 280, "members": ["+id: string", "+inputType: InputType", "+status: JobStatus", "+failureCode: string", "+failureDetail: FailureDetail"]},
+      {"id": "SourceDocument", "x": 850, "y": 193, "w": 270, "members": ["+id: string", "+title: string", "+body: string"]},
+      {"id": "ScriptSnapshot", "x": 850, "y": 330, "w": 270, "members": ["+id: string", "+rawResponse: object", "+sections: Section[]"]},
+      {"id": "Evaluation", "x": 420, "y": 495, "w": 280, "members": ["+id: string", "+decision: Decision", "+reasonCodes: string[]"]},
+      {"id": "CheckResult", "x": 420, "y": 660, "w": 280, "members": ["+id: string", "+checkId: string", "+usage: CheckUsage", "+status: CheckStatus"]},
+      {"id": "LlmCall", "x": 420, "y": 0, "w": 280, "members": ["+id: string", "+callType: string", "+attempt: number", "+callStatus: CallStatus"]},
+      {"id": "PolicyVersion", "x": 850, "y": 495, "w": 270, "members": ["+id: string", "+label: string", "+content: object"]}
+    ],
+    "relations": [
+      {"from": "JobRepository", "to": "EvaluationJob", "type": "depends", "a": ["right", 17], "b": ["left", 57]},
+      {"from": "JobRepository", "to": "SourceDocument", "type": "depends", "a": ["right", 8], "b": ["left", 60], "via": [[385, "sy"], [385, 173], [770, 173], [770, "ey"]]},
+      {"from": "JobRepository", "to": "ScriptSnapshot", "type": "depends", "a": ["right", 8], "b": ["left", 60], "via": [[385, "sy"], [385, 173], [770, 173], [770, "ey"]]},
+      {"from": "EvaluationRepository", "to": "Evaluation", "type": "depends", "a": ["right", 17], "b": ["left", 27]},
+      {"from": "EvaluationRepository", "to": "CheckResult", "type": "depends", "a": ["right", 26], "b": ["left", 40], "via": [[350, "sy"], [350, "ey"]]},
+      {"from": "LlmCallRepository", "to": "LlmCall", "type": "depends", "a": ["right", 17], "b": ["left", 37]},
+      {"from": "PolicyVersionRepository", "to": "PolicyVersion", "type": "depends", "a": ["bottom", 130], "b": ["bottom", 135], "via": [["sx", 815], ["ex", 815]]},
+      {"from": "EvaluationJob", "to": "SourceDocument", "type": "depends", "a": ["right", 40], "b": ["left", 60], "via": [[770, "sy"], [770, "ey"]]},
+      {"from": "EvaluationJob", "to": "ScriptSnapshot", "type": "depends", "a": ["right", 40], "b": ["left", 60], "via": [[770, "sy"], [770, "ey"]]},
+      {"from": "Evaluation", "to": "EvaluationJob", "type": "depends", "a": ["top", 140], "b": ["bottom", 140]},
+      {"from": "Evaluation", "to": "CheckResult", "type": "composes", "a": ["bottom", 140], "b": ["top", 140]},
+      {"from": "Evaluation", "to": "PolicyVersion", "type": "depends", "a": ["right", 27], "b": ["left", 27]},
+      {"from": "LlmCall", "to": "EvaluationJob", "type": "depends", "a": ["bottom", 140], "b": ["top", 140]}
+    ],
+    "dots": [[770, 253]]
+  },
+  "s2": {
+    "type": "class",
+    "width": 1300,
+    "height": 779,
+    "minScale": 0.85,
+    "caption": "JudgeService · 검사 모듈",
+    "classes": [
+      {"id": "JudgeService", "x": 410, "y": 0, "w": 360, "members": ["-checks: Check[]", "+judge(input: JudgeInput, options: JudgeOptions) Judgement"]},
+      {"id": "Check", "x": 210, "y": 194, "w": 310, "stereotype": "interface", "members": ["+id: string", "+name: string", "+reasonCodes: string[]", "+run(ctx: CheckContext) CheckOutcome"]},
+      {"id": "CodeCheck", "x": 0, "y": 424, "w": 340, "stereotype": "abstract", "members": ["+run(ctx: CheckContext) CheckOutcome", "#inspect(input: JudgeInput, params: object) CheckOutcome"]},
+      {"id": "LlmCheck", "x": 390, "y": 424, "w": 350, "stereotype": "abstract", "members": ["#calls: LlmCall[]", "+run(ctx: CheckContext) CheckOutcome", "#interpret(outputs: CallOutputs, ctx: CheckContext) CheckOutcome"]},
+      {"id": "ExampleCodeCheck", "x": 0, "y": 682, "w": 340, "members": ["#inspect(input: JudgeInput, params: object) CheckOutcome"]},
+      {"id": "ExampleLlmCheck", "x": 390, "y": 682, "w": 350, "members": ["#interpret(outputs: CallOutputs, ctx: CheckContext) CheckOutcome"]},
+      {"id": "CheckContext", "x": 640, "y": 194, "w": 320, "members": ["+input: JudgeInput", "+paramsOf(checkId: string) object", "+callLlm(call: LlmCall, repetition: number) object"]},
+      {"id": "LlmCall", "x": 810, "y": 424, "w": 310, "stereotype": "abstract", "members": ["+id: string", "+schema: JsonSchema", "+inputs: InputKey[]", "+after: LlmCall[]", "+buildPrompt(visible: CallInput) string"]},
+      {"id": "ExampleLlmCall", "x": 810, "y": 682, "w": 310, "members": ["+buildPrompt(visible: CallInput) string"]},
+      {"id": "LlmPort", "x": 1040, "y": 194, "w": 260, "stereotype": "interface", "members": ["+run(request: LlmRequest) LlmResult"]}
+    ],
+    "relations": [
+      {"from": "JudgeService", "to": "Check", "type": "composes", "a": ["bottom", 90], "b": ["top", 155], "via": [[500, 158], [365, 158]]},
+      {"from": "JudgeService", "to": "CheckContext", "type": "depends", "a": ["bottom", 270], "b": ["top", 160], "via": [[680, 158], [800, 158]]},
+      {"from": "CodeCheck", "to": "Check", "type": "implements", "a": ["top", 170], "b": ["bottom", 155], "via": [["sx", 388], ["ex", 388]]},
+      {"from": "LlmCheck", "to": "Check", "type": "implements", "a": ["top", 175], "b": ["bottom", 155], "via": [["sx", 388], ["ex", 388]]},
+      {"from": "Check", "to": "CheckContext", "type": "depends", "a": ["right", 25], "b": ["left", 25]},
+      {"from": "ExampleCodeCheck", "to": "CodeCheck", "type": "extends", "a": ["top", 170], "b": ["bottom", 170]},
+      {"from": "ExampleLlmCheck", "to": "LlmCheck", "type": "extends", "a": ["top", 175], "b": ["bottom", 175]},
+      {"from": "LlmCheck", "to": "LlmCall", "type": "depends", "a": ["right", 27], "b": ["left", 27]},
+      {"from": "ExampleLlmCall", "to": "LlmCall", "type": "extends", "a": ["top", 155], "b": ["bottom", 155]},
+      {"from": "CheckContext", "to": "LlmCall", "type": "depends", "a": ["bottom", 260], "b": ["top", 90]},
+      {"from": "CheckContext", "to": "LlmPort", "type": "depends", "a": ["right", 25], "b": ["left", 25]}
+    ]
+  },
+  "s3": {
+    "type": "class",
+    "width": 1240,
+    "height": 845,
+    "minScale": 0.85,
+    "caption": "LlmService · 공급자 모듈",
+    "classes": [
+      {"id": "LlmPort", "x": 50, "y": 0, "w": 310, "stereotype": "interface", "members": ["+run(request: LlmRequest) LlmResult"]},
+      {"id": "LlmService", "x": 470, "y": 0, "w": 300, "members": ["-providers: LlmProvider[]", "-maxConcurrent: number", "+run(request: LlmRequest) LlmResult", "+status() ProviderStatus[]"]},
+      {"id": "LlmRequest", "x": 85, "y": 202, "w": 240, "members": ["+jobId: string", "+callId: string", "+repetition: number", "+provider: string", "+model: string", "+prompt: string", "+schema: JsonSchema", "+effort: string", "+timeoutMs: number"]},
+      {"id": "LlmCallRepository", "x": 870, "y": 0, "w": 200, "members": []},
+      {"id": "LlmProvider", "x": 465, "y": 202, "w": 310, "stereotype": "interface", "members": ["+id: string", "+defaultModel: string", "+execute(request: LlmRequest) RawOutput", "+status() ProviderStatus"]},
+      {"id": "CliLlmProvider", "x": 435, "y": 451, "w": 370, "stereotype": "abstract", "members": ["+execute(request: LlmRequest) RawOutput", "+status() ProviderStatus", "#buildCommand(request: LlmRequest) CliCommand", "#adaptSchema(schema: JsonSchema) JsonSchema", "#parseOutput(stdout: string) RawOutput", "#checkLogin() ProviderStatus"]},
+      {"id": "ClaudeCodeProvider", "x": 0, "y": 708, "w": 380, "members": ["#buildCommand(request: LlmRequest) CliCommand", "#parseOutput(stdout: string) RawOutput", "#checkLogin() ProviderStatus"]},
+      {"id": "CodexProvider", "x": 430, "y": 708, "w": 380, "members": ["#buildCommand(request: LlmRequest) CliCommand", "#adaptSchema(schema: JsonSchema) JsonSchema", "#parseOutput(stdout: string) RawOutput", "#checkLogin() ProviderStatus"]},
+      {"id": "GeminiProvider", "x": 860, "y": 708, "w": 380, "stereotype": "추가 예시", "members": ["#buildCommand(request: LlmRequest) CliCommand", "#parseOutput(stdout: string) RawOutput", "#checkLogin() ProviderStatus"]}
+    ],
+    "relations": [
+      {"from": "LlmService", "to": "LlmPort", "type": "implements", "a": ["left", 25], "b": ["right", 25]},
+      {"from": "LlmPort", "to": "LlmRequest", "type": "depends", "a": ["bottom", 155], "b": ["top", 120]},
+      {"from": "LlmService", "to": "LlmProvider", "type": "composes", "a": ["bottom", 150], "b": ["top", 155]},
+      {"from": "LlmService", "to": "LlmCallRepository", "type": "depends", "a": ["right", 17], "b": ["left", 17]},
+      {"from": "CliLlmProvider", "to": "LlmProvider", "type": "implements", "a": ["top", 185], "b": ["bottom", 155]},
+      {"from": "ClaudeCodeProvider", "to": "CliLlmProvider", "type": "extends", "a": ["top", 190], "b": ["bottom", 185], "via": [["sx", 672], ["ex", 672]]},
+      {"from": "CodexProvider", "to": "CliLlmProvider", "type": "extends", "a": ["top", 190], "b": ["bottom", 185], "via": [["sx", 672], ["ex", 672]]},
+      {"from": "GeminiProvider", "to": "CliLlmProvider", "type": "extends", "a": ["top", 190], "b": ["bottom", 185], "via": [["sx", 672], ["ex", 672]]}
+    ]
+  },
+  "s3-1": {
+    "type": "class",
+    "width": 1130,
+    "height": 429,
+    "minScale": 0.85,
+    "caption": "ShortusService",
+    "classes": [
+      {"id": "ShortusService", "x": 380, "y": 0, "w": 340, "members": ["+collect(input: JobInput, jobId: string, onScriptId: OnScriptId) Collected", "+status() ShortusStatus", "+setKey(key: string) void"]},
+      {"id": "ShortusClient", "x": 0, "y": 189, "w": 390, "members": ["-limits: RateLimits", "+createScript(source: SourceInput, jobId: string) CreatedScript", "+getScript(scriptId: string) RawScript", "+getTextSource(textSourceId: string) RawTextSource", "+getQuota() Quota"]},
+      {"id": "ScriptFormatter", "x": 800, "y": 189, "w": 320, "members": ["+toSections(raw: RawScript) Section[]"]},
+      {"id": "ApiKeyStore", "x": 480, "y": 189, "w": 240, "members": ["-key: string", "+get() string", "+set(key: string) void"]}
+    ],
+    "relations": [
+      {"from": "ShortusService", "to": "ShortusClient", "type": "composes", "a": ["bottom", 170], "b": ["top", 195], "via": [[550, 159], [195, 159]]},
+      {"from": "ShortusService", "to": "ScriptFormatter", "type": "composes", "a": ["bottom", 170], "b": ["top", 160], "via": [[550, 159], [960, 159]]},
+      {"from": "ShortusService", "to": "ApiKeyStore", "type": "composes", "a": ["bottom", 170], "b": ["top", 120], "via": [[550, 159], [600, 159]]},
+      {"from": "ShortusClient", "to": "ApiKeyStore", "type": "depends", "a": ["right", 40], "b": ["left", 40]}
+    ]
+  }
+};
+</script>
+<script>// diagrams.js 데이터를 React(UMD) + htm 으로 그린다. 그림별 내용·좌표는 여기에 두지 않는다.
+// 모양: 아이콘 노드 + 아래 라벨, 연한 파랑 둥근 클러스터(좌상단 제목), 회색 직각 선, 하단 캡션.
+// type 'erd' 는 테이블 카드 + 직각 선 + crow's foot, type 'class' 는 클래스 카드 + UML 관계로 따로 그린다.
+(() => {
+  const figures = [...document.querySelectorAll('figure[data-diagram]')];
+  if (!window.React || !window.ReactDOM || !window.htm) {
+    figures.forEach(f => {
+      const c = f.querySelector('.canvas');
+      c.classList.add('failed');
+      c.textContent = '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.\n\n' + f.querySelector('.mmd').textContent;
+    });
+    return;
+  }
+  const { useState, useRef, useLayoutEffect, createElement } = React;
+  const html = htm.bind(createElement);
+  const ICONS = window.DIAGRAM_ICONS ?? {};
+  const LINE = 18; // 라벨 한 줄 높이
+  const lines = label => label.split('<br/>');
+  const iconsOf = item => item.icons ?? (item.icon ? [item.icon] : []);
+  const ICON_GAP = 10;
+
+  // 노드·클러스터의 상자와 선이 붙는 자리를 계산한다
+  function boxOf(item, kind, iconSize) {
+    if (kind === 'cluster' || item.kind === 'block') return { x: item.x, y: item.y, w: item.w, h: item.h, solid: true };
+    const w = item.w ?? 140;
+    const count = iconsOf(item).length;
+    const h = item.h ?? (count ? iconSize + 6 : 0) + LINE * lines(item.label).length + (item.optional || item.weak ? 8 : 0);
+    return { x: item.x, y: item.y, w, h, solid: !count || !!item.weak, iconSize, iconWidth: count * iconSize + Math.max(0, count - 1) * ICON_GAP };
+  }
+
+  function anchor(box, side, shift = 0) {
+    const cx = box.x + box.w / 2;
+    // 아이콘 노드의 좌우 연결점은 라벨 상자가 아니라 아이콘 옆이다
+    const cy = box.solid ? box.y + box.h / 2 : box.y + box.iconSize / 2;
+    const half = box.solid ? box.w / 2 : box.iconWidth / 2 + 8;
+    const gap = box.solid ? 0 : 3;
+    if (side === 'left') return [cx - half - gap, cy + shift];
+    if (side === 'right') return [cx + half + gap, cy + shift];
+    if (side === 'top') return [cx + shift, box.y - gap];
+    return [cx + shift, box.y + box.h + gap];
+  }
+
+  // 직각 선
+  function route(edge, a, b) {
+    if (edge.points) return edge.points;
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2), dy = b.y + b.h / 2 - (a.y + a.h / 2);
+    const flat = Math.abs(dx) >= Math.abs(dy);
+    const from = edge.fromSide ?? (flat ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top'));
+    const to = edge.toSide ?? (flat ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom'));
+    const p = anchor(a, from, edge.fromShift), q = anchor(b, to, edge.toShift);
+    const horizontal = s => s === 'left' || s === 'right';
+    if (from === to) {
+      const out = from === 'left' || from === 'top' ? -1 : 1;
+      const k = horizontal(from) ? 0 : 1;
+      const m = edge.mid ?? (out < 0 ? Math.min(p[k], q[k]) : Math.max(p[k], q[k])) + out * 24;
+      return horizontal(from) ? [p, [m, p[1]], [m, q[1]], q] : [p, [p[0], m], [q[0], m], q];
+    }
+    if (horizontal(from) && horizontal(to)) {
+      if (Math.abs(p[1] - q[1]) < 1) return [p, q];
+      const m = edge.mid ?? (p[0] + q[0]) / 2;
+      return [p, [m, p[1]], [m, q[1]], q];
+    }
+    if (!horizontal(from) && !horizontal(to)) {
+      if (Math.abs(p[0] - q[0]) < 1) return [p, q];
+      const m = edge.mid ?? (p[1] + q[1]) / 2;
+      return [p, [p[0], m], [q[0], m], q];
+    }
+    return horizontal(from) ? [p, [q[0], p[1]], q] : [p, [p[0], q[1]], q];
+  }
+
+  function middle(points) {
+    let best = 0, length = -1;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const l = Math.abs(points[i + 1][0] - points[i][0]) + Math.abs(points[i + 1][1] - points[i][1]);
+      if (l > length) { best = i; length = l; }
+    }
+    return [(points[best][0] + points[best + 1][0]) / 2, (points[best][1] + points[best + 1][1]) / 2];
+  }
+
+  function jumpTo(jump) {
+    const target = document.getElementById(jump.section);
+    if (!target) return;
+    if (!jump.row) { target.scrollIntoView({ behavior: 'smooth' }); return; }
+    const row = [...target.querySelectorAll('tbody tr')].find(r => r.cells[0].textContent.trim().startsWith(jump.row));
+    if (!row) return;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.remove('flash');
+    void row.offsetWidth;
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 2200);
+  }
+
+  const clickable = jump => jump ? {
+    role: 'button', tabIndex: 0, title: '해당 설명으로 이동',
+    onClick: () => jumpTo(jump),
+    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpTo(jump); } },
+  } : {};
+
+  const Icon = ({ name, size }) => ICONS[name] && html`<img className="dg-icon" src=${ICONS[name]} width=${size} height=${size} alt="" />`;
+
+  // 선 라벨 내용: 번호 흐름이면 번호 배지, pill 이 있으면 그 말만 칩으로 (괄호는 화면에서 뺀다)
+  // breaks 에 적은 말 앞에서 줄을 바꾼다
+  const wrapAt = (text, marks = []) => marks.reduce((rows, mark) => rows.flatMap(t => {
+    const at = t.indexOf(mark);
+    return at > 0 ? [t.slice(0, at).trim(), t.slice(at)] : [t];
+  }), lines(text));
+  const stack = rows => html`<span className="dg-rows">${rows.map((t, k) => html`<span key=${k}>${t}</span>`)}</span>`;
+
+  function labelBody(edge, numbered) {
+    const step = numbered && edge.label.match(/^(\d+)\s+(.*)$/);
+    if (step) return html`<b className="dg-step">${step[1]}</b>${stack(wrapAt(step[2], edge.breaks))}`;
+    if (edge.pill && edge.label.includes(edge.pill)) {
+      const rest = edge.label.replace(`(${edge.pill})`, '').replace(edge.pill, '').trim();
+      return html`<b className="dg-pill">${edge.pill}</b><span>${rest}</span>`;
+    }
+    return stack(wrapAt(edge.label, edge.breaks));
+  }
+
+  function Diagram({ spec, uid }) {
+    const [active, setActive] = useState(null); // {id} 또는 {edge}
+    const [scale, setScale] = useState(1);
+    const wrap = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => setScale(Math.max(spec.minScale ?? 0.75, Math.min(1, wrap.current.clientWidth / spec.width)));
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+
+    const iconSize = spec.iconSize ?? 56;
+    const clusters = spec.clusters ?? [], nodes = spec.nodes ?? [], edges = spec.edges ?? [];
+    const boxes = {};
+    clusters.forEach(c => { boxes[c.id] = boxOf(c, 'cluster', iconSize); });
+    nodes.forEach(n => { boxes[n.id] = boxOf(n, 'node', iconSize); });
+    const paths = edges.map(e => route(e, boxes[e.from], boxes[e.to]));
+
+    const lit = new Set(), litEdges = new Set();
+    if (active) {
+      edges.forEach((e, i) => {
+        if (i === active.edge || e.from === active.id || e.to === active.id) { litEdges.add(i); lit.add(e.from); lit.add(e.to); }
+      });
+      if (active.id) lit.add(active.id);
+    }
+    // 연결이 하나도 없는 대상에 올리면 흐리게 하지 않는다
+    const dimming = litEdges.size > 0;
+    const state = on => !active ? '' : on ? ' on' : dimming ? ' dim' : '';
+    const kind = e => e.weak ? 'weak' : e.emphasis ? 'strong' : spec.numbered || spec.flow ? 'core' : '';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const at = b => ({ left: b.x, top: b.y, width: b.w, height: b.h });
+
+    return html`
+      <div className="dg">
+        <div className="dg-scroll" ref=${wrap}>
+          <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+            <div className="dg-canvas" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+              ${clusters.map(c => html`
+                <div key=${c.id} data-id=${c.id} className=${`dg-cluster ${c.tone ?? 'blue'}`} style=${at(boxes[c.id])}>
+                  <span className=${'dg-cluster-head' + (c.chipBelow ? ' stacked' : '')}>
+                    <span className=${'dg-cluster-title' + (c.jump ? ' jump' : '')} ...${over({ id: c.id })} ...${clickable(c.jump)}>${c.label}</span>
+                    ${c.chip && html`<span className="dg-chip jump" ...${clickable(c.jump)}>${c.chip}</span>`}
+                  </span>
+                </div>`)}
+              <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+                <defs>
+                  ${['', 'on', 'strong', 'core', 'weak'].map(k => html`
+                    <marker key=${k} id=${`${uid}-head${k}`} className=${'dg-head ' + k} viewBox="0 0 12 8" refX="12" refY="4" markerWidth="11" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+                      <path d="M0,0 L12,4 L0,8 Z" />
+                    </marker>`)}
+                </defs>
+                ${edges.map((e, i) => html`
+                  <path key=${i} data-edge=${i} className=${`dg-line ${kind(e)}${e.dotted ? ' dotted' : ''}${state(litEdges.has(i))}`}
+                    d=${'M' + paths[i].map(p => p.join(',')).join(' L')}
+                    markerEnd=${e.arrow === false ? null : `url(#${uid}-head${litEdges.has(i) ? 'on' : kind(e)})`} />`)}
+              </svg>
+              ${nodes.map(n => {
+                const [title, ...sub] = wrapAt(n.label, n.breaks);
+                const block = n.kind === 'block';
+                return html`
+                  <div key=${n.id} data-id=${n.id} tabIndex="0" style=${at(boxes[n.id])}
+                    className=${`dg-node${block ? ' block' : ''}${n.kind === 'cylinder' ? ' cylinder' : !iconsOf(n).length && !block ? ' plain' : ''}${n.optional ? ' optional' : ''}${n.weak ? ' weak' : ''}${n.jump ? ' jump' : ''}${state(lit.has(n.id))}`}
+                    ...${over({ id: n.id })} ...${clickable(n.jump)}>
+                    ${n.kind === 'cylinder' && html`
+                      <svg className="dg-cylinder" width=${boxes[n.id].w} height=${boxes[n.id].h} aria-hidden="true">
+                        <path d=${`M1,11 V${boxes[n.id].h - 11} A${boxes[n.id].w / 2 - 1},10 0 0 0 ${boxes[n.id].w - 1},${boxes[n.id].h - 11} V11`} />
+                        <ellipse cx=${boxes[n.id].w / 2} cy="11" rx=${boxes[n.id].w / 2 - 1} ry="10" />
+                      </svg>`}
+                    ${iconsOf(n).length > 0 && html`<span className="dg-icons">${iconsOf(n).map(name => html`<${Icon} key=${name} name=${name} size=${iconSize} />`)}</span>`}
+                    <span className="dg-title">${title}</span>
+                    ${sub.map((t, k) => html`<span key=${k} className="dg-sub">${t}</span>`)}
+                  </div>`;
+              })}
+              ${edges.map((e, i) => {
+                if (!e.label || e.hideLabel) return null;
+                const [x, y, w] = e.labelAt ?? middle(paths[i]);
+                return html`
+                  <div key=${i} data-label=${i} className=${`dg-label${spec.numbered && !e.weak ? ' numbered' : ''}${e.weak ? ' weak' : ''}${e.labelSide ? ' side-' + e.labelSide : ''}${e.pill ? ' key' : ''}${state(litEdges.has(i))}${e.jump ? ' jump' : ''}`} style=${{ left: x, top: y, maxWidth: w ?? 160 }}
+                    ...${over({ edge: i })} ...${clickable(e.jump)}>
+                    ${labelBody(e, spec.numbered)}
+                  </div>`;
+              })}
+            </div>
+          </div>
+        </div>
+        ${spec.legend && html`
+          <div className="dg-legend">
+            ${spec.legend.map(item => html`<span key=${item.text}>${item.plain ? null : item.icon ? html`<${Icon} name=${item.icon} size=${16} />` : html`<i className="dg-swatch"></i>`}${item.text}</span>`)}
+          </div>`}
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- ERD (테이블 카드 + crow's foot)
+  const HEAD = 40, ROW = 28;
+  const KINDS = { one: '정확히 1', zeroOne: '0 또는 1', zeroMany: '0개 이상', oneMany: '1개 이상' };
+  const cardHeight = t => HEAD + t.columns.length * ROW + 2;
+  const rowY = (t, i) => t.y + 1 + HEAD + i * ROW + ROW / 2;
+  const pkRow = t => t.columns.findIndex(c => c[3] === 'PK');
+  const fkRow = (t, name) => t.columns.findIndex(c => c[0] === name);
+
+  function erdPath(r, from, to, width) {
+    if (r.fromSide === 'bottom') {
+      const points = [[r.fromX, from.y + cardHeight(from)], [r.fromX, r.midY], [r.toX, r.midY], [r.toX, to.y]];
+      return r.fromX === r.toX ? [points[0], points[3]] : points;
+    }
+    const edgeX = (t, side) => side === 'left' ? t.x : t.x + width;
+    const a = [edgeX(from, r.fromSide), rowY(from, pkRow(from))], b = [edgeX(to, r.toSide), rowY(to, fkRow(to, r.fk))];
+    return [a, [r.lane, a[1]], [r.lane, b[1]], b];
+  }
+
+  // 선 끝(카드 테두리 위 점)에서 next 방향으로 카디널리티 기호를 그린다
+  function crow(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side];
+    const seg = (p, q) => `M${p.join(',')} L${q.join(',')}`;
+    const bar = d => seg(at(d, 6), at(d, -6));
+    const foot = seg(at(12), at(0, 7)) + seg(at(12), at(0, -7));
+    const d = kind === 'one' ? bar(7) + bar(12) : kind === 'zeroOne' ? bar(7) : kind === 'zeroMany' ? foot : foot + bar(16);
+    const ring = kind === 'zeroOne' ? at(16) : kind === 'zeroMany' ? at(17) : null;
+    return html`<g><path d=${d} />${ring && html`<circle cx=${ring[0]} cy=${ring[1]} r="4" />`}</g>`;
+  }
+
+  function ErdCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {table} 또는 {rel}
+    const width = spec.cardWidth;
+    const tables = Object.fromEntries(spec.tables.map(t => [t.id, t]));
+    const paths = spec.relations.map(r => erdPath(r, tables[r.from], tables[r.to], width));
+    const lit = new Set(), rows = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.table && r.to !== active.table) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+        rows.add(r.from + '.' + tables[r.from].columns[pkRow(tables[r.from])][0]);
+        rows.add(r.to + '.' + r.fk);
+      });
+      if (active.table) cards.add(active.table);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    // 강조한 선이 위에 오도록 마지막에 그린다
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas erd" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i], p = paths[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${'erd-rel' + state(lit.has(i))}>
+                  <path className="erd-line" d=${'M' + p.map(x => x.join(',')).join(' L')} />
+                  ${crow(r.fromCard, p[0], p[1])}${crow(r.toCard, p[p.length - 1], p[p.length - 2])}
+                </g>`;
+            })}
+          </svg>
+          ${spec.tables.map(t => html`
+            <div key=${t.id} data-id=${t.id} tabIndex="0" className=${'erd-table' + state(cards.has(t.id))}
+              style=${{ left: t.x, top: t.y, width, height: cardHeight(t) }} ...${over({ table: t.id })}>
+              <div className="erd-head"><b>${t.id}</b><span>${t.ko}</span></div>
+              ${t.columns.map(([name, type, comment, key]) => html`
+                <div key=${name} className=${'erd-row' + (rows.has(t.id + '.' + name) ? ' lit' : '')}>
+                  <span className=${'erd-key ' + key}>${key}</span>
+                  <span className="erd-name">${name}</span>
+                  <span className="erd-comment">${comment}</span>
+                  <span className="erd-type">${type}</span>
+                </div>`)}
+            </div>`)}
+          ${spec.relations.map((r, i) => {
+            const [x, y, align] = r.labelAt;
+            return html`
+              <div key=${i} data-label=${i} tabIndex="0" className=${`erd-label ${align}${state(lit.has(i))}`} style=${{ left: x, top: y }}
+                title=${`${r.from} (${KINDS[r.fromCard]}) · ${r.to} (${KINDS[r.toCard]}) · ${r.to}.${r.fk}`} ...${over({ rel: i })}>${r.label}</div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const Notation = ({ kind }) => html`
+    <svg className="erd-mark" width="30" height="16" aria-hidden="true"><path className="erd-line" d="M0,8 L30,8" />${crow(kind, [30, 8], [0, 8])}</svg>`;
+
+  // ---------------------------------------------------------------- 클래스 다이어그램 (카드 + UML 관계)
+  const UML = { head: 34, stereo: 50, line: 20, pad: 6, ch: 7.65 };
+  const UML_KINDS = { extends: '상속', implements: '구현', depends: '의존', composes: '합성' };
+  const STEREO = { interface: '«interface»', abstract: '«abstract»' };
+
+  // 긴 시그니처는 괄호·쉼표·반환 타입 앞에서 줄을 바꾼다. 줄을 이어 붙이면 원문과 같다
+  function wrapMember(text, width) {
+    const n = Math.floor((width - 24) / UML.ch);
+    if (text.length <= n) return [text];
+    const parts = text.split(/(?<=\()|(?<=, )|(?<=\) )/).flatMap(p => p.length > n - 2 ? p.split(/(?<= )/) : [p]);
+    const rows = [];
+    let row = '';
+    for (const p of parts) {
+      if (row && (row + p).trimEnd().length > (rows.length ? n - 2 : n)) { rows.push(row); row = p; } else row += p;
+    }
+    rows.push(row);
+    return rows;
+  }
+
+  function umlBox(c) {
+    const sections = [c.members.filter(m => !m.includes('(')), c.members.filter(m => m.includes('('))]
+      .filter(s => s.length).map(s => s.map(m => wrapMember(m, c.w)));
+    const head = c.stereotype ? UML.stereo : UML.head;
+    const h = head + sections.reduce((sum, s) => sum + s.flat().length * UML.line + 2 * UML.pad + 1, 0) + 2;
+    return { x: c.x, y: c.y, w: c.w, h, head, sections };
+  }
+
+  function umlPath(r, a, b) {
+    const point = (box, [side, off]) => side === 'top' ? [box.x + off, box.y] : side === 'bottom' ? [box.x + off, box.y + box.h]
+      : side === 'left' ? [box.x, box.y + off] : [box.x + box.w, box.y + off];
+    const s = point(a, r.a), e = point(b, r.b), ref = { sx: s[0], sy: s[1], ex: e[0], ey: e[1] };
+    return [s, ...(r.via ?? []).map(p => p.map(v => ref[v] ?? v)), e];
+  }
+
+  // 선 끝(end)에서 next 방향으로 UML 기호를 그린다
+  function umlMark(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side].join(',');
+    if (kind === 'depends') return html`<path className="uml-arrow" d=${`M${at(10, 5)} L${at(0)} L${at(10, -5)}`} />`;
+    if (kind === 'composes') return html`<polygon className="uml-diamond" points=${[at(0), at(9, 5.5), at(18), at(9, -5.5)].join(' ')} />`;
+    return html`<polygon className="uml-triangle" points=${[at(0), at(13, 7.5), at(13, -7.5)].join(' ')} />`;
+  }
+  // 합성 표시는 소유자(from) 끝에, 나머지는 대상(to) 끝에
+  const umlEnd = (kind, p) => kind === 'composes' ? umlMark(kind, p[0], p[1]) : umlMark(kind, p[p.length - 1], p[p.length - 2]);
+
+  function MemberRows({ rows }) {
+    return rows.map((lines, k) => {
+      const name = lines[0].match(/^([+\-#~])([^(:]*)(.*)$/);
+      return lines.map((text, i) => html`
+        <div key=${k + '-' + i} className=${'uml-line' + (i ? ' more' : '')}>${i === 0 && name
+          ? html`<i>${name[1]}</i><b>${name[2]}</b>${name[3]}` : text}</div>`);
+    });
+  }
+
+  function ClassCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {id} 또는 {rel}
+    const boxes = Object.fromEntries(spec.classes.map(c => [c.id, umlBox(c)]));
+    const paths = spec.relations.map(r => umlPath(r, boxes[r.from], boxes[r.to]));
+    const lit = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.id && r.to !== active.id) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+      });
+      if (active.id) cards.add(active.id);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+    const line = p => 'M' + p.map(x => x.join(',')).join(' L');
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas uml" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${`uml-rel ${r.type}${state(lit.has(i))}`}>
+                  <path className="uml-link" d=${line(paths[i])} />
+                  <path className="uml-hit" d=${line(paths[i])} ...${over({ rel: i })}><title>${`${r.from} · ${UML_KINDS[r.type]} · ${r.to}`}</title></path>
+                </g>`;
+            })}
+            ${order.map(i => html`<g key=${'m' + i} className=${`uml-rel ${spec.relations[i].type}${state(lit.has(i))}`}>${umlEnd(spec.relations[i].type, paths[i])}</g>`)}
+            ${(spec.dots ?? []).map(([x, y], i) => html`<circle key=${'d' + i} className="uml-dot" cx=${x} cy=${y} r="3.5" />`)}
+          </svg>
+          ${spec.classes.map(c => {
+            const box = boxes[c.id];
+            return html`
+              <div key=${c.id} data-id=${c.id} tabIndex="0" ...${over({ id: c.id })}
+                className=${`uml-card ${c.stereotype === 'abstract' ? 'abstract' : c.stereotype === '추가 예시' ? 'example' : ''}${state(cards.has(c.id))}`}
+                style=${{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+                <div className="uml-head" style=${{ height: box.head }}>
+                  ${c.stereotype && html`<span>${STEREO[c.stereotype] ?? `«${c.stereotype}»`}</span>`}<b>${c.id}</b>
+                </div>
+                ${box.sections.map((rows, k) => html`<div key=${k} className="uml-section"><${MemberRows} rows=${rows} /></div>`)}
+              </div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const umlLegend = () => Object.entries(UML_KINDS).map(([kind, text]) => html`
+    <span key=${kind}>
+      <svg className="uml-mark" width="42" height="16" aria-hidden="true">
+        <g className=${'uml-rel ' + kind}><path className="uml-link" d="M0,8 L42,8" />${umlEnd(kind, [[0, 8], [42, 8]])}</g>
+      </svg>${text}
+    </span>`);
+
+  const erdLegend = () => html`
+    ${Object.entries(KINDS).map(([kind, text]) => html`<span key=${kind}><${Notation} kind=${kind} />${text}</span>`)}
+    <span><b className="erd-key PK">PK</b>기본 키</span>
+    <span><b className="erd-key FK">FK</b>외래 키</span>`;
+
+  // 카드형 그림 공통 틀: 범례, 크게 보기, 가로 스크롤
+  const BOARDS = {
+    erd: { Canvas: ErdCanvas, legend: erdLegend, hint: '옆으로 밀면 오른쪽 테이블이 보여요', name: 'ERD 크게 보기' },
+    class: { Canvas: ClassCanvas, legend: umlLegend, hint: '옆으로 밀면 오른쪽 클래스가 보여요', name: '클래스 다이어그램 크게 보기' },
+  };
+
+  function Board({ spec }) {
+    const { Canvas, legend, hint, name } = BOARDS[spec.type];
+    const [scale, setScale] = useState(1);
+    const [overflow, setOverflow] = useState(false);
+    const [zoom, setZoom] = useState(null); // 크게 보기 배율. null 이면 닫힘
+    const wrap = useRef(null), dialog = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => {
+        const room = wrap.current.clientWidth, next = Math.max(spec.minScale, Math.min(1, room / spec.width));
+        setScale(next);
+        setOverflow(spec.width * next > room + 1);
+      };
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+    useLayoutEffect(() => {
+      if (zoom !== null && !dialog.current.open) dialog.current.showModal();
+    }, [zoom]);
+    const close = () => dialog.current.close();
+
+    return html`
+      <div className="dg">
+        <div className="erd-bar">
+          <div className="erd-legend">${legend()}</div>
+          <button type="button" className="soft" onClick=${() => setZoom(1)}>크게 보기</button>
+        </div>
+        ${overflow && html`<div className="erd-hint">${hint}</div>`}
+        <div className="dg-scroll" ref=${wrap}><${Canvas} spec=${spec} scale=${scale} /></div>
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+        <dialog ref=${dialog} className="erd-zoom" aria-label=${name} onClose=${() => setZoom(null)}
+          onClick=${e => { if (e.target === dialog.current) close(); }}>
+          ${zoom !== null && html`
+            <div className="bar">
+              <button type="button" className="soft" onClick=${() => setZoom(zoom / 1.2)}>− 축소</button>
+              <button type="button" className="soft" onClick=${() => setZoom(zoom * 1.2)}>+ 확대</button>
+              <button type="button" className="soft" onClick=${close}>닫기</button>
+            </div>
+            <div className="stage"><${Canvas} spec=${spec} scale=${zoom} /></div>`}
+        </dialog>
+      </div>`;
+  }
+
+  let drawn = 0;
+  figures.forEach((figure, i) => {
+    const canvas = figure.querySelector('.canvas');
+    canvas.textContent = '';
+    canvas.classList.add('react');
+    const spec = window.DIAGRAMS[figure.dataset.diagram];
+    ReactDOM.flushSync(() => ReactDOM.createRoot(canvas).render(BOARDS[spec.type] ? html`<${Board} spec=${spec} />` : html`<${Diagram} spec=${spec} uid=${'dg' + i} />`));
+    drawn++;
+  });
+  document.body.dataset.diagrams = drawn;
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  dispatchEvent(new Event('resize'));
+})();
+</script>
+</body>
+</html>

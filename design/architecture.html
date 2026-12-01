@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>쇼츠 대본 품질 판정 서비스 설계</title>
+<style>
+@font-face{font-family:"CalmPretendard";font-weight:400;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Regular.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:500;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Medium.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:600;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-SemiBold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:700;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Bold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")}
+
+/* calm_ui lib/src/foundation 토큰 */
+:root{
+  --page:#F2F4F6; --surface:#FFFFFF; --surface-subtle:#F9FAFB; --fill:#F2F4F6; --fill-hover:#E5E8EB; --divider:#F2F4F6;
+  --text-strong:#191F28; --text-primary:#333D4B; --text-secondary:#6B7684; --text-tertiary:#8B95A1; --text-disabled:#B0B8C1; --icon-muted:#D1D6DB; --on-accent:#FFFFFF;
+  --accent:#3182F6; --accent-pressed:#1B64DA; --accent-subtle:#E8F3FF; --accent-muted:#B8D6FC;
+  --danger:#F04452; --danger-pressed:#D22030; --danger-subtle:#FFEEF0;
+  --scrim:rgba(0,0,0,.4); --shadow-menu:rgba(0,0,0,.25);
+  --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px; --page-x:40px; --page-y:28px; --card-gap:16px; --card-padding:28px;
+  --r-sm:6px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-card:22px; --r-dialog:24px;
+  --font:"CalmPretendard","Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--page-y)}
+body{margin:0;background:var(--page);color:var(--text-primary);font:500 15px/1.7 var(--font);letter-spacing:-.1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--xl);max-width:1600px;margin:0 auto;padding:var(--page-y) var(--page-x)}
+nav.toc{position:sticky;top:var(--page-y);align-self:start;max-height:calc(100vh - 2 * var(--page-y));overflow:auto;background:var(--surface);border-radius:var(--r-card);padding:var(--lg) var(--md)}
+nav.toc .toc-title{font-size:12px;color:var(--text-tertiary);padding:0 var(--md) var(--sm)}
+nav.toc a{display:block;text-decoration:none;border-radius:var(--r-md);padding:3px var(--md);line-height:1.45;transition:background .14s,color .14s,transform .11s}
+nav.toc a.l2{font-size:14px;font-weight:600;color:var(--text-primary);margin-top:2px}
+nav.toc a.l3{font-size:13px;font-weight:500;color:var(--text-tertiary);padding-left:26px}
+nav.toc a:hover{background:var(--surface-subtle);color:var(--text-strong)}
+nav.toc a:active{transform:scale(.97)}
+nav.toc a.active{background:var(--accent-subtle);color:var(--accent-pressed);font-weight:700}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--card-gap)}
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--card-padding) 32px}
+h1{font-size:26px;line-height:1.35;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--md)}
+h2{font-size:20px;line-height:1.4;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--lg)}
+h3{font-size:17px;line-height:1.45;font-weight:700;color:var(--text-strong);letter-spacing:-.3px;margin:0 0 var(--md)}
+h2 .badge,h3 .badge{position:relative;top:-2px}
+.sub{margin-top:var(--xxl);padding-top:var(--xl);border-top:1px solid var(--divider)}
+h2 + .sub{margin-top:0;padding-top:0;border-top:0}
+p{margin:0 0 var(--lg)}
+.card > :last-child,.sub > :last-child{margin-bottom:0}
+.hero p{color:var(--text-secondary);font-size:14px;margin-bottom:var(--sm)}
+ul,ol{margin:0 0 var(--lg);padding-left:20px}
+li{margin:var(--sm) 0}
+li::marker{color:var(--text-tertiary)}
+strong{font-weight:700;color:var(--text-strong)}
+a.ref{color:var(--accent-pressed);text-decoration:none;font-weight:600}
+a.ref:hover{text-decoration:underline}
+a.ref > code{color:var(--accent-pressed)}
+code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+:not(pre) > code{background:var(--fill);border-radius:var(--r-sm);padding:1px 4px;color:var(--text-primary);overflow-wrap:anywhere;word-break:break-word;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+:not(pre) > code.ko{font-family:var(--font);font-size:.93em;word-break:keep-all;overflow-wrap:normal}
+:not(pre) > code.nw{white-space:nowrap}
+
+/* 배지 (CalmTag). 색과 함께 글자·기호를 둔다 */
+.badge{display:inline-block;font-family:var(--font);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.1px;border-radius:var(--r-sm);padding:1px 7px;white-space:nowrap;vertical-align:1px;background:var(--fill);color:var(--text-secondary)}
+.badge.fixed{background:var(--fill-hover);color:var(--text-primary)}
+.badge.fixed::before{content:"✓ "}
+.badge.proposed{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.proposed::before{content:"◇ "}
+.badge.pass{background:var(--fill-hover);color:var(--text-primary)}
+.badge.pass::before{content:"✓ "}
+.badge.revise{background:var(--danger);color:var(--on-accent)}
+.badge.revise::before{content:"✕ "}
+.badge.review{background:var(--danger-subtle);color:var(--danger-pressed)}
+.badge.review::before{content:"? "}
+.badge.issue{background:var(--fill);color:var(--text-primary)}
+.badge.doing{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.doing::before{content:"● "}
+.badge.waiting{background:var(--fill-hover);color:var(--text-secondary)}
+.badge.waiting::before{content:"○ "}
+.badge.done::before{content:"✓ "}
+.badge.prov.code{background:var(--text-secondary);color:var(--on-accent)}
+.badge.prov.model{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.prov.unmeasured{background:var(--surface);color:var(--text-secondary);outline:1px dashed var(--text-disabled);outline-offset:-1px}
+.marks .badge + .vh + .badge{margin-left:var(--xs)}
+.vh{font-size:0}
+.marks{margin:0 2px}
+
+/* 표 */
+.table-wrap{overflow-x:auto;margin:0 0 var(--lg);background:var(--surface-subtle);border-radius:var(--r-xl);padding:var(--xs) var(--sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--text-tertiary);padding:var(--md);border-bottom:1px solid var(--fill-hover);white-space:nowrap}
+td{padding:var(--md);vertical-align:top;border-bottom:1px solid var(--fill-hover)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--surface)}
+td:first-child{font-weight:600;color:var(--text-strong);min-width:104px}
+td:first-child code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+td.short{white-space:nowrap}
+table.prose td:first-child{font-weight:500;color:var(--text-primary)}
+table.issues td:first-child{min-width:0;width:1%;white-space:nowrap}
+table.issues th:first-child{width:1%}
+table.issues td:nth-child(2){font-weight:600;color:var(--text-strong);width:22%}
+table.issues td:nth-child(3){color:var(--text-secondary);width:37%}
+table.num td:first-child,table.num th:first-child{width:1%;min-width:0;white-space:nowrap}
+table.matrix{font-size:13.5px}
+table.matrix th,table.matrix td{padding:var(--md) var(--sm)}
+table.matrix td:first-child{min-width:0;white-space:nowrap}
+/* 이어지는 표들의 열 위치를 맞춘다 */
+table.schema{table-layout:fixed}
+table.schema th:nth-child(1){width:208px}
+table.schema th:nth-child(2){width:176px}
+table.schema th:nth-child(3){width:28%}
+table.codes th:first-child{width:280px}
+/* 표 이름 줄: 앞 표와는 띄우고 자기 표에는 붙인다 */
+p.tname{margin:var(--xxl) 0 var(--sm);color:var(--text-secondary);font-size:14px}
+p.tname > code:first-child{background:none;padding:0;font-size:15px;font-weight:700;color:var(--text-strong)}
+h3 + p.tname{margin-top:0}
+
+/* 코드 */
+.code{background:var(--surface-subtle);border-radius:var(--r-xl);margin:0 0 var(--lg);overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sm);padding:var(--sm) var(--sm) 0 var(--lg);font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.code pre{margin:0;padding:var(--sm) var(--lg) var(--lg);overflow-x:auto}
+.code code{font-size:13px;line-height:1.75;color:var(--text-primary);word-break:normal;overflow-wrap:normal;white-space:pre}
+.code .badge{font-family:var(--mono);vertical-align:0;line-height:1.4;padding:0 6px}
+.code .q{opacity:.65}
+.t-com{color:var(--text-secondary);font-family:var(--font);letter-spacing:0}
+.t-kw{color:var(--text-strong);font-weight:700}
+.t-str{color:var(--accent-pressed)}
+.t-num,.t-key{color:var(--text-strong);font-weight:600}
+button.soft{font:600 12.5px/1 var(--font);color:var(--text-primary);background:var(--fill);border:0;border-radius:var(--r-md);height:34px;padding:0 var(--md);cursor:pointer;transition:background .14s,transform .11s}
+button.soft:hover{background:var(--fill-hover)}
+button.soft:active{transform:scale(.97)}
+
+/* 다이어그램 */
+.diagram{margin:0 0 var(--xl);padding-top:var(--xs);background:var(--surface);border-radius:var(--r-xl)}
+.diagram-head{display:flex;justify-content:flex-end;margin-bottom:var(--sm)}
+.canvas{overflow-x:auto;text-align:center;color:var(--text-tertiary);font-size:13px}
+.canvas svg{height:auto;display:block;margin:0 auto}
+.diagram.sequence .canvas svg{min-width:880px}
+.canvas.failed{color:var(--danger-pressed);background:var(--danger-subtle);border-radius:var(--r-xl);padding:var(--lg);text-align:left;white-space:pre-wrap}
+dialog{border:0;border-radius:var(--r-dialog);padding:var(--lg);width:96vw;max-width:96vw;height:92vh;background:var(--surface);box-shadow:0 12px 40px var(--shadow-menu)}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{display:flex;flex-direction:column;gap:var(--md)}
+dialog .bar{display:flex;justify-content:flex-end;gap:var(--sm)}
+dialog .stage{flex:1;overflow:auto;outline:0}
+dialog .stage svg{display:block;margin:0 auto;max-width:none!important;height:auto}
+
+@media (max-width:1200px){
+  .layout{display:flex;flex-direction:column;gap:var(--card-gap);padding:var(--lg)}
+  main{display:contents}
+  header.hero{order:-2}
+  nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:3 200px;column-gap:var(--lg)}
+  nav.toc .toc-title{column-span:all}
+  nav.toc .toc-group{break-inside:avoid}
+}
+/* 넓은 문서: 폭과 상관없이 목차를 위에 */
+body.wide .layout{display:flex;flex-direction:column;gap:var(--card-gap)}
+body.wide main{display:contents}
+body.wide header.hero{order:-2}
+body.wide nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:4 200px;column-gap:var(--lg)}
+body.wide nav.toc .toc-title{column-span:all}
+body.wide nav.toc .toc-group{break-inside:avoid}
+@media (max-width:860px){
+  .card{padding:var(--xl) var(--lg)}
+  table{min-width:640px}
+  table.schema{min-width:720px}
+  table.schema th:nth-child(1){width:190px}
+  table.schema th:nth-child(2){width:146px}
+  table.schema th:nth-child(3){width:24%}
+}
+@media print{nav.toc,.diagram-head,.copy{display:none}.layout{display:block;padding:0}.card{padding:var(--lg) 0}}
+/* React 다이어그램: 흰 바탕, 연한 파랑 클러스터, 회색 직각 선. 색은 Calm 토큰만 쓴다 */
+.canvas.react{overflow:visible;text-align:left;color:inherit;font-size:inherit}
+.dg-scroll{overflow-x:auto}
+.dg-sizer{margin:0 auto;overflow:hidden}
+.dg-canvas{position:relative;transform-origin:0 0;line-height:18px}
+.dg-cluster{position:absolute;border-radius:var(--r-lg);border:1px solid var(--accent-muted);background:var(--accent-subtle)}
+.dg-cluster.white{background:var(--surface)}
+.dg-cluster.dashed{background:transparent;border-style:dashed;border-color:var(--text-disabled)}
+.dg-cluster-head{position:absolute;left:var(--md);top:var(--sm);display:flex;align-items:center;gap:6px}
+.dg-chip{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:600;color:var(--text-secondary);background:var(--surface);border-radius:var(--r-sm);padding:0 6px;white-space:nowrap}
+.dg-chip:hover{color:var(--accent-pressed)}
+.dg-cluster-head.stacked{flex-direction:column;align-items:flex-start;gap:2px}
+.dg-cluster-title{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap}
+.dg-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.dg-line{fill:none;stroke:var(--text-tertiary);stroke-width:1.25;transition:opacity .14s,stroke .14s}
+.dg-line.dotted{stroke-dasharray:5 4}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-line.dim{opacity:.2}
+.dg-head path{fill:var(--text-tertiary)}
+.dg-head.on path,.dg-head.strong path{fill:var(--accent)}
+.dg-line.strong{stroke:var(--accent);stroke-width:2.25}
+.dg-node{position:absolute;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:var(--r-lg);transition:opacity .14s,background .14s,box-shadow .14s,scale .11s}
+.dg-icons{display:flex;gap:10px;margin-bottom:6px}
+.dg-icon{display:block;object-fit:contain}
+.dg-title{font-size:13.5px;font-weight:600;color:var(--text-strong);white-space:nowrap}
+.dg-sub{font-size:12px;font-weight:500;color:var(--text-secondary);white-space:nowrap}
+.dg-node.plain{justify-content:center;background:var(--surface);border:1px solid var(--accent-muted)}
+.dg-node.block{justify-content:center;gap:var(--xs);padding:var(--md);background:var(--accent-subtle);border:1px solid var(--accent-muted);border-radius:var(--r-xl)}
+.dg-node.block .dg-title{font-size:18px;line-height:26px}
+.dg-node.block .dg-sub{font-size:13px;line-height:20px}
+.dg-node.block .dg-icons{margin-bottom:var(--sm)}
+.dg-node.cylinder{justify-content:center;padding-top:16px}
+.dg-cylinder{position:absolute;inset:0;overflow:visible}
+.dg-cylinder path,.dg-cylinder ellipse{fill:var(--surface);stroke:var(--accent-muted);stroke-width:1.5}
+.dg-node.cylinder .dg-title{position:relative}
+.dg-node.cylinder.on{box-shadow:none}
+.dg-node.cylinder.on path,.dg-node.cylinder.on ellipse{stroke:var(--accent);stroke-width:2}
+.dg-node.optional{border:1.5px dashed var(--text-tertiary)}
+.dg-node.on{box-shadow:0 0 0 2px var(--accent)}
+.dg-node.dim{opacity:.35}
+.dg-label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;width:max-content;background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:500;color:var(--text-secondary);text-align:center;transition:opacity .14s,color .14s}
+.dg-label.on{color:var(--accent-pressed);font-weight:700}
+.dg-label.dim{opacity:.25}
+/* 번호 흐름: 번호 배지 + 설명을 가로로 */
+.dg-label.numbered{flex-direction:row;gap:6px;text-align:left;font-size:12.5px;color:var(--text-primary);padding:3px var(--sm) 3px 4px;border-radius:var(--r-lg)}
+.dg-step{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:12.5px;font-weight:700}
+.dg-rows{display:flex;flex-direction:column}
+.dg-label.side-left{transform:translate(-100%,-50%)}
+.dg-label.side-right{transform:translate(0,-50%)}
+/* 핵심 흐름은 진하게, 보조 경로는 한 단계 약하게(회색 점선 + 라벨 글자) */
+.dg-line.core{stroke:var(--text-secondary);stroke-width:1.75}
+.dg-line.weak{stroke:var(--text-disabled)}
+.dg-head.core path{fill:var(--text-secondary)}
+.dg-head.weak path{fill:var(--text-disabled)}
+.dg-line.on{stroke:var(--accent);stroke-width:2}
+.dg-label.weak{color:var(--text-secondary);font-weight:500}
+.dg-node.weak{justify-content:center;border:1.5px dashed var(--icon-muted);background:var(--surface-subtle)}
+.dg-node.weak .dg-icon{opacity:.4}
+.dg-node.weak .dg-title{color:var(--text-secondary)}
+/* 꼭 보여야 하는 조건 */
+.dg-label.key{gap:3px;font-size:12.5px;color:var(--text-primary);padding:var(--xs) var(--sm)}
+.dg-pill{background:var(--accent);color:var(--on-accent);border-radius:var(--r-sm);padding:1px var(--sm);font-size:13px;font-weight:700}
+.dg-canvas .jump{cursor:pointer}
+.dg-node.jump:active{scale:.98}
+.dg-cluster-title.jump:hover{color:var(--accent-pressed)}
+.dg-legend{display:flex;justify-content:center;gap:var(--lg);padding-top:var(--lg);font-size:12px;color:var(--text-secondary)}
+.dg-legend span{display:inline-flex;align-items:center;gap:6px}
+.dg-swatch{width:22px;height:14px;border-radius:5px;background:var(--surface);border:1.5px solid var(--accent-muted)}
+.dg-legend + .dg-caption{padding-top:var(--sm)}
+.dg-caption{padding-top:var(--lg);text-align:center;font-size:14px;font-weight:600;color:var(--text-primary)}
+tbody tr.flash,tbody tr.flash:hover{animation:flash 2.2s ease}
+@keyframes flash{0%,60%{background:var(--accent-subtle)}100%{background:transparent}}
+/* ERD: 테이블 카드(연한 강조색 머리 + 줄무늬), 직각 선 + crow's foot */
+.erd-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--md);padding-bottom:var(--md)}
+.erd-legend{display:flex;flex-wrap:wrap;gap:var(--xs) var(--lg);font-size:12px;color:var(--text-secondary)}
+.erd-legend span{display:inline-flex;align-items:center;gap:6px}
+.erd-legend .erd-key{width:24px}
+.erd-bar .soft{flex:none}
+.erd-hint{font-size:12px;color:var(--text-tertiary);padding-bottom:var(--sm)}
+.erd-table{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;line-height:18px;transition:opacity .14s,box-shadow .14s}
+.erd-head{box-sizing:border-box;height:40px;display:flex;align-items:center;gap:var(--sm);padding:0 var(--md);background:var(--accent-muted);color:var(--text-strong);white-space:nowrap}
+.erd-head b{font-family:var(--mono);font-size:14px;font-weight:700}
+.erd-head span{font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.erd-row{box-sizing:border-box;height:28px;display:flex;align-items:center;gap:var(--sm);padding:0 10px 0 var(--sm);white-space:nowrap}
+.erd-row:nth-child(odd){background:var(--surface-subtle)}
+.erd-row.lit{background:var(--accent-subtle);box-shadow:inset 3px 0 0 var(--accent)}
+.erd-key{flex:none;box-sizing:border-box;width:22px;height:15px;border-radius:4px;font-family:var(--font);font-size:9.5px;line-height:13px;font-weight:700;text-align:center;border:1px solid transparent}
+.erd-key.PK{background:var(--accent-pressed);border-color:var(--accent-pressed);color:var(--on-accent)}
+.erd-key.FK{background:var(--surface);border-color:var(--accent);color:var(--accent-pressed)}
+.erd-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text-strong)}
+.erd-comment{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;font-weight:500;color:var(--text-secondary)}
+.erd-type{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--text-tertiary)}
+.erd-rel path,.erd-rel circle,.erd-mark path,.erd-mark circle{fill:none;stroke:var(--text-tertiary);stroke-width:1.4}
+.erd-rel circle,.erd-mark circle{fill:var(--surface)}
+.erd-mark{overflow:visible}
+.erd-rel{transition:opacity .14s}
+.erd-rel.on path,.erd-rel.on circle{stroke:var(--accent);stroke-width:2.2}
+.erd-rel.dim{opacity:.2}
+.erd-label{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border-radius:var(--r-sm);padding:1px 6px;font-size:12px;line-height:17px;font-weight:600;color:var(--text-primary);white-space:nowrap;cursor:default;transition:opacity .14s,color .14s}
+.erd-label.left{transform:translate(0,-50%)}
+.erd-label.right{transform:translate(-100%,-50%)}
+.erd-label.on{color:var(--accent-pressed);font-weight:700}
+.erd-label.dim{opacity:.25}
+.erd-table.on{box-shadow:0 0 0 2px var(--accent)}
+.erd-table.dim{opacity:.4}
+.erd-zoom .stage .dg-sizer{margin:0 auto}
+/* 클래스 다이어그램: 머리글(이름) / 속성 / 메서드, UML 관계 4종 */
+.uml-card{position:absolute;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent-muted);border-radius:var(--r-lg);overflow:hidden;transition:opacity .14s,box-shadow .14s}
+.uml-head{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--accent-muted);color:var(--text-strong);line-height:18px;white-space:nowrap}
+.uml-head span{font-size:11.5px;font-weight:600;color:var(--text-primary)}
+.uml-head b{font-size:15px;font-weight:700}
+.uml-card.abstract .uml-head b{font-style:italic}
+.uml-card.example{border:1.5px dashed var(--accent)}
+.uml-card.example .uml-head{background:var(--accent-subtle)}
+.uml-section{padding:6px 11px}
+.uml-section + .uml-section{border-top:1px solid var(--fill-hover)}
+.uml-head + .uml-section{border-top:1px solid transparent}
+.uml-line{font-family:var(--mono);font-size:13px;line-height:20px;letter-spacing:0;color:var(--text-primary);white-space:pre}
+.uml-line.more{padding-left:2ch}
+.uml-line i{font-style:normal;color:var(--accent-pressed);font-weight:700}
+.uml-line b{font-weight:700;color:var(--text-strong)}
+.uml-rel{transition:opacity .14s}
+.uml-rel path,.uml-rel polygon{stroke:var(--text-tertiary);stroke-width:1.4;fill:none}
+.uml-rel.depends .uml-link,.uml-rel.implements .uml-link{stroke-dasharray:6 4}
+.uml-rel .uml-triangle{fill:var(--surface)}
+.uml-rel .uml-diamond{fill:var(--text-tertiary)}
+.uml-rel .uml-hit{stroke:transparent;stroke-width:12;pointer-events:stroke}
+.uml-dot{fill:var(--text-tertiary)}
+.uml-rel.on path:not(.uml-hit),.uml-rel.on polygon{stroke:var(--accent);stroke-width:2.2}
+.uml-rel.on .uml-diamond{fill:var(--accent)}
+.uml-rel.dim{opacity:.18}
+.uml-card.on{box-shadow:0 0 0 2px var(--accent)}
+.uml-card.dim{opacity:.4}
+.uml-mark{overflow:visible}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="목차"><div class="toc-title">목차</div><div class="toc-group"><a class="l2" href="#s1">1. 개요</a></div><div class="toc-group"><a class="l2" href="#s2">2. System Context</a></div><div class="toc-group"><a class="l2" href="#s3">3. Container</a></div><div class="toc-group"><a class="l2" href="#s4">4. 데이터 흐름</a></div><div class="toc-group"><a class="l2" href="#s5">5. 평가</a><a class="l3" href="#s5-1">5.1 결정 규칙</a><a class="l3" href="#s5-2">5.2 게이트 권한을 주는 기준</a><a class="l3" href="#s5-3">5.3 LLM 호출</a></div><div class="toc-group"><a class="l2" href="#s6">6. 결과 조회</a></div><div class="toc-group"><a class="l2" href="#s7">7. 데이터 모델</a><a class="l3" href="#s7-1">7.1 테이블</a><a class="l3" href="#s7-2">7.2 enum</a><a class="l3" href="#s7-3">7.3 이유 코드</a></div><div class="toc-group"><a class="l2" href="#s8">8. API</a></div><div class="toc-group"><a class="l2" href="#s9">9. 외부 연동</a></div></nav>
+<main><header class="card hero" id="top"><h1>쇼츠 대본 품질 판정 서비스 설계</h1></header><section class="card" id="s1"><h2>1. 개요</h2><p>쇼더스(ShortUs)가 만든 대본을 렌더링 전에 자동 판정하는 API 서비스다. 중간 서버가 판정을 요청하면 항목별로 검사해 <span class="badge verdict pass">PASS</span> / <span class="badge verdict revise">REVISE</span> / <span class="badge verdict review">REVIEW</span>와 그 이유를 JSON으로 돌려준다. 대본이 아직 없으면 원문으로 쇼더스 생성까지 이어서 한다. 대시보드는 같은 API를 쓰는 확인용 화면이다.</p><div class="table-wrap"><table class=""><thead><tr><th>원칙</th><th>내용</th></tr></thead><tbody><tr><td class="short" data-label="원칙">점수 합산 없음</td><td data-label="내용">결정 + 이유 코드 + 항목별 결과로 낸다</td></tr><tr><td class="short" data-label="원칙">근거 표시</td><td data-label="내용">항목 값마다 출처(코드 계산 / 모델 추정 / 미측정)와 근거(대본 섹션 번호, 원문 인용)를 남긴다</td></tr><tr><td class="short" data-label="원칙">설정으로 조정</td><td data-label="내용">검사 항목과 기준값은 정책 파일 하나로 바꾸고, 판정마다 정책 버전을 기록한다</td></tr><tr><td class="short" data-label="원칙">실패 분석</td><td data-label="내용">어떤 항목이 왜 실패했는지 판정 상세에서 근거와 함께 본다</td></tr></tbody></table></div></section><section class="card" id="s2"><h2>2. System Context (C4 Level 1)</h2><figure class="diagram" data-diagram="s2"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart LR
+  CS["중간 서버<br/>(API 호출)"]
+  EV["평가자<br/>(브라우저)"]
+  subgraph SYS["판정 서비스"]
+    J["판정 서버 + DB"]
+  end
+  SH["쇼더스 외부 API"]
+  LP["LLM 공급자<br/>(Anthropic / OpenAI)"]
+  CS -- "판정 요청, 상태·결과 조회" --> J
+  EV -- "대시보드에서 확인" --> J
+  J -- "대본 생성 요청 · 완료 조회" --> SH
+  J -- "CLI 경유 호출 (평가자 로그인)" --> LP</script></figure><p>쇼더스가 원문과 대본을 소유하고, 판정 서비스는 받은 대본의 사본과 판정 결과만 저장한다.</p></section><section class="card" id="s3"><h2>3. Container (C4 Level 2)</h2><figure class="diagram" data-diagram="s3"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart LR
+  subgraph PC["평가자 PC (WSL2)"]
+    BR["대시보드<br/>React SPA"]
+    SV["판정 서버<br/>NestJS"]
+    subgraph CLI["LLM CLI (자식 프로세스)"]
+      CC["Claude Code"]
+      CX["Codex"]
+    end
+    FS[("저장소 파일<br/>정책 · 프롬프트")]
+    subgraph DK["Docker"]
+      DB[("PostgreSQL")]
+    end
+  end
+  subgraph NET["외부"]
+    SH["쇼더스 API"]
+    AN["Anthropic"]
+    OA["OpenAI"]
+  end
+
+  BR -- "REST/JSON" --> SV
+  SV -- "TypeORM" --> DB
+  SV -- "HTTPS + API 키" --> SH
+  SV -- "stdin/stdout JSON" --> CC
+  SV -- "stdin/stdout JSON" --> CX
+  CC --> AN
+  CX --> OA
+  SV -- "정책·프롬프트 읽기" --> FS</script></figure><p>판정 서버, CLI, Docker는 WSL2에서 실행하고 대시보드는 Windows 브라우저에서 연다. 지원 환경은 WSL2뿐이다(<a class="ref" href="run-and-demo.html"><code class="nw">run-and-demo.md</code></a> <a class="ref" href="run-and-demo.html#s1">§1</a>).</p><div class="table-wrap"><table class=""><thead><tr><th>컨테이너</th><th>책임</th></tr></thead><tbody><tr><td class="short" data-label="컨테이너">대시보드</td><td data-label="책임">입력, 진행 상태, 판정 상세, 판정 목록</td></tr><tr><td class="short" data-label="컨테이너">판정 서버</td><td data-label="책임">수집, 평가, 저장, 조회 API. 빌드된 대시보드도 같은 포트로 제공(<a class="ref" href="run-and-demo.html"><code class="nw">run-and-demo.md</code></a>). 내부 모듈은 <a class="ref" href="modules.html"><code class="nw">design/modules.md</code></a></td></tr><tr><td class="short" data-label="컨테이너">PostgreSQL</td><td data-label="책임">원문, 대본, 판정, 항목별 결과, LLM 응답</td></tr><tr><td class="short" data-label="컨테이너">LLM CLI</td><td data-label="책임">Claude Code / Codex를 자식 프로세스로 호출해 JSON 응답을 받음</td></tr><tr><td class="short" data-label="컨테이너">저장소 파일</td><td class="short" data-label="책임">정책 파일, 프롬프트</td></tr></tbody></table></div></section><section class="card" id="s4"><h2>4. 데이터 흐름 (C4 Dynamic)</h2><figure class="diagram" data-diagram="s4"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">flowchart LR
+  EV["중간 서버"]
+  subgraph P1["1 수집"]
+    A1["대본 수집<br/>쇼더스 생성 또는 조회"]
+    A2["공통 형식 변환<br/>sections → 역할 · 문장"]
+  end
+  subgraph P2["2 평가"]
+    LC["LLM 호출<br/>선언한 입력만"]
+    LK["LLM 검사"]
+    CK["코드 검사"]
+    C5["결정"]
+  end
+  subgraph P3["3 저장·조회"]
+    D1["저장"]
+    DB[("PostgreSQL")]
+    D2["조회<br/>결과 API"]
+  end
+
+  EV -- "원문 또는 대본 ID" --> A1
+  A1 -- "쇼더스 대본 JSON + 원문" --> A2
+  A2 -- "원문 · 대본" --> LC
+  A2 -- "원문 · 대본" --> CK
+  LC -- "호출 출력" --> LK
+  LK -- "항목 결과" --> C5
+  CK -- "항목 결과" --> C5
+  C5 -- "결정 + 항목 결과" --> D1
+  D1 -- "판정 기록" --> DB
+  DB -- "판정 기록" --> D2</script></figure><div class="table-wrap"><table class=""><thead><tr><th>단계</th><th>처리</th><th>작업 상태</th></tr></thead><tbody><tr><td class="short" data-label="단계">1 수집</td><td data-label="처리">원문이면 쇼더스에 대본 생성 요청 후 완료까지 폴링, 대본 ID면 조회, JSON이면 그대로 사용. 쇼더스 응답 원본을 보관하고 <code class="nw">sections</code>에서 역할·문장만 꺼낸다</td><td class="short" data-label="작업 상태"><code class="nw">collecting</code></td></tr><tr><td class="short" data-label="단계">2 평가</td><td data-label="처리">정책이 켠 검사를 실행하고 결정. LLM 호출은 켜진 검사가 요구하는 것만 실행</td><td class="short" data-label="작업 상태"><code class="nw">judging</code></td></tr><tr><td class="short" data-label="단계">3 저장·조회</td><td data-label="처리">판정과 항목 결과 저장, 결과 API로 제공</td><td class="short" data-label="작업 상태"><code class="nw">done</code></td></tr></tbody></table></div><p>한 번의 판정 요청으로 세 단계가 비동기 작업 하나로 이어지고, 호출자는 작업 상태로 진행 단계를 안다.</p></section><section class="card" id="s5"><h2>5. 평가</h2><div class="sub" id="s5-1"><h3>5.1 결정 규칙</h3><div class="table-wrap"><table class="prose"><thead><tr><th>조건</th><th>결정</th></tr></thead><tbody><tr><td data-label="조건">게이트 항목 중 위반이 확인됨</td><td class="short" data-label="결정"><span class="badge verdict revise">REVISE</span></td></tr><tr><td data-label="조건">위반은 없지만 게이트 항목 중 미확정·실행 실패·미측정이 있음</td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="조건">위 둘이 없지만 통과한 게이트 항목이 하나도 없음(게이트가 0개이거나 모두 해당 없음)</td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="조건">그 밖(통과한 게이트 항목이 1개 이상)</td><td class="short" data-label="결정"><span class="badge verdict pass">PASS</span></td></tr></tbody></table></div><p>위에서부터 차례로 적용한다.</p><p>가중 합산이 아닌 비보상형 규칙이다. 게이트 항목 하나라도 위반이면 다른 항목이 좋아도 <span class="badge verdict revise">REVISE</span>다. 수치 오류 같은 치명 결함이 다른 점수에 묻히지 않는 대신, 게이트 항목 하나의 오탐이 바로 <span class="badge verdict revise">REVISE</span>가 되므로 게이트 권한을 좁게 준다.</p></div><div class="sub" id="s5-2"><h3>5.2 게이트 권한을 주는 기준</h3><p>세 질문을 모두 통과한 항목만 결정에 반영한다.</p><div class="table-wrap"><table class="prose"><thead><tr><th>질문</th><th>못 미칠 때</th></tr></thead><tbody><tr><td data-label="질문">제작 전 수정을 요구할 만큼 결함 정의가 명확하고 오판 비용이 큰가</td><td class="short" data-label="못 미칠 때">진단</td></tr><tr><td data-label="질문">지금 받은 입력으로 확인할 수 있는가</td><td class="short" data-label="못 미칠 때">미측정</td></tr><tr><td data-label="질문">정상과 결함을 구별한다는 것을 검증으로 확인했는가</td><td data-label="못 미칠 때">진단. 검증 후 게이트로 올림</td></tr></tbody></table></div><p>항목은 14개다. 규칙의 출처와 실험 결과는 <code>research/evaluation/final-items-handoff.md</code>에 있다.</p><div class="table-wrap"><table class=""><thead><tr><th>쓰임</th><th>항목</th><th>결정 반영</th></tr></thead><tbody><tr><td class="short" data-label="쓰임">자동 판정(<code class="nw">gate</code>)</td><td data-label="항목">C1 구조 규격, C4 읽으면 안 되는 글자, L2 수치·대상·검산, L4 명시적 약속 이행, L8 대본 내부 일관성</td><td class="short" data-label="결정 반영"><a class="ref" href="#s5-1">§5.1</a></td></tr><tr><td data-label="쓰임">참고 지적(<code class="nw">diagnostic</code>)</td><td data-label="항목">C3 길이 필드 일치, L5 훅의 기대 회수, L9 지시 대상</td><td class="short" data-label="결정 반영">없음</td></tr><tr><td data-label="쓰임">값 표시(<code class="nw">measurement</code>)</td><td data-label="항목">C5 읽기 음절·시간, C6 말투, C7 어휘 등급, C8 명사 연속, C9 문장 길이, C13 관형절</td><td data-label="결정 반영">없음. 합격선을 두지 않음</td></tr></tbody></table></div><p>C1은 섹션 1개 이상, 역할 5종(<code class="nw">hook</code>·<code class="nw">point</code>·<code class="nw">quote</code>·<code class="nw">stat</code>·<code class="nw">cta</code>), 섹션당 5~300자를 본다. 역할과 글자 수는 쇼더스 API의 대본 수정(PATCH) 입력 규격이다. 생성 응답이 이 규격을 따른다는 보장과 어겼을 때 렌더가 실패하는지는 확인하지 않았다. 섹션 수의 최소 4·최대 7 같은 범위는 규격에 없어 기준에 넣지 않는다.</p><p>LLM 항목의 근거는 실제 글 60편을 원문으로 규칙을 동결하고 한 번 채점한 시험이다. 자동 판정 세 항목의 결함 검출은 L2 22/24, L4 20/24, L8 23/23, 정상 오판은 2/40, 0/41, 0/41이었다. 라벨은 모델이 만든 것이고 사람 라벨이 아니며, 정상 사례가 60건 미만이라 오판율 5% 이하를 입증한 것은 아니다.</p><p><strong>검증 범위.</strong> 이 수치는 Codex <code class="nw">gpt-6.2-sol</code> low, 제목 있는 원문, 3회 다수결의 값이다. 실험의 호출 제한 시간은 240초였고 서비스는 120초다. 실험에서 소요 시간이 남은 1,866회의 최대는 34.4초였다. 다른 조건의 판정도 같은 규칙으로 결정하되, 다른 점을 <code class="nw">validation_scope</code>에 남긴다(<a class="ref" href="#s7-3">§7.3</a>).</p></div><div class="sub" id="s5-3"><h3>5.3 LLM 호출</h3><p>LLM이 보면 안 되는 입력이 검사마다 달라서, 호출마다 볼 수 있는 입력을 선언하고 선언한 입력만 프롬프트에 넣는다. 같은 입력을 보는 검사는 호출 하나를 같이 쓴다.</p><div class="table-wrap"><table class=""><thead><tr><th>호출</th><th>LLM이 보는 입력</th><th>검사</th></tr></thead><tbody><tr><td class="short" data-label="호출">L4</td><td data-label="LLM이 보는 입력">대본, 코드가 뽑은 용어 후보</td><td class="short" data-label="검사">L4</td></tr><tr><td class="short" data-label="호출">L2</td><td class="short" data-label="LLM이 보는 입력">원문, 대본</td><td class="short" data-label="검사">L2</td></tr><tr><td data-label="호출">L5, L8, L9(각 1개)</td><td class="short" data-label="LLM이 보는 입력">대본</td><td class="short" data-label="검사">L5, L8, L9</td></tr></tbody></table></div><ul><li><strong>3회 다수결</strong>: 호출마다 3회 실행하고, 회차마다 검사 상태를 정한 뒤 2회 이상 같은 상태를 쓴다. 실패한 회차도 <code class="nw">execution_failed</code> 한 표다. 같은 상태가 2회가 안 되면 <code class="nw">unresolved</code>(<code class="nw">no_majority</code>)다.</li><li><strong>프롬프트</strong>: 검증에 쓴 문구를 그대로 쓴다. 제목이 없는 원문은 제목 줄만 뺀다.</li><li><strong>실패</strong>: 호출은 1회 재시도한다. 원문이 없으면 L2는 미측정이다.</li></ul><p>검사 모듈과 LLM 공급자의 클래스 구조는 <a class="ref" href="classes.html"><code class="nw">classes.md</code></a>에 있다.</p></div></section><section class="card" id="s6"><h2>6. 결과 조회</h2><p>결과는 JSON(<code>GET /api/jobs/{jobId}/result</code>)만으로 결정·이유·항목·근거·검증 범위를 알 수 있다. 화면은 같은 값을 보여 준다.</p><div class="table-wrap"><table class=""><thead><tr><th>화면</th><th>보여 주는 것</th></tr></thead><tbody><tr><td class="short" data-label="화면">판정 상세</td><td data-label="보여 주는 것">결정과 이유, 결정을 만든 게이트 항목, 자동 판정 / 참고 지적 / 값 표시로 나눈 항목별 이름·상태·요약, 표시용 점수(통과 2 / 미확정 1 / 위반 0, 합산하지 않고 값 표시에는 없음), 근거(대본 섹션 T#, 원문 인용) 하이라이트, 검증 범위 안내</td></tr><tr><td class="short" data-label="화면">판정 목록</td><td class="short" data-label="보여 주는 것">결정·기간 필터</td></tr></tbody></table></div></section><section class="card" id="s7"><h2>7. 데이터 모델</h2><figure class="diagram" data-diagram="s7"><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">erDiagram
+  source_document |o--o| evaluation_job : "입력 원문"
+  script_snapshot |o--o| evaluation_job : "판정 대상"
+  evaluation_job ||--o| evaluation : "완료 시 1건"
+  evaluation_job ||--o{ llm_call : "호출 기록"
+  evaluation ||--o{ check_result : "항목 결과"
+  policy_version ||--o{ evaluation : "적용 정책"</script></figure><div class="table-wrap"><table class=""><thead><tr><th>원칙</th><th>내용</th></tr></thead><tbody><tr><td class="short" data-label="원칙">캐시 없음</td><td data-label="내용">같은 입력도 매번 새로 판정한다. 같은 대본을 여러 번 판정해 결과가 일관적인지 재야 하기 때문이다</td></tr><tr><td class="short" data-label="원칙">완료 후 불변</td><td data-label="내용"><code class="nw">evaluation</code>, <code class="nw">check_result</code>, <code class="nw">llm_call</code>은 한 번 쓰면 수정하지 않는다. <code class="nw">evaluation_job</code>만 진행 중에 상태가 바뀐다</td></tr><tr><td class="short" data-label="원칙">원본 보관</td><td data-label="내용">원문, 쇼더스 응답, LLM 응답은 받은 그대로 저장한다. 문장 분할·수치 추출 같은 가공은 저장하지 않고, 필요한 검사가 실행할 때 한다</td></tr></tbody></table></div><div class="sub" id="s7-1"><h3>7.1 테이블</h3><p>모든 <code class="nw">id</code>는 <code class="nw">uuid</code>(기본값 <code class="nw">gen_random_uuid()</code>), 시각은 <code class="nw">timestamptz</code>(기본값 <code class="nw">now()</code>)다.</p><p class="tname"><code class="nw">source_document</code>: 원문</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td class="short" data-label="설명"></td></tr><tr><td data-label="컬럼">shortus_text_source_id</td><td class="short" data-label="타입">varchar(64)</td><td class="short" data-label="제약">null</td><td data-label="설명">쇼더스 원문 ID. JSON 입력이면 null</td></tr><tr><td class="short" data-label="컬럼">title</td><td class="short" data-label="타입">varchar(500)</td><td class="short" data-label="제약">null</td><td data-label="설명">사용자가 입력한 제목. 비웠거나 본문에서 만든 제목이면 null</td></tr><tr><td class="short" data-label="컬럼">body</td><td class="short" data-label="타입">text</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">원문 본문. 받은 그대로</td></tr><tr><td class="short" data-label="컬럼">source_type</td><td class="short" data-label="타입">varchar(20)</td><td class="short" data-label="제약">null</td><td data-label="설명">원문 유형(뉴스·블로그·커뮤니티·제품 소개·기타). LLM 호출 입력과 목록에 씀. null이면 기타로 취급</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr></tbody></table></div><p class="tname"><code class="nw">script_snapshot</code>: 대본</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">raw_response</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">not null</td><td data-label="설명">쇼더스 응답 또는 입력 JSON 원본</td></tr><tr><td class="short" data-label="컬럼">sections</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">not null</td><td data-label="설명"><code>[{index, role, text}]</code>. index는 1부터, 화면에는 T1, T2…로 표시</td></tr><tr><td data-label="컬럼">generation_params</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">null</td><td data-label="설명">쇼더스 생성 옵션(<code class="nw">script_mode</code>, <code class="nw">hook_intensity</code>, <code class="nw">target_sec</code>). <code class="nw">target_sec</code>은 검사의 목표 시간으로 씀</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr></tbody></table></div><p class="tname"><code class="nw">evaluation_job</code>: 판정 작업</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td data-label="설명">작업 ID. 쇼더스 생성 요청의 Idempotency-Key로도 씀</td></tr><tr><td class="short" data-label="컬럼">input_type</td><td data-label="타입">enum <code class="nw">input_type</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">입력 종류</td></tr><tr><td class="short" data-label="컬럼">status</td><td data-label="타입">enum <code class="nw">job_status</code></td><td data-label="제약">not null, index</td><td class="short" data-label="설명">작업 진행 단계</td></tr><tr><td class="short" data-label="컬럼">failure_code</td><td class="short" data-label="타입">varchar(40)</td><td class="short" data-label="제약">null</td><td data-label="설명"><code class="nw">failed</code>일 때 이유 코드</td></tr><tr><td data-label="컬럼">failure_detail</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">null</td><td data-label="설명">실패 상세 <code>{stage, message, http_status, upstream}</code>. <code class="nw">upstream</code>은 쇼더스·CLI 오류 응답 원본</td></tr><tr><td data-label="컬럼">source_document_id</td><td class="short" data-label="타입">uuid</td><td data-label="제약">FK → source_document, null</td><td data-label="설명">원문 없는 JSON 입력이면 null</td></tr><tr><td data-label="컬럼">script_snapshot_id</td><td class="short" data-label="타입">uuid</td><td data-label="제약">FK → script_snapshot, null</td><td class="short" data-label="설명">수집이 끝나면 채움</td></tr><tr><td data-label="컬럼">shortus_script_id</td><td class="short" data-label="타입">varchar(64)</td><td class="short" data-label="제약">null</td><td data-label="설명">쇼더스 대본 ID. 생성이 실패해도 남겨 대본 ID 입력으로 이어서 판정</td></tr><tr><td class="short" data-label="컬럼">llm_provider</td><td class="short" data-label="타입">varchar(20)</td><td class="short" data-label="제약">not null</td><td data-label="설명">등록된 공급자 id(<code class="nw">codex</code>, <code class="nw">claude-code</code>)</td></tr><tr><td class="short" data-label="컬럼">llm_model</td><td class="short" data-label="타입">varchar(64)</td><td class="short" data-label="제약">not null</td><td data-label="설명">요청에 없으면 정책의 모델(정책과 같은 공급자일 때) 또는 공급자 기본 모델</td></tr><tr><td class="short" data-label="컬럼">is_demo</td><td class="short" data-label="타입">boolean</td><td data-label="제약">not null, 기본 false</td><td data-label="설명">미리 저장한 예시 데이터인지</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td data-label="제약">not null, index</td><td class="short" data-label="설명"></td></tr></tbody></table></div><p class="tname"><code class="nw">evaluation</code>: 판정 결과. 작업이 <code class="nw">done</code>이 될 때 <code class="nw">check_result</code>와 한 트랜잭션으로 생성</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">job_id</td><td class="short" data-label="타입">uuid</td><td data-label="제약">FK → evaluation_job, unique</td><td class="short" data-label="설명">작업당 1건</td></tr><tr><td class="short" data-label="컬럼">decision</td><td class="short" data-label="타입">enum <code class="nw">decision</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">reason_codes</td><td class="short" data-label="타입">text[]</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">결정 이유 코드</td></tr><tr><td data-label="컬럼">policy_version_id</td><td class="short" data-label="타입">char(64)</td><td data-label="제약">FK → policy_version, not null, index</td><td class="short" data-label="설명"></td></tr><tr><td data-label="컬럼">prompt_version</td><td class="short" data-label="타입">char(12)</td><td class="short" data-label="제약">not null</td><td data-label="설명">전체 LLM 호출의 프롬프트·스키마 파일을 경로순으로 이어 만든 SHA-256의 앞 12자</td></tr><tr><td class="short" data-label="컬럼">judge_version</td><td class="short" data-label="타입">varchar(40)</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">앱 버전 + git 커밋</td></tr><tr><td data-label="컬럼">validation_scope</td><td class="short" data-label="타입">text[]</td><td class="short" data-label="제약">null</td><td data-label="설명">검증한 조건과 다른 점(<a class="ref" href="#s7-3">§7.3</a>). null이면 기록하지 않음</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr></tbody></table></div><p class="tname"><code class="nw">check_result</code>: 항목 결과. 항목 ID는 문자열이라 항목 목록이 바뀌어도 스키마는 그대로다</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">evaluation_id</td><td class="short" data-label="타입">uuid</td><td data-label="제약">FK → evaluation, not null</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">check_id</td><td class="short" data-label="타입">varchar(64)</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">정책 파일의 항목 ID</td></tr><tr><td class="short" data-label="컬럼">check_name</td><td class="short" data-label="타입">varchar(100)</td><td class="short" data-label="제약">not null</td><td data-label="설명">판정 당시 항목 이름. 항목을 지워도 과거 판정에 표시됨</td></tr><tr><td class="short" data-label="컬럼">usage</td><td data-label="타입">enum <code class="nw">check_usage</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">판정 당시 용도</td></tr><tr><td class="short" data-label="컬럼">status</td><td data-label="타입">enum <code class="nw">check_status</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">provenance</td><td data-label="타입">enum <code class="nw">provenance</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">값의 출처</td></tr><tr><td class="short" data-label="컬럼">reason_code</td><td class="short" data-label="타입">varchar(40)</td><td class="short" data-label="제약">null</td><td class="short" data-label="설명">항목 이유 코드</td></tr><tr><td class="short" data-label="컬럼">summary</td><td class="short" data-label="타입">text</td><td class="short" data-label="제약">null</td><td data-label="설명">화면에 보일 요약. 보여 줄 측정값도 여기에 넣음</td></tr><tr><td class="short" data-label="컬럼">evidence</td><td class="short" data-label="타입">jsonb</td><td data-label="제약">not null, 기본 <code class="nw">[]</code></td><td data-label="설명">근거 <code>[{kind, section, quote}]</code></td></tr><tr><td class="short" data-label="컬럼">value</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">null</td><td data-label="설명">항목별 값. 화면에는 쓰지 않음</td></tr></tbody></table></div><p><code class="nw">evidence</code>의 <code class="nw">kind</code>는 <code class="nw">script</code>(<code class="nw">section</code>은 대본 섹션 번호, <code class="nw">quote</code>는 대본 구절 또는 null) 또는 <code class="nw">source</code>(<code class="nw">section</code>은 null, <code class="nw">quote</code>는 원문 그대로의 구절)다. 제약: unique <code>(evaluation_id, check_id)</code>. LLM 검사는 원문 인용이 원문 본문에 있는지(공백·문장부호를 정규화한 뒤 부분 문자열 비교), 섹션 번호가 범위 안인지 확인한 뒤 결과를 낸다. 어긋난 근거에 기댄 판정만 미확정으로 낮추고, 항목 상태는 나머지 판정과 함께 정한다. 다른 판정에서 위반이 확인되면 <code class="nw">violation</code>을 유지하고, 남은 판정이 미확정뿐이면 <code class="nw">unresolved</code>(<code class="nw">evidence_not_found</code>)가 된다.</p><p class="tname"><code class="nw">llm_call</code>: LLM 호출 기록(재시도도 1행씩)</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">uuid</td><td class="short" data-label="제약">PK</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">job_id</td><td class="short" data-label="타입">uuid</td><td data-label="제약">FK → evaluation_job, not null, index</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">call_type</td><td class="short" data-label="타입">varchar(64)</td><td class="short" data-label="제약">not null</td><td data-label="설명">호출 id(<code class="nw">LlmCall.id</code>)</td></tr><tr><td class="short" data-label="컬럼">repetition</td><td class="short" data-label="타입">smallint</td><td data-label="제약">not null, 기본 1</td><td class="short" data-label="설명">다수결 회차</td></tr><tr><td class="short" data-label="컬럼">attempt</td><td class="short" data-label="타입">smallint</td><td class="short" data-label="제약">not null</td><td data-label="설명">1 또는 2(같은 회차의 재시도)</td></tr><tr><td class="short" data-label="컬럼">prompt</td><td class="short" data-label="타입">text</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">실제 보낸 프롬프트</td></tr><tr><td class="short" data-label="컬럼">raw_output</td><td class="short" data-label="타입">text</td><td class="short" data-label="제약">null</td><td class="short" data-label="설명">CLI 원본 출력</td></tr><tr><td class="short" data-label="컬럼">parsed</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">null</td><td data-label="설명">스키마 검증을 통과한 결과</td></tr><tr><td class="short" data-label="컬럼">call_status</td><td data-label="타입">enum <code class="nw">llm_call_status</code></td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr><tr><td class="short" data-label="컬럼">latency_ms</td><td class="short" data-label="타입">integer</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">호출 소요 시간</td></tr><tr><td class="short" data-label="컬럼">usage</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">null</td><td data-label="설명"><code>{input_tokens, output_tokens, cost_usd, model}</code>. 비용과 실제 응답 모델은 공급자가 줄 때만. effort는 정책 버전에 있음</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명"></td></tr></tbody></table></div><p class="tname"><code class="nw">policy_version</code>: 정책 파일 스냅샷</p><div class="table-wrap"><table class="schema"><thead><tr><th>컬럼</th><th>타입</th><th>제약</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="컬럼">id</td><td class="short" data-label="타입">char(64)</td><td class="short" data-label="제약">PK</td><td data-label="설명">정책 파일 내용 SHA-256</td></tr><tr><td class="short" data-label="컬럼">label</td><td class="short" data-label="타입">varchar(40)</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">파일 안의 버전 이름</td></tr><tr><td class="short" data-label="컬럼">content</td><td class="short" data-label="타입">jsonb</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">파싱한 정책 파일 전체</td></tr><tr><td class="short" data-label="컬럼">created_at</td><td class="short" data-label="타입">timestamptz</td><td class="short" data-label="제약">not null</td><td class="short" data-label="설명">처음 쓰인 시각</td></tr></tbody></table></div><p>서버가 시작할 때 정책 파일 해시를 계산해 없으면 한 행을 추가한다.</p></div><div class="sub" id="s7-2"><h3>7.2 enum</h3><div class="table-wrap"><table class=""><thead><tr><th>enum</th><th>값</th><th>의미</th></tr></thead><tbody><tr><td class="short" data-label="enum"><code class="nw">input_type</code></td><td data-label="값"><code class="nw">source_text</code> / <code class="nw">shortus_script_id</code> / <code class="nw">script_json</code></td><td data-label="의미">원문 입력 / 쇼더스 대본 ID / 대본 JSON</td></tr><tr><td class="short" data-label="enum"><code class="nw">job_status</code></td><td data-label="값"><code class="nw">queued</code> → <code class="nw">collecting</code> → <code class="nw">judging</code> → <code class="nw">done</code>, 또는 <code class="nw">failed</code></td><td class="short" data-label="의미"><a class="ref" href="#s4">§4</a>의 작업 단계</td></tr><tr><td class="short" data-label="enum"><code class="nw">decision</code></td><td data-label="값"><code class="nw">PASS</code> / <code class="nw">REVISE</code> / <code class="nw">REVIEW</code></td><td class="short" data-label="의미"><a class="ref" href="#s5-1">§5.1</a></td></tr><tr><td class="short" data-label="enum"><code class="nw">check_usage</code></td><td data-label="값"><code class="nw">gate</code> / <code class="nw">diagnostic</code> / <code class="nw">measurement</code></td><td data-label="의미">자동 판정(결정 반영) / 참고 지적 / 값 표시</td></tr><tr><td class="short" data-label="enum"><code class="nw">provenance</code></td><td data-label="값"><code class="nw">code</code> / <code class="nw">model</code> / <code class="nw">unmeasured</code></td><td data-label="의미">코드 검사 / LLM 검사 / 값 없음(<code class="nw">not_measured</code>, <code class="nw">execution_failed</code>)</td></tr><tr><td data-label="enum"><code class="nw">llm_call_status</code></td><td data-label="값"><code class="nw">ok</code> / <code class="nw">timeout</code> / <code class="nw">parse_error</code> / <code class="nw">schema_error</code> / <code class="nw">process_error</code></td><td class="short" data-label="의미"></td></tr></tbody></table></div><p class="tname"><code class="nw">check_status</code>와 결정의 관계:</p><div class="table-wrap"><table class=""><thead><tr><th>값</th><th>의미</th><th>게이트 항목일 때</th></tr></thead><tbody><tr><td class="short" data-label="값"><code class="nw">pass</code></td><td data-label="의미">통과. 값 표시 항목은 값을 계산했다는 뜻</td><td class="short" data-label="게이트 항목일 때">영향 없음</td></tr><tr><td class="short" data-label="값"><code class="nw">violation</code></td><td class="short" data-label="의미">위반 확인</td><td class="short" data-label="게이트 항목일 때"><span class="badge verdict revise">REVISE</span></td></tr><tr><td class="short" data-label="값"><code class="nw">unresolved</code></td><td data-label="의미">판단할 근거가 모호해 확정 못 함</td><td class="short" data-label="게이트 항목일 때"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="값"><code class="nw">not_applicable</code></td><td data-label="의미">검사 대상이 없음(예: 열거 약속이 없는 대본)</td><td class="short" data-label="게이트 항목일 때">영향 없음</td></tr><tr><td class="short" data-label="값"><code class="nw">not_measured</code></td><td data-label="의미">필요한 입력이 없음(예: 원문 없음)</td><td class="short" data-label="게이트 항목일 때"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="값"><code class="nw">execution_failed</code></td><td data-label="의미">검사 실행 실패(LLM 시간 초과 등)</td><td class="short" data-label="게이트 항목일 때"><span class="badge verdict review">REVIEW</span></td></tr></tbody></table></div></div><div class="sub" id="s7-3"><h3>7.3 이유 코드</h3><p class="tname"><code class="nw">evaluation_job.failure_code</code></p><div class="table-wrap"><table class="codes"><thead><tr><th>코드</th><th>상황</th></tr></thead><tbody><tr><td data-label="코드"><code class="nw">shortus_quota_exhausted</code></td><td class="short" data-label="상황">하루 생성 한도 소진</td></tr><tr><td data-label="코드"><code class="nw">shortus_generation_failed</code></td><td data-label="상황">쇼더스가 생성 실패 응답, 또는 응답에 <code class="nw">sections</code>가 없음</td></tr><tr><td data-label="코드"><code class="nw">shortus_timeout</code></td><td data-label="상황">생성 완료 폴링 3분 초과</td></tr><tr><td class="short" data-label="코드"><code class="nw">shortus_busy</code></td><td data-label="상황">동시 작업 제한으로 재시도 3회 실패</td></tr><tr><td data-label="코드"><code class="nw">shortus_not_found</code></td><td data-label="상황">대본 ID 조회 결과 없음</td></tr><tr><td data-label="코드"><code class="nw">shortus_auth_failed</code></td><td class="short" data-label="상황">쇼더스 API 키 오류</td></tr><tr><td data-label="코드"><code class="nw">llm_unavailable</code></td><td data-label="상황">판정을 시작할 때 CLI 미설치 또는 로그인 안 됨</td></tr><tr><td class="short" data-label="코드"><code class="nw">interrupted</code></td><td class="short" data-label="상황">서버 재시작으로 중단</td></tr><tr><td data-label="코드"><code class="nw">internal_error</code></td><td class="short" data-label="상황">그 밖의 서버 오류</td></tr></tbody></table></div><p class="tname"><code class="nw">evaluation.reason_codes</code>: 결정을 만든 이유. 어느 항목이 원인인지는 <code class="nw">check_result</code>의 게이트 행 중 <span class="badge verdict revise">REVISE</span>면 <code class="nw">violation</code>, <span class="badge verdict review">REVIEW</span>면 <code class="nw">unresolved</code>·<code class="nw">not_measured</code>·<code class="nw">execution_failed</code>인 행으로 찾는다.</p><div class="table-wrap"><table class="codes"><thead><tr><th>코드</th><th>결정</th></tr></thead><tbody><tr><td data-label="코드"><code class="nw">gate_violation</code></td><td class="short" data-label="결정"><span class="badge verdict revise">REVISE</span></td></tr><tr><td data-label="코드"><code class="nw">gate_unresolved</code></td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="코드"><code class="nw">gate_not_measured</code></td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="코드"><code class="nw">gate_execution_failed</code></td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="코드"><code class="nw">no_gate_passed</code></td><td class="short" data-label="결정"><span class="badge verdict review">REVIEW</span></td></tr><tr><td data-label="코드"><code class="nw">all_gates_passed</code></td><td class="short" data-label="결정"><span class="badge verdict pass">PASS</span></td></tr></tbody></table></div><p><span class="badge verdict revise">REVISE</span>에는 <code class="nw">gate_violation</code>만, <span class="badge verdict review">REVIEW</span>에는 해당하는 코드를 모두 넣는다. <code class="nw">all_gates_passed</code>는 해당 없음을 뺀 게이트 항목이 모두 통과했다는 뜻이다.</p><p class="tname"><code class="nw">check_result.reason_code</code>: 항목별 코드는 검사 클래스의 <code class="nw">reasonCodes</code>에서 정한다. 여러 항목에 공통인 코드는 다음과 같다.</p><div class="table-wrap"><table class="codes"><thead><tr><th>코드</th><th>check_status</th><th>상황</th></tr></thead><tbody><tr><td data-label="코드"><code class="nw">source_missing</code></td><td class="short" data-label="check_status"><code class="nw">not_measured</code></td><td data-label="상황">원문이 없어 원문 대조 불가</td></tr><tr><td data-label="코드"><code class="nw">llm_call_failed</code></td><td data-label="check_status"><code class="nw">execution_failed</code></td><td data-label="상황">필요한 LLM 호출이 재시도 후에도 실패. 호출 id는 <code class="nw">summary</code>에, 원인은 <code class="nw">llm_call.call_status</code>에 남음</td></tr><tr><td class="short" data-label="코드"><code class="nw">check_error</code></td><td data-label="check_status"><code class="nw">execution_failed</code></td><td class="short" data-label="상황">검사 실행 중 예외</td></tr><tr><td data-label="코드"><code class="nw">resource_missing</code></td><td class="short" data-label="check_status"><code class="nw">not_measured</code></td><td data-label="상황">검사에 필요한 사전 파일 없음(어휘 목록 등)</td></tr><tr><td data-label="코드"><code class="nw">source_truncated</code></td><td class="short" data-label="check_status"><code class="nw">unresolved</code></td><td data-label="상황">원문이 너무 길어 잘라야 했음</td></tr><tr><td class="short" data-label="코드"><code class="nw">no_majority</code></td><td class="short" data-label="check_status"><code class="nw">unresolved</code></td><td data-label="상황">3회 판정에서 2회 이상 같은 상태가 없음</td></tr><tr><td class="short" data-label="코드"><code class="nw">script_empty</code></td><td data-label="check_status"><code class="nw">not_applicable</code></td><td data-label="상황">대본에 글자가 없어 LLM 호출을 하지 않음</td></tr><tr><td data-label="코드"><code class="nw">evidence_not_found</code></td><td class="short" data-label="check_status"><code class="nw">unresolved</code></td><td data-label="상황">LLM이 인용한 원문 구절이 원문에 없거나 섹션 번호가 범위 밖</td></tr></tbody></table></div><p class="tname"><code class="nw">evaluation.validation_scope</code>: 검증한 조건과 다른 점. 결정에는 영향이 없다.</p><div class="table-wrap"><table class="codes"><thead><tr><th>코드</th><th>상황</th></tr></thead><tbody><tr><td data-label="코드"><code class="nw">model_not_validated</code></td><td data-label="상황">공급자·모델·effort가 검증한 조합과 다름</td></tr><tr><td data-label="코드"><code class="nw">source_title_missing</code></td><td data-label="상황">원문은 있으나 제목이 없음</td></tr></tbody></table></div></div></section><section class="card" id="s8"><h2>8. API</h2><p>이 서비스의 사용 방식은 API다. 중간 서버가 <code>POST /api/jobs</code>로 작업을 만들고, <code>GET /api/jobs/{jobId}</code>를 3초 간격으로 폴링하다가, <code class="nw">done</code>이 되면 <code>GET /api/jobs/{jobId}/result</code>로 결과를 받는다. 대시보드도 같은 API를 쓴다. 인증이 없으므로 127.0.0.1에서만 받고, 호출자는 같은 PC에 있어야 한다. 요청·응답 스키마, 예시, 오류 코드는 <code class="nw">design/openapi.yaml</code>(OpenAPI 3.1)에 있고, 서버가 <code class="nw">/api/docs</code>에서 보여 준다.</p><div class="table-wrap"><table class=""><thead><tr><th>메서드</th><th>경로</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="메서드">POST</td><td class="short" data-label="경로"><code class="nw">/api/jobs</code></td><td data-label="설명">판정 작업 생성. 입력 3종(원문 / 쇼더스 대본 ID / 대본 JSON + 원문)과 LLM 공급자 선택. 작업 ID를 바로 반환</td></tr><tr><td class="short" data-label="메서드">GET</td><td data-label="경로"><code class="nw">/api/jobs/{jobId}</code></td><td data-label="설명">작업 상태와 실패 이유 코드. 대시보드 폴링용</td></tr><tr><td class="short" data-label="메서드">GET</td><td data-label="경로"><code class="nw">/api/jobs/{jobId}/result</code></td><td data-label="설명">결정, 이유 코드, 항목별 결과, 원문·대본, 버전 정보</td></tr><tr><td class="short" data-label="메서드">GET</td><td data-label="경로"><code class="nw">/api/evaluations</code></td><td data-label="설명">판정 목록. 결정·기간 필터, 페이지네이션</td></tr><tr><td class="short" data-label="메서드">GET</td><td data-label="경로"><code class="nw">/api/health/integrations</code></td><td data-label="설명">쇼더스 키 유효성·남은 생성 횟수·크레딧, Claude Code·Codex 설치·로그인 상태</td></tr><tr><td class="short" data-label="메서드">PUT</td><td data-label="경로"><code class="nw">/api/settings/shortus-key</code></td><td data-label="설명">쇼더스 API 키 설정. 응답에 키를 내보내지 않음</td></tr><tr><td data-label="메서드">POST·GET·DELETE</td><td data-label="경로"><code class="nw">/api/settings/llm/{provider}/…</code></td><td data-label="설명">LLM 로그인 연결, 해제, 동작 확인. <a class="ref" href="login-connect.html"><code class="nw">login-connect.md</code></a> <a class="ref" href="login-connect.html#s6">§6</a></td></tr></tbody></table></div><p>오류 응답은 <code>{ error: { code, message, details } }</code> 한 형식이다. 원문 입력에서 쇼더스 키가 없거나 남은 생성 횟수가 없으면 작업을 만들지 않고 409를 돌려준다. 켜진 LLM 검사가 있는데 고른 LLM CLI를 쓸 수 없을 때도 409다.</p></section><section class="card" id="s9"><h2>9. 외부 연동</h2><div class="table-wrap"><table class=""><thead><tr><th>대상</th><th>제약</th><th>대응</th></tr></thead><tbody><tr><td class="short" data-label="대상">쇼더스 API</td><td data-label="제약">하루 생성 100회, 무료 계정 동시 작업 1개, 생성 실패·지연 가능</td><td data-label="대응">시작 전 쿼터 확인, 생성 요청 직렬화, 3분 초과 시 실패 처리 후 대본 ID로 이어서 판정</td></tr><tr><td class="short" data-label="대상">LLM CLI</td><td data-label="제약">판정 1건에 호출 15회(5개 × 3회). 걸리는 시간은 공급자 상태에 좌우된다(실측은 아래 표). 로그인 연결 필요</td><td data-label="대응">비동기 작업으로 실행, 동시 4개 제한, 호출 제한 시간 120초와 1회 재시도, 시작 전 로그인 확인. 실패한 회차는 다수결의 한 표로 남고 결정 규칙은 그대로</td></tr></tbody></table></div><p>판정 시간 실측(2026-12-01, 이 PC, Codex 9건):</p><div class="table-wrap"><table class="prose"><thead><tr><th>상황</th><th>표본</th><th>판정 1건</th></tr></thead><tbody><tr><td class="short" data-label="상황">호출 지연 없음</td><td class="short" data-label="표본">3건</td><td class="short" data-label="판정 1건">27~30초</td></tr><tr><td data-label="상황">시간 초과 1회(제한 240초)</td><td class="short" data-label="표본">3건</td><td class="short" data-label="판정 1건">247~262초</td></tr><tr><td data-label="상황">시간 초과 1회(제한 60초)</td><td class="short" data-label="표본">1건</td><td class="short" data-label="판정 1건">약 85초</td></tr><tr><td data-label="상황">쇼더스 생성을 포함한 전 과정</td><td class="short" data-label="표본">1건</td><td class="short" data-label="판정 1건">120초</td></tr><tr><td data-label="상황">공급자 지연이 심한 때(원문 없음, 호출 12회, 제한 120초)</td><td class="short" data-label="표본">1건</td><td data-label="판정 1건">약 8.4분. 시도 20회 중 13회가 시간 초과했고 12회차 중 5회차가 최종 실패</td></tr></tbody></table></div><p>첫 시도 132회 중 12회가 시간 초과했다. 그중 7회차는 재시도로 성공했고 5회차는 최종 실패했다. 첫 시도 12회에 기록된 이유는 공급자의 모델 용량 부족 1회, 요청 제한(429) 3회이고, 나머지 8회는 응답 이벤트가 없어 원인을 확정하지 못했다.</p><p>판정 LLM은 평가자 PC의 CLI를 대시보드에서 로그인해 부른다(<a class="ref" href="login-connect.html"><code class="nw">login-connect.md</code></a>). <strong>이 방식은 과제 시연·테스트용이다. 실제 서비스에서는 구독 로그인 대신 LLM 공급자의 API를 써야 한다.</strong> 두 공급자의 약관은 다른 제품이 구독 로그인을 제공하거나 사용자 요청을 구독 계정으로 처리하는 것을 제한하며, 이 과제의 사용이 허용되는지는 확인하지 않았다. 기본값은 Codex <code class="nw">gpt-6.2-sol</code>(reasoning low)이고, 공급자별 모델은 정책으로 고정해 요청으로 바꿀 수 없다. 공급자는 인터페이스 뒤에 있어 API 공급자로 교체·추가할 수 있다.</p></section></main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(() => {
+  // 목차 스크롤 추적
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const targets = links.map(a => document.getElementById(a.hash.slice(1)));
+  let ticking = false;
+  const spy = () => {
+    ticking = false;
+    let i = 0;
+    targets.forEach((t, k) => { if (t.getBoundingClientRect().top <= 120) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    links.forEach((a, k) => {
+      const on = k === i;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    const nav = document.querySelector('nav.toc'), a = links[i];
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)
+      nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+
+  // 코드 복사
+  document.querySelectorAll('button.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = '복사했어요'; }
+    catch { b.textContent = '복사하지 못했어요'; }
+    setTimeout(() => b.textContent = '복사', 1600);
+  }));
+
+})();
+</script>
+<script>window.DIAGRAM_ICONS={"anthropic": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5BbnRocm9waWM8L3RpdGxlPjxwYXRoIGQ9Ik0xMy44MjcgMy41MmgzLjYwM0wyNCAyMGgtMy42MDNsLTYuNTctMTYuNDh6bS03LjI1OCAwaDMuNzY3TDE2LjkwNiAyMGgtMy42NzRsLTEuMzQzLTMuNDYxSDUuMDE3bC0xLjM0NCAzLjQ2SDBMNi41NyAzLjUyMnptNC4xMzIgOS45NTlMOC40NTMgNy42ODcgNi4yMDUgMTMuNDhIMTAuN3oiPjwvcGF0aD48L3N2Zz4=", "api-cloud": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTE3IDUyYTE0IDE0IDAgMCAxLTItMjcuOEExOCAxOCAwIDAgMSA1MCAyMmExNS41IDE1LjUwMCAwIDAgMS0yIDMwWiIgZmlsbD0iIzMzM0Q0QiIvPjxwYXRoIGQ9Ik0yMyAzM2wtNiA2IDYgNk00MSAzM2w2IDYtNiA2TTM1IDMxbC02IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K", "claude": "data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==", "files": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHBhdGggZD0iTTIyIDJoMjRsMTIgMTJ2MzRhMiAyIDAgMCAxLTIgMkgyMloiIGZpbGw9IiM4Qjk1QTEiLz48cGF0aCBkPSJNOCAxNGgyNGwxMiAxMnYzNGEyIDIgMCAwIDEtMiAySDhhMiAyIDAgMCAxLTItMlYxNmEyIDIgMCAwIDEgMi0yWiIgZmlsbD0iIzMzM0Q0QiIvPjxwYXRoIGQ9Ik0xNSAzNGgyME0xNSA0M2gyME0xNSA1MmgxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPgo=", "nestjs": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cGF0aCBmaWxsPSIjZGYyMzRmIiBkPSJNNzUuMzIzLjRjLS44OTggMC0xLjc5Ni4xOTktMi41OTQuNDk4IDEuNjk2IDEuMDk4IDIuNTk0IDIuNTk0IDMuMDkzIDQuMjkgMCAuMi4xLjQuMS41OTkgMCAuMi4xLjM5OS4xLjU5OC4xIDIuODk0LS43OTkgMy4yOTMtMS4zOTcgNC45ODktLjk5OCAyLjE5NC0uNjk4IDQuNTg5LjQ5OSA2LjQ4NC4xLjIuMi41LjM5OS42OTktMS4yOTctOC4zOCA1LjY4Ni05LjU3OCA2Ljk4My0xMi4xNzIuMS0yLjI5NC0xLjc5NS0zLjc5LTMuMjkyLTQuODg4Qzc3LjcxOC41OTkgNzYuNTIuMzk5IDc1LjMyNC4zOTlaTTg1LjggMi4xOTRjLS4xLjc5OCAwIC41OTktLjEuOTk4IDAgLjI5OSAwIC41OTgtLjEuODk4LS4xLjI5OS0uMS40OTktLjIuNzk4LS4xLjMtLjE5OS40OTktLjI5OS43OTgtLjEuMi0uMi4zOTktLjMuNjk4LS4wOTkuMS0uMTk5LjMtLjI5OC40LS4xLjEtLjEuMTk5LS4yLjI5OS0uMi4yLS4zLjQ5OC0uNDk5LjY5OGwtLjU5OC41OTljLS4yLjItLjQuMzk5LS41OTkuNDk4LS42OTguNS0xLjQ5Ni44OTgtMi4xOTUgMS4zOTctLjIuMi0uNDk5LjMtLjY5OC40OTktLjIuMi0uNC4zLS41OTkuNDk5bC0uNTk4LjU5OGMtLjIuMi0uNC40LS41LjY5OS0uMTk5LjItLjI5OS40OTktLjQ5OC42OTgtLjEuMy0uMi40OTktLjM5OS43OTgtLjEuMy0uMi41LS4zLjc5OC0uMS4zLS4xOTkuNTk5LS4xOTkuNzk4IDAgLjEgMCAuMy0uMS40IDAgLjEgMCAuMjk5LS4xLjM5OXYxLjM5NmMwIC4zIDAgLjUuMS43OTggMCAuMy4xLjUuMi43OTlzLjIuNDk4LjMuNzk4Yy4wOTkuMi4xOTkuMjk5LjE5OS40OTlsLTcuNTgzLTIuODk0YTUzLjE1NyA1My4xNTcgMCAwIDAtMy43OS0uOTk3Yy0uNjk5LS4yLTEuMzk3LS4zLTIuMDk2LS41YTYxLjkyNyA2MS45MjcgMCAwIDAtNS45ODYtLjg5N2gtLjJjLTEuOTk1LS4yLTMuODktLjMtNS44ODUtLjMtMS40OTcgMC0yLjg5NC4xLTQuMjkuMi0xLjk5Ni4xLTMuOTkuNC01Ljk4Ni42OTlsLTEuNDk3LjI5OWMtLjk5Ny4yLTEuOTk1LjM5OS0yLjk5My42OTgtLjQ5OS4xLS45OTcuMy0xLjQ5Ni40LS40OTkuMTk5LS45OTguMzk4LTEuMzk3LjU5OC0uMzk5LjItLjY5OC4zLTEuMDk3LjQ5OS0uMSAwLS4xIDAtLjIuMS0uMy4xOTktLjU5OC4yOTktLjg5OC40OTgtLjEgMC0uMi4xLS4yLjEtLjM5OC4yLS42OTguNC0uOTk3LjQ5OS0uMi4xLS40OTkuMi0uNjk4LjMtLjEuMDk5LS4yLjA5OS0uMy4xOTktLjI5OS4yLS41OTguMjk5LS44OTguNDk4LS4yOTkuMi0uNTk4LjMtLjc5OC41LS4yLjE5OS0uNDk5LjI5OS0uNjk4LjQ5OCAwIDAtLjEgMC0uMS4xLS4yLjEtLjM5OS4zLS41OTguNDk5bC0uMS4xYy0uMi4xLS4zLjI5OS0uNDk5LjM5OS0uMSAwLS4xLjEtLjIuMS0uMTk5LjEtLjI5OS4yOTktLjQ5OC4zOTggMCAuMS0uMS4xLS4xLjFsLS41OTkuNTk5LS4xLjEtLjU5OC41OThzMCAuMS0uMS4xbC0uNDk5LjQ5OWMtLjEuMS0uMi4xLS4yLjJsLS41OTguNTk4YzAgLjEtLjEuMS0uMS4ybC0uNzk4Ljc5Ny0uMS4xYy0uNDk4LjU5OS0xLjA5NyAxLjA5OC0xLjY5NSAxLjU5Ny0uNTk5LjQ5OC0xLjE5OC45OTctMS44OTYgMS40OTZzLTEuMjk3Ljg5OC0xLjk5NSAxLjI5N2MtLjY5OS4zOTktMS4zOTcuNjk4LTIuMDk1Ljk5OC0uNjk5LjI5OS0xLjM5Ny41OTgtMi4wOTUuNzk4LTEuMzk3LjMtMi43OTQuODk4LTMuOTkxLjk5NyAwLS40OTgtLjMtLjM5OS0uNTk5LS4zOTktLjI5OS4xLS41OTguMS0uNzk4LjItLjMuMS0uNDk5LjItLjc5OC4zYTIuOTYgMi45NiAwIDAgMC0uNzk4LjM5OGMtLjIuMi0uNDk5LjMtLjY5OC41LS4yLjE5OS0uNS4zOTgtLjY5OS41OTgtLjIuMi0uNDk5LjM5OS0uNjk4LjU5OC0uMi4yLS40LjQtLjU5OS42OTktLjIuMjk5LS4zOTkuNDk4LS40OTkuNzk4LS4xOTkuMi0uMjk5LjQ5OS0uNDk4Ljc5OC0uMS4zLS4zLjU5OC0uNC44OThsLS4yOTkuODk4Yy0uMS4yOTktLjEuNDk4LS4yLjc5OHYuMWMtLjEuMy0uMS42OTgtLjEuODk4LjEtLjEuMS4xLjEuMjk5di4zOTljMCAuMi4xLjM5OS4xLjU5OC4xLjIuMS40LjIuNTk5LjA5OS4yLjE5OS4zOTkuMzk4LjU5OS4xLjIuMy4zOTkuNC41OTguMTk5LjIuMzk4LjQuNTk4LjQ5OS4yLjIuMzk5LjQuNTk4LjQ5OS43OTguNjk4Ljk5OC44OTggMS45OTYgMS40OTYuMi4xLjI5OS4yLjQ5OS4zaC4xdi4yYzAgLjI5OC4xLjQ5OC4xOTkuNzk3LjEuMy4yLjU5OS4zLjc5OGwuMjk4LjU5OWMwIC4xLjEuMS4xLjIuMS4yOTkuMy40OTguNC42OTguMTk5LjIuMjk5LjQ5OS40OTguNjk4bC41OTkuNTk5LjU5OC41OThoLjFjLjIuMi4zOTkuMy41OTkuNXMuNDk5LjI5OS42OTguMzk4Yy4yLjEuNDk5LjMuNzk4LjQuMi4xLjQuMTk5LjY5OC4xOTkgMCAwIC4xIDAgLjEuMS4xIDAgLjMuMS40LjEtLjEgMS43OTUtLjEgMy40OTEuMSA0LjA5LjI5OC42OTggMS43OTUtMS4zOTcgMy4xOTItMy42OTEtLjIgMi4yOTQtLjMgNC45ODggMCA1Ljc4Ni4zOTkuNzk4IDIuMjk0LTEuNzk2IDQuMDktNC41OSAyMy4zNDUtNS4zODcgNDQuNjk1IDEwLjc3NSA0Ni45OSAzMy42MjItLjQtMy41OTItNC43OS01LjU4Ny02Ljg4NC01LjA4OC0uOTk4IDIuMzk0LTIuNjk0IDUuNTg3LTUuMzg3IDcuNDgyLjE5OS0yLjE5NS4xLTQuMzktLjMtNi41ODQtLjY5OCAyLjk5My0yLjA5NSA1Ljg4Ni00LjA5IDguMjgtMy4wOTMuMi02LjI4NS0xLjI5Ny03Ljg4Mi0zLjU5MS0uMS0uMS0uMi0uMy0uMjk5LS40LS4xLS4xOTktLjItLjQ5OC0uMy0uNjk4LS4xLS4yLS4xOTktLjQ5OS0uMTk5LS42OTh2LTEuMTk3YzAtLjIuMS0uNS4yLS42OTlzLjEtLjQ5OS4yLS42OThjLjA5OS0uMi4xOTktLjQ5OS4zOTgtLjY5OC41OTktMS41OTcuNTk5LTIuODk0LS40OTktMy41OTJsLS41OTgtLjNjLS4xIDAtLjMtLjA5OS0uNC0uMDk5cy0uMTk5LS4xLS4yOTktLjFjLS4xOTktLjEtLjQ5OC0uMS0uNjk4LS4yLS4yLS4xLS40OTktLjEtLjY5OC0uMS0uMiAwLS41LS4wOTktLjY5OS0uMDk5aC0uNDk4Yy0uMyAwLS41IDAtLjY5OS4xLS4yIDAtLjQ5OS4xLS42OTguMS0uMi4xLS40OTkuMS0uNjk5LjItLjE5OS4wOTktLjM5OS4xOTktLjY5OC4yOThsLS41OTkuM2MtNy42ODIgNC45ODgtMy4wOTIgMTYuNzYgMi4wOTYgMjAuMTUyLTEuOTk2LjQtMy45OTEuNzk4LTQuNTkgMS4xOThsLS4xLjFjMS4zOTcuODk3IDIuODk0IDEuNTk2IDQuNDkgMi4xOTQgMi4wOTUuNjk5IDQuMzkgMS4yOTcgNS4zODcgMS41OTcgMi42OTQuNTk4IDUuNDg4Ljc5OCA4LjI4MS41OTggMTQuNTY2LS45OTggMjYuNTM4LTEyLjE3MSAyOC43MzItMjYuNzM3LjEuMy4xLjU5OC4yLjg5OC4xLjU5OC4yIDEuMTk3LjMgMS44OTUuMS4zLjEuNTk5LjEuODk4di4xYzAgLjMuMDk5LjU5OS4wOTkuODk4IDAgLjM5OS4xLjY5OC4xIDEuMDk3djQuMTljMCAuMy0uMS41LS4xLjc5OXYuMjk5YzAgLjMtLjEuNTk5LS4xLjk5OC0uMS4yOTktLjEuNTk4LS4yLjg5OHYuMWMtLjEuMjk5LS4xLjU5OC0uMTk5Ljg5N3YuMWMtLjEuMy0uMS41OTktLjIuODk4di4xbC0uMjk5Ljg5OHYuMWMtLjEuMjk5LS4yLjY5OC0uMjk5Ljk5Ny0uMS4zLS4yLjU5OS0uNC45OTgtLjA5OS4yOTktLjE5OS42OTgtLjM5OC45OTctLjEuMy0uMy41OTktLjQuOTk4LS4wOTkuMy0uMjk5LjU5OS0uMzk4Ljg5OCAwIC4xLS4xLjItLjEuMnMwIC4xLS4xLjFjLTIuMDk1IDQuMjg5LTUuMjg3IDguMDgtOS4yNzggMTEuMDczLS4zLjItLjQ5OS40LS43OTguNTk5LS4xLjEtLjIuMS0uMi4yLS4yLjE5OS0uNDk5LjI5OS0uNjk4LjQ5OGwuMS4yYy40OTgtLjEuODk4LS4xIDEuMzk2LS4yLjg5OC0uMSAxLjY5Ni0uMyAyLjU5NC0uNDk5LjIgMCAuNS0uMS42OTktLjIuMiAwIC4yOTktLjEuNDk4LS4xcy41LS4wOTkuNjk5LS4wOTljLjItLjEuMzk5LS4xLjU5OC0uMiAzLjI5My0uNzk3IDYuNDg1LTEuODk1IDkuNTc4LTMuMTkyLTUuMjg4IDcuMTgzLTEyLjI3MSAxMi45Ny0yMC40NTIgMTYuNzYgMy43OTEtLjI5OSA3LjU4Mi0uODk3IDExLjI3My0xLjk5NWE1Mi40NjkgNTIuNDY5IDAgMCAwIDMxLjEyNy0yNC45NDFjLTEuMzk2IDcuNTgyLTQuMzkgMTQuODY1LTguODc5IDIxLjI1IDMuMTkzLTIuMDk1IDYuMDg2LTQuNTkgOC43OC03LjI4MyA3LjM4Mi03LjY4MiAxMi4yNy0xNy41NTkgMTMuODY3LTI4LjAzNCAxLjA5OCA1LjE4OCAxLjQ5NyAxMC41NzUuOTk4IDE1Ljg2MyAyMy44NDQtMzMuMjIyIDEuOTk1LTY3LjY0MS03LjE4My03Ni43MiAwLS4xLS4xLS4xLS4xLS4yIDAgLjQgMCAuNzk4LS4xIDEuMTk4LS4xLjc5OC0uMiAxLjQ5Ni0uMyAyLjE5NC0uMTk5LjY5OS0uMzk4IDEuNDk3LS41OTggMi4xOTUtLjIuNjk5LS40OTkgMS4zOTctLjc5OCAyLjA5NS0uMy42OTktLjU5OSAxLjM5Ny0uOTk4IDEuOTk2cy0uNzk4IDEuMjk3LTEuMTk3IDEuODk1Yy0uMzk5LjU5OS0uODk4IDEuMTk3LTEuMzk3IDEuNzk2LS40OTguNTk5LS45OTcgMS4wOTctMS41OTYgMS42OTYtLjMuMy0uNTk4LjU5OS0uOTk3Ljc5OC0uMy4yLS41LjQtLjc5OS42OTgtLjU5OC41LTEuMTk3Ljg5OC0xLjg5NSAxLjI5Ny0uNTk5LjQtMS4yOTcuNzk5LTEuOTk1IDEuMDk4bC0yLjA5Ni44OThjLS42OTguMjk5LTEuMzk2LjQ5OS0yLjA5NS42OTgtLjY5OC4yLTEuNDk2LjQtMi4xOTUuNDk5LS43OTguMS0xLjQ5Ni4yLTIuMTk0LjMtLjUgMC0xLjA5OC4wOTktMS41OTcuMDk5LS43OTggMC0xLjQ5Ni0uMS0yLjE5NC0uMS0uNzk5LS4xLTEuNDk3LS4yLTIuMTk1LS4zYTcuODc0IDcuODc0IDAgMCAxLTIuMTk1LS41OThjLjY5OC0uMSAxLjQ5Ni0uMSAyLjE5NS0uMjk5Ljc5OC0uMSAxLjQ5Ni0uMyAyLjE5NS0uNDk5LjY5OC0uMiAxLjQ5Ni0uMzk5IDIuMDk1LS42OThsMi4wOTUtLjg5OGMuNjk4LS4zIDEuMjk3LS42OTggMS45OTUtMS4wOTcuNTk5LS40IDEuMjk3LS44OTggMS44OTYtMS4yOTcuNTk4LS41IDEuMTk3LS45OTggMS42OTYtMS40OTcuNTk4LS40OTkgMS4wOTctMS4wOTcgMS41OTYtMS41OTYuNDk5LS41OTkuOTk4LTEuMTk3IDEuMzk3LTEuNzk2LjEtLjEuMS0uMi4yLS4zLjI5OC0uNDk4LjY5Ny0xLjA5Ny45OTctMS41OTVhMTguNTYgMTguNTYgMCAwIDAgLjk5Ny0xLjk5NmMuMy0uNjk4LjYtMS4zOTcuNzk5LTIuMDk1bC41OTgtMi4wOTVjLjEtLjc5OC4zLTEuNDk2LjMtMi4xOTUuMS0uNzk4LjEtMS40OTYuMS0yLjE5NSAwLS40OTggMC0xLjA5Ny0uMS0xLjU5Ni0uMS0uNzk4LS4yLTEuNDk2LS4zLTIuMTk1LS4xLS43OTgtLjMtMS40OTYtLjQ5OS0yLjE5NS0uMi0uNjk4LS40OTktMS4zOTYtLjY5OC0yLjA5NS0uMy0uNjk4LS41OTktMS4zOTYtLjg5OC0xLjk5NS0uMzk5LS42OTgtLjY5OC0xLjI5Ny0xLjA5Ny0xLjk5NS0uNC0uNTk5LS44OTgtMS4xOTgtMS4yOTctMS43OTYtLjQ5OS0uNTk5LS45OTgtMS4wOTgtMS40OTctMS42OTYtLjI5OS0uMy0uNTk4LS41OTktLjg5OC0uNzk4LTEuNDk2LTEuMTk3LTIuOTkzLTIuMTk1LTQuNTg5LTMuMTkzLS4yLS4xLS4zOTktLjItLjY5OC0uMy0xLjI5Ny0xLjA5Ni0yLjI5NS0xLjM5Ni0zLjI5Mi0xLjc5NVoiLz48L3N2Zz4K", "openai": "data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik0yMS41NSAxMC4wMDRhNS40MTYgNS40MTYgMCAwMC0uNDc4LTQuNTAxYy0xLjIxNy0yLjA5LTMuNjYyLTMuMTY2LTYuMDUtMi42NkE1LjU5IDUuNTkgMCAwMDEwLjgzMSAxQzguMzkuOTk1IDYuMjI0IDIuNTQ2IDUuNDczIDQuODM4QTUuNTUzIDUuNTUzIDAgMDAxLjc2IDcuNDk2YTUuNDg3IDUuNDg3IDAgMDAuNjkxIDYuNSA1LjQxNiA1LjQxNiAwIDAwLjQ3NyA0LjUwMmMxLjIxNyAyLjA5IDMuNjYyIDMuMTY1IDYuMDUgMi42NkE1LjU4NiA1LjU4NiAwIDAwMTMuMTY4IDIzYzIuNDQzLjAwNiA0LjYxLTEuNTQ2IDUuMzYxLTMuODRhNS41NTMgNS41NTMgMCAwMDMuNzE1LTIuNjYgNS40ODggNS40ODggMCAwMC0uNjkzLTYuNDk3di4wMDF6bS04LjM4MSAxMS41NThhNC4xOTkgNC4xOTkgMCAwMS0yLjY3NS0uOTU0Yy4wMzQtLjAxOC4wOTMtLjA1LjEzMi0uMDc0bDQuNDQtMi41M2EuNzEuNzEgMCAwMC4zNjQtLjYyM3YtNi4xNzZsMS44NzcgMS4wNjljLjAyLjAxLjAzMy4wMjkuMDM2LjA1djUuMTE1Yy0uMDAzIDIuMjc0LTEuODcgNC4xMTgtNC4xNzQgNC4xMjN6TTQuMTkyIDE3Ljc4YTQuMDU5IDQuMDU5IDAgMDEtLjQ5OC0yLjc2M2MuMDMyLjAyLjA5LjA1NS4xMzEuMDc4bDQuNDQgMi41M2MuMjI1LjEzLjUwNC4xMy43MyAwbDUuNDItMy4wODh2Mi4xMzhhLjA2OC4wNjggMCAwMS0uMDI3LjA1N0w5LjkgMTkuMjg4Yy0xLjk5OSAxLjEzNi00LjU1Mi40Ni01LjcwNy0xLjUxaC0uMDAxek0zLjAyMyA4LjIxNkE0LjE1IDQuMTUgMCAwMTUuMTk4IDYuNDFsLS4wMDIuMTUxdjUuMDZhLjcxMS43MTEgMCAwMC4zNjQuNjI0bDUuNDIgMy4wODctMS44NzYgMS4wN2EuMDY3LjA2NyAwIDAxLS4wNjMuMDA1bC00LjQ4OS0yLjU1OWMtMS45OTUtMS4xNC0yLjY3OS0zLjY1OC0xLjUzLTUuNjNoLjAwMXptMTUuNDE3IDMuNTRsLTUuNDItMy4wODhMMTQuODk2IDcuNmEuMDY3LjA2NyAwIDAxLjA2My0uMDA2bDQuNDg5IDIuNTU3YzEuOTk4IDEuMTQgMi42ODMgMy42NjIgMS41MjkgNS42MzNhNC4xNjMgNC4xNjMgMCAwMS0yLjE3NCAxLjgwN1YxMi4zOGEuNzEuNzEgMCAwMC0uMzYzLS42MjN6bTEuODY3LTIuNzczYTYuMDQgNi4wNCAwIDAwLS4xMzItLjA3OGwtNC40NC0yLjUzYS43MzEuNzMxIDAgMDAtLjcyOSAwbC01LjQyIDMuMDg4VjcuMzI1YS4wNjguMDY4IDAgMDEuMDI3LS4wNTdMMTQuMSA0LjcxM2MyLTEuMTM3IDQuNTU1LS40NiA1LjcwNyAxLjUxMy40ODcuODMzLjY2NCAxLjgwOS40OTkgMi43NTdoLjAwMXptLTExLjc0MSAzLjgxbC0xLjg3Ny0xLjA2OGEuMDY1LjA2NSAwIDAxLS4wMzYtLjA1MVY2LjU1OWMuMDAxLTIuMjc3IDEuODczLTQuMTIyIDQuMTgxLTQuMTIuOTc2IDAgMS45Mi4zMzggMi42NzEuOTU0LS4wMzQuMDE4LS4wOTIuMDUtLjEzMS4wNzNsLTQuNDQgMi41M2EuNzEuNzEgMCAwMC0uMzY1LjYyM2wtLjAwMyA2LjE3M3YuMDAyem0xLjAyLTIuMTY4TDEyIDkuMjVsMi40MTQgMS4zNzV2Mi43NUwxMiAxNC43NWwtMi40MTUtMS4zNzV2LTIuNzV6Ij48L3BhdGg+PC9zdmc+", "person": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PGNpcmNsZSBjeD0iMzIiIGN5PSIxOCIgcj0iMTQiIGZpbGw9IiMzMzNENEIiLz48cGF0aCBkPSJNNiA2MGMwLTE1IDExLjYtMjQgMjYtMjRzMjYgOSAyNiAyNFoiIGZpbGw9IiMzMzNENEIiLz48L3N2Zz4K", "postgresql": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cGF0aCBkPSJNOTMuODA5IDkyLjExMmMuNzg1LTYuNTMzLjU1LTcuNDkyIDUuNDE2LTYuNDMzbDEuMjM1LjEwOGMzLjc0Mi4xNyA4LjYzNy0uNjAyIDExLjUxMy0xLjkzOCA2LjE5MS0yLjg3MyA5Ljg2MS03LjY2OCAzLjc1OC02LjQwOS0xMy45MjQgMi44NzMtMTQuODgxLTEuODQyLTE0Ljg4MS0xLjg0MiAxNC43MDMtMjEuODE1IDIwLjg0OS00OS41MDggMTUuNTQzLTU2LjI4Ny0xNC40Ny0xOC40ODktMzkuNTE3LTkuNzQ2LTM5LjkzNi05LjUybC0uMTM0LjAyNWMtMi43NTEtLjU3MS01LjgzLS45MTItOS4yODktLjk2OC02LjMwMS0uMTA0LTExLjA4MiAxLjY1Mi0xNC43MDkgNC40MDIgMCAwLTQ0LjY4My0xOC40MDktNDIuNjA0IDIzLjE1MS40NDIgOC44NDEgMTIuNjcyIDY2Ljg5OCAyNy4yNiA0OS4zNjIgNS4zMzItNi40MTIgMTAuNDg0LTExLjgzNCAxMC40ODQtMTEuODM0IDIuNTU4IDEuNjk5IDUuNjIyIDIuNTY3IDguODM0IDIuMjU1bC4yNDktLjIxMmMtLjA3OC43OTYtLjA0NCAxLjU3NS4wOTkgMi40OTctMy43NTcgNC4xOTktMi42NTMgNC45MzYtMTAuMTY2IDYuNDgyLTcuNjAyIDEuNTY2LTMuMTM2IDQuMzU1LS4yMjEgNS4wODQgMy41MzUuODg0IDExLjcxMiAyLjEzNiAxNy4yMzgtNS41OThsLS4yMi44ODJjMS40NzQgMS4xOCAxLjM3NSA4LjQ3NyAxLjU4MyAxMy42OS4yMDkgNS4yMTQuNTU4IDEwLjA3OSAxLjYyMSAxMi45NDggMS4wNjMgMi44NjggMi4zMTcgMTAuMjU2IDEyLjE5MSA4LjE0IDguMjUyLTEuNzY0IDE0LjU2MS00LjMwOSAxNS4xMzYtMjcuOTg1Ii8+PHBhdGggZD0iTTc1LjQ1OCAxMjUuMjU2Yy00LjM2NyAwLTcuMjExLTEuNjg5LTguOTM4LTMuMzItMi42MDctMi40Ni0zLjY0MS01LjYyOS00LjI1OS03LjUyMmwtLjI2Ny0uNzljLTEuMjQ0LTMuMzU4LTEuNjY2LTguMTkzLTEuOTE2LTE0LjQxOS0uMDM4LS45MzUtLjA2NC0xLjg5OC0uMDkzLTIuOTE5LS4wMjEtLjc0Ny0uMDQ3LTEuNjg0LS4wODUtMi42NjRhMTguOCAxOC44IDAgMDEtNC45NjIgMS41NjhjLTMuMDc5LjUyNi02LjM4OS4zNTYtOS44NC0uNTA3LTIuNDM1LS42MDktNC45NjUtMS44NzEtNi40MDctMy44Mi00LjIwMyAzLjY4MS04LjIxMiAzLjE4Mi0xMC4zOTYgMi40NTMtMy44NTMtMS4yODUtNy4zMDEtNC44OTYtMTAuNTQyLTExLjAzNy0yLjMwOS00LjM3NS00LjU0Mi0xMC4wNzUtNi42MzgtMTYuOTQzLTMuNjUtMTEuOTYtNS45NjktMjQuNTU3LTYuMTc1LTI4LjY5M0M0LjI5MiAyMy42OTggNy43NzcgMTQuNDQgMTUuMjk2IDkuMTI5IDI3LjE1Ny43NTEgNDUuMTI4IDUuNjc4IDUxLjY4IDcuOTE1YzQuNDAyLTIuNjUzIDkuNTgxLTMuOTQ0IDE1LjQzMy0zLjg1MSAzLjE0My4wNTEgNi4xMzYuMzI3IDguOTE2LjgyMyAyLjktLjkxMiA4LjYyOC0yLjIyMSAxNS4xODUtMi4xMzkgMTIuMDgxLjE0NCAyMi4wOTIgNC44NTIgMjguOTQ5IDEzLjYxNSA0Ljg5NCA2LjI1MiAyLjQ3NCAxOS4zODEuNTk3IDI2LjY1MS0yLjY0MiAxMC4yMjYtNy4yNzEgMjEuMTAyLTEyLjk1NyAzMC41NyAxLjU0NC4wMTEgMy43ODEtLjE3NCA2Ljk2MS0uODMxIDYuMjc0LTEuMjk1IDguMTA5IDIuMDY5IDguNjA3IDMuNTc1IDEuOTk1IDYuMDQyLTYuNjc3IDEwLjYwOC05LjM4MiAxMS44NjQtMy40NjYgMS42MDktOS4xMTcgMi41ODktMTMuNzQ1IDIuMzc3bC0uMjAyLS4wMTMtMS4yMTYtLjEwNy0uMTIgMS4wMTQtLjExNi45OTFjLS4zMTEgMTEuOTk5LTIuMDI1IDE5LjU5OC01LjU1MiAyNC42MTktMy42OTcgNS4yNjQtOC44MzUgNi43MzktMTMuMzYxIDcuNzA5LTEuNTQ0LjMzLTIuOTQ3LjQ3NC00LjIxOS40NzR6bS05LjE5LTQzLjY3MWMyLjgxOSAyLjI1NiAzLjA2NiA2LjUwMSAzLjI4NyAxNC40MzQuMDI4Ljk5LjA1NCAxLjkyNy4wODkgMi44MDIuMTA2IDIuNjUuMzU1IDguODU1IDEuMzI3IDExLjQ3Ny4xMzcuMzcxLjI2Ljc0Ny4zOSAxLjE0NiAxLjA4MyAzLjMxNiAxLjYyNiA0Ljk3OSA2LjMwOSAzLjk3OCAzLjkzMS0uODQzIDUuOTUyLTEuNTk5IDcuNTM0LTMuODUxIDIuMjk5LTMuMjc0IDMuNTg1LTkuODYgMy44MjEtMTkuNTc1bDQuNzgzLjExNi00Ljc1LS41Ny4xNC0xLjE4NmMuNDU1LTMuOTEuNzgzLTYuNzM0IDMuMzk2LTguNjAyIDIuMDk3LTEuNDk4IDQuNDg2LTEuMzUzIDYuMzg5LTEuMDEtMi4wOTEtMS41OC0yLjY2OS0zLjQzMy0yLjgyMy00LjE5M2wtLjM5OS0xLjk2NSAxLjEyMS0xLjY2M2M2LjQ1Ny05LjU4IDExLjc4MS0yMS4zNTQgMTQuNjA5LTMyLjMwNCAyLjkwNi0xMS4yNTEgMi4wMi0xNy4yMjYgMS4xMzQtMTguMzU2LTExLjcyOS0xNC45ODctMzIuMDY4LTguNzk5LTM0LjE5Mi04LjA5N2wtLjM1OS4xOTQtMS44LjMzNS0uOTIyLS4xOTFjLTIuNTQyLS41MjgtNS4zNjYtLjgyLTguMzkzLS44NjktNC43NTYtLjA4LTguNTkzIDEuMDQ0LTExLjczOSAzLjQzMWwtMi4xODMgMS42NTUtMi41MzMtMS4wNDNjLTUuNDEyLTIuMjEzLTIxLjMwOC02LjY2Mi0yOS42OTYtLjcyMS00LjY1NiAzLjI5OC02Ljc3NyA5Ljc2LTYuMzA1IDE5LjIwNy4xNTYgMy4xMTkgMi4yNzUgMTQuOTI2IDUuNzcxIDI2LjM3NyA0LjgzMSAxNS44MjUgOS4yMjEgMjEuMDgyIDExLjA1NCAyMS42OTMuMzIuMTA4IDEuMTUtLjUzNyAxLjk3Ni0xLjUyOWEyNzAuNzA4IDI3MC43MDggMCAwMTEwLjY5NC0xMi4wN2wyLjc3LTIuOTE1IDMuMzQ5IDIuMjI1YzEuMzUuODk3IDIuODM5IDEuNDA2IDQuMzY4IDEuNTAybDcuOTg3LTYuODEyLTEuMTU3IDExLjgwOGMtLjAyNi4yNjUtLjAzOS42MjYuMDY1IDEuMjk2bC4zNDggMi4yMzgtMS41MSAxLjY4OC0uMTc0LjE5NiA0LjM4OCAyLjAyNSAxLjgzNi0yLjMwMXoiLz48cGF0aCBmaWxsPSIjMzM2NzkxIiBkPSJNMTE1LjczMSA3Ny40NGMtMTMuOTI1IDIuODczLTE0Ljg4Mi0xLjg0Mi0xNC44ODItMS44NDIgMTQuNzAzLTIxLjgxNiAyMC44NDktNDkuNTEgMTUuNTQ1LTU2LjI4N0MxMDEuOTI0LjgyMyA3Ni44NzUgOS41NjYgNzYuNDU3IDkuNzkzbC0uMTM1LjAyNGMtMi43NTEtLjU3MS01LjgzLS45MTEtOS4yOTEtLjk2Ny02LjMwMS0uMTAzLTExLjA4IDEuNjUyLTE0LjcwNyA0LjQwMiAwIDAtNDQuNjg0LTE4LjQwOC00Mi42MDYgMjMuMTUxLjQ0MiA4Ljg0MiAxMi42NzIgNjYuODk5IDI3LjI2IDQ5LjM2MyA1LjMzMi02LjQxMiAxMC40ODMtMTEuODM0IDEwLjQ4My0xMS44MzQgMi41NTkgMS42OTkgNS42MjIgMi41NjcgOC44MzMgMi4yNTVsLjI1LS4yMTJjLS4wNzguNzk2LS4wNDIgMS41NzUuMSAyLjQ5Ny0zLjc1OCA0LjE5OS0yLjY1NCA0LjkzNi0xMC4xNjcgNi40ODItNy42MDIgMS41NjYtMy4xMzYgNC4zNTUtLjIyIDUuMDg0IDMuNTM0Ljg4NCAxMS43MTIgMi4xMzYgMTcuMjM3LTUuNTk4bC0uMjIxLjg4MmMxLjQ3MyAxLjE4IDIuNTA3IDcuNjcyIDIuMzM0IDEzLjU1Ny0uMTc0IDUuODg1LS4yOSA5LjkyNi44NzEgMTMuMDgyIDEuMTYgMy4xNTYgMi4zMTYgMTAuMjU2IDEyLjE5MiA4LjE0IDguMjUyLTEuNzY4IDEyLjUyOC02LjM1MSAxMy4xMjQtMTMuOTk1LjQyMi01LjQzNSAxLjM3Ny00LjYzMSAxLjQzOC05LjQ5bC43NjctMi4zYy44ODQtNy4zNjcuMTQtOS43NDMgNS4yMjUtOC42MzhsMS4yMzUuMTA4YzMuNzQyLjE3IDguNjM5LS42MDIgMTEuNTE0LTEuOTM4IDYuMTktMi44NzEgOS44NjEtNy42NjcgMy43NTgtNi40MDh6Ii8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTc1Ljk1NyAxMjIuMzA3Yy04LjIzMiAwLTEwLjg0LTYuNTE5LTExLjkwNy05LjE4NS0xLjU2Mi0zLjkwNy0xLjg5OS0xOS4wNjktMS41NTEtMzEuNTAzYTEuNTkgMS41OSAwIDAxMS42NC0xLjU1IDEuNTk0IDEuNTk0IDAgMDExLjU1IDEuNjM5Yy0uNDAxIDE0LjM0MS4xNjggMjcuMzM3IDEuMzI0IDMwLjIyOSAxLjgwNCA0LjUwOSA0LjU0IDguNDUzIDEyLjI3NSA2Ljc5NiA3LjM0My0xLjU3NSAxMC4wOTMtNC4zNTkgMTEuMzE4LTExLjQ2Ljk0LTUuNDQ5IDIuNzk5LTIwLjk1MSAzLjAyOC0yNC4wMWExLjU5MyAxLjU5MyAwIDAxMS43MS0xLjQ3MiAxLjU5NyAxLjU5NyAwIDAxMS40NzIgMS43MWMtLjIzOSAzLjE4NS0yLjA4OSAxOC42NTctMy4wNjUgMjQuMzE1LTEuNDQ2IDguMzg3LTUuMTg1IDEyLjE5MS0xMy43OTQgMTQuMDM3LTEuNDYzLjMxMy0yLjc5Mi40NTMtNCAuNDU0ek0zMS4zMjEgOTAuNDY2YTYuNzEgNi43MSAwIDAxLTIuMTE2LS4zNWMtNS4zNDctMS43ODQtMTAuNDQtMTAuNDkyLTE1LjEzOC0yNS44ODUtMy41NzYtMTEuNzE3LTUuODQyLTIzLjk0Ny02LjA0MS0yNy45MjItLjU4OS0xMS43ODQgMi40NDUtMjAuMTIxIDkuMDItMjQuNzc4IDEzLjAwNy05LjIxNiAzNC44ODgtLjQ0IDM1LjgxMy0uMDYyYTEuNTk2IDEuNTk2IDAgMDEtMS4yMDcgMi45NTVjLS4yMTEtLjA4Ni0yMS4xOTMtOC40OTItMzIuNzY4LS4yODUtNS42MjIgMy45ODYtOC4yMDMgMTEuMzkyLTcuNjcyIDIyLjAxMS4xNjcgMy4zNDkgMi4yODQgMTUuMjg1IDUuOTA2IDI3LjE0OSA0LjE5NCAxMy43NDIgOC45NjcgMjIuNDEzIDEzLjA5NiAyMy43OS42NDguMjE2IDIuNjIuODczIDUuNDM5LTIuNTE3QTI0NS4yNzIgMjQ1LjI3MiAwIDAxNDUuODggNzMuMDQ2YTEuNTk2IDEuNTk2IDAgMDEyLjMwNCAyLjIwOGMtLjA0OC4wNS00Ljg0NyA1LjA2Ny0xMC4wNzcgMTEuMzU5LTIuNDc3IDIuOTc5LTQuODUxIDMuODUzLTYuNzg2IDMuODUzem02OS40MjktMTMuNDQ1YTEuNTk2IDEuNTk2IDAgMDEtMS4zMjItMi40ODdjMTQuODYzLTIyLjA1NSAyMC4wOC00OC43MDQgMTUuNjEyLTU0LjQxNC01LjYyNC03LjE4Ni0xMy41NjUtMTAuOTM5LTIzLjYwNC0xMS4xNTYtNy40MzMtLjE2LTEzLjM0MSAxLjczOC0xNC4zMDcgMi4wNjlsLS4yNDMuMDk5Yy0uOTcxLjMwNS0xLjcxNi0uMjI3LTEuOTk3LS44NDlhMS42IDEuNiAwIDAxLjYzMS0yLjAyNWMuMDQ2LS4wMjcuMTkyLS4wODkuNDI5LS4xNzZsLS4wMjEuMDA2LjAyMS0uMDA3YzEuNjQxLS42MDEgNy42MzktMi40IDE1LjA2OC0yLjMxNSAxMS4xMDguMTE4IDIwLjI4NCA0LjQwMSAyNi41MzQgMTIuMzg4IDIuOTU3IDMuNzc5IDIuOTY0IDEyLjQ4NS4wMTkgMjMuODg3LTMuMDAyIDExLjYyNS04LjY1MSAyNC4xMTgtMTUuNDk3IDM0LjI3Ny0uMzA2LjQ1Ny0uODEuNzAzLTEuMzIzLjcwM3ptLjc2IDEwLjIxYy0yLjUzOCAwLTQuODEzLS4zNTgtNi4xNzUtMS4xNzQtMS40LS44MzktMS42NjctMS45NzktMS43MDItMi41ODQtLjM4Mi02LjcxIDMuMzItNy44NzggNS4yMDgtOC40MTEtLjI2My0uMzk4LS42MzctLjg2Ni0xLjAyNC0xLjM0OS0xLjEwMS0xLjM3Ni0yLjYwOS0zLjI2LTMuNzcxLTYuMDc4LS4xODItLjQ0LS43NTItMS40NjMtMS40MTItMi42NDgtMy41NzktNi40MTgtMTEuMDI2LTE5Ljc3My02LjI0Mi0yNi42MTIgMi4yMTQtMy4xNjUgNi42MjMtNC40MTEgMTMuMTE5LTMuNzE2Qzk3LjYgMjguODM3IDg4LjUgMTAuNjI1IDY2LjkwNyAxMC4yNzFjLTYuNDk0LS4xMDgtMTEuODIgMS44ODktMTUuODIyIDUuOTMtOC45NiA5LjA0OS04LjYzNiAyNS40MjItOC42MzEgMjUuNTg2YTEuNTk1IDEuNTk1IDAgMTEtMy4xOS4wODRjLS4wMi0uNzI3LS4zNTQtMTcuOTA5IDkuNTU0LTI3LjkxNkM1My40NTUgOS4yNzIgNTkuNTU5IDYuOTYgNjYuOTYgNy4wODFjMTMuODE0LjIyNyAyMi43MDYgNy4yNSAyNy43MzIgMTMuMTAxIDUuNDc5IDYuMzc3IDguMTY1IDEzLjQxMSA4LjM4NiAxNS43NTkuMTY1IDEuNzQ2LTEuMDg4IDIuMDk1LTEuMzQxIDIuMTQ3bC0uNTc2LjAxM2MtNi4zNzUtMS4wMjEtMTAuNDY1LS4zMTItMTIuMTU2IDIuMTA0LTMuNjM5IDUuMjAxIDMuNDA2IDE3LjgzNCA2LjQxNCAyMy4yMjkuNzY4IDEuMzc2IDEuMzIyIDIuMzcxIDEuNTc2IDIuOTg1Ljk4OCAyLjM5NiAyLjI3NyA0LjAwNiAzLjMxMiA1LjMuOTExIDEuMTM4IDEuNyAyLjEyNSAxLjk4MiAzLjI4My4xMzEuMjMgMS45OSAyLjk4IDEzLjAyMS43MDMgMi43NjUtLjU3IDQuNDIzLS4wODMgNC45MyAxLjQ1Ljk5NyAzLjAxNS00LjU5NyA2LjUzMi03LjY5NCA3Ljk3LTIuNzc1IDEuMjktNy4yMDQgMi4xMDYtMTEuMDM2IDIuMTA2em0tNC42OTYtNC4wMjFjLjM1LjM1MyAyLjEwMS45NjIgNS43MjcuODA2IDMuMjI0LS4xMzggNi42MjQtLjgzOSA4LjY2NC0xLjc4NiAyLjYwOS0xLjIxMiA0LjM1MS0yLjU2NyA1LjI1My0zLjQ5MmwtLjUuMDkyYy03LjA1MyAxLjQ1Ni0xMi4wNDIgMS4yNjItMTQuODI4LS41NzdhNi4xNjIgNi4xNjIgMCAwMS0uNTQtLjQwMWMtLjMwMi4xMTktLjU4MS4xOTctLjc4LjI1My0xLjU4LjQ0My0zLjIxNC45MDItMi45OTYgNS4xMDV6bS00NS41NjIgOC45MTVjLTEuNzUyIDAtMy41OTYtLjIzOS01LjQ3OS0uNzEtMS45NTEtLjQ4OC01LjI0LTEuOTU3LTUuMTktNC4zNy4wNTctMi43MDcgMy45OTQtMy41MTkgNS40NzYtMy44MjQgNS4zNTQtMS4xMDMgNS43MDMtMS41NDUgNy4zNzYtMy42Ny40ODgtLjYxOSAxLjA5NS0xLjM5IDEuOTIzLTIuMzE0IDEuMjI5LTEuMzc2IDIuNTcyLTIuMDczIDMuOTkyLTIuMDczLjk4OSAwIDEuOC4zMzUgMi4zMzYuNTU4IDEuNzA4LjcwOCAzLjEzMyAyLjQyIDMuNzE5IDQuNDY3LjUyOSAxLjg0Ny4yNzYgMy42MjUtLjcxIDUuMDA2LTMuMjM3IDQuNTMzLTcuODg2IDYuOTMtMTMuNDQzIDYuOTN6bS03LjIyMi00Ljk0M2MuNDgxLjM3MiAxLjQ0NS44NjkgMi41MTggMS4xMzcgMS42MzEuNDA4IDMuMjEzLjYxNSA0LjcwNS42MTUgNC41NDYgMCA4LjE5Ni0xLjg4MiAxMC44NDctNS41OTQuNTUzLS43NzQuMzg3LTEuNzU3LjIzOS0yLjI3NC0uMzEtMS4wODMtMS4wOC0yLjA2OC0xLjg3My0yLjM5Ny0uNDMtLjE3OC0uNzg3LS4zMTQtMS4xMTUtLjMxNC0uMTc2IDAtLjcxMiAwLTEuNjE0IDEuMDA5YTQxLjE0NiA0MS4xNDYgMCAwMC0xLjc5NCAyLjE2MmMtMi4wODQgMi42NDYtMy4wMzkgMy41NDQtOS4yMzkgNC44MjEtMS41MTMuMzEtMi4yODkuNjI2LTIuNjc0LjgzNXptMTIuMjY5LTcuMzZhMS41OTYgMS41OTYgMCAwMS0xLjU3NS0xLjM1NCA4LjIxOCA4LjIxOCAwIDAxLS4wOC0uNzk5Yy00LjA2NC0uMDc2LTcuOTg1LTEuODItMTAuOTYyLTQuOTI2LTMuNzY0LTMuOTI3LTUuNDc3LTkuMzY4LTQuNjk5LTE0LjkyNy44NDUtNi4wMzcuNTI5LTExLjM2Ni4zNTktMTQuMjI5LS4wNDctLjc5Ni0uMDgxLTEuMzcxLS4wNzktMS43NjkuMDAzLS41MDUuMDEzLTEuODQ0IDQuNDg5LTQuMTEzIDEuNTkyLS44MDcgNC43ODQtMi4yMTUgOC4yNzEtMi41NzYgNS43NzctLjU5NyA5LjU4NSAxLjk3NiAxMC43MjUgNy4yNDYgMy4wNzcgMTQuMjI4LjI0NCAyMC41MjEtMS44MjUgMjUuMTE3LS4zODUuODU2LS43NDkgMS42NjQtMS4wNCAyLjQ0N2wtLjI1Ny42OWMtMS4wOTMgMi45MzEtMi4wMzggNS40NjMtMS43NDggNy4zNTRhMS41OTUgMS41OTUgMCAwMS0xLjMzNSAxLjgxOWwtLjI0NC4wMnpNNDIuNDY0IDQyLjI2bC4wNjIgMS4xMzljLjE3NiAyLjk3NC41MDQgOC41MDgtLjM4NCAxNC44Ni0uNjQxIDQuNTg1Ljc1OSA5LjA2IDMuODQzIDEyLjI3NiAyLjQzNyAyLjU0MiA1LjY0NCAzLjk0NSA4Ljk0IDMuOTQ1aC4wNjhjLjM2OS0xLjU1NS45ODItMy4xOTcgMS42NDItNC45NjZsLjI1NS0uNjg2Yy4zMjktLjg4NC43MTQtMS43NCAxLjEyMi0yLjY0NiAxLjk5MS00LjQyNCA0LjQ3LTkuOTMxIDEuNjE1LTIzLjEzMi0uNTY1LTIuNjE1LTEuOTM2LTQuMTI4LTQuMTg5LTQuNjI3LTQuNjI4LTEuMDIyLTExLjUyNSAyLjQ1OS0xMi45NzQgMy44Mzd6bTkuNjMtLjY3N2MtLjA4LjU2NCAxLjAzMyAyLjA3IDIuNDg1IDIuMjcxIDEuNDQ5LjIwMyAyLjY4OS0uOTc1IDIuNzY4LTEuNTM5LjA3OS0uNTY0LTEuMDMzLTEuMTg2LTIuNDg1LTEuMzg4LTEuNDUxLS4yMDItMi42OTEuMDkyLTIuNzY4LjY1NnptMi44MTggMi44MjZsLS40MDctLjAyOGMtLjktLjEyNS0xLjgxLS42OTItMi40MzMtMS41MTgtLjIxOS0uMjktLjU3Ni0uODUyLS41MDUtMS4zNTQuMTAxLS43MzYuOTk5LTEuMTc3IDIuNC0xLjE3Ny4zMTMgMCAuNjM5LjAyMy45NjcuMDY5Ljc2Ni4xMDYgMS40NzcuMzI3IDIuMDAyLjYyLjkxLjUwOC45NzcgMS4wNzUuOTM2IDEuMzY4LS4xMTIuODEzLTEuNDA1IDIuMDItMi45NiAyLjAyem0tMi4yODktMi43MzJjLjA0NS4zNDguOTA3IDEuNDk2IDIuMDI5IDEuNjUxbC4yNjEuMDE4YzEuMDM2IDAgMS44MS0uODE1IDEuOTAxLTEuMDgyLS4wOTYtLjE4Mi0uNzYyLS42MzQtMi4wMjUtLjgxYTUuODIzIDUuODIzIDAgMDAtLjgyMS0uMDU5Yy0uODEyIDAtMS4yNDMuMTgzLTEuMzQ1LjI4MnptNDMuNjA1LTEuMjQ1Yy4wNzkuNTY0LTEuMDMzIDIuMDctMi40ODQgMi4yNzItMS40NS4yMDItMi42OTEtLjk3NS0yLjc3MS0xLjUzOS0uMDc2LS41NjQgMS4wMzYtMS4xODcgMi40ODYtMS4zODggMS40NS0uMjAzIDIuNjg5LjA5MiAyLjc2OS42NTV6bS0yLjgxOSAyLjU2Yy0xLjM5NiAwLTIuNjAxLTEuMDg2LTIuNy0xLjc5MS0uMTE1LS44NDYgMS4yNzgtMS40ODkgMi43MTItMS42ODguMzE2LS4wNDQuNjI5LS4wNjYuOTMtLjA2NiAxLjIzOCAwIDIuMDU4LjM2MyAyLjE0Ljk0OS4wNTMuMzc5LS4yMzguOTY0LS43MzkgMS40OTItLjMzMS4zNDctMS4wMjYuOTQ4LTEuOTczIDEuMDc5bC0uMzcuMDI1em0uOTQzLTMuMDEzYy0uMjc2IDAtLjU2NC4wMjEtLjg1Ni4wNjEtMS40NDEuMjAxLTIuMzAxLjc3OS0yLjI1OSAxLjA4OS4wNDguMzQxLjk2OCAxLjMzMiAyLjE3MyAxLjMzMmwuMjk3LS4wMjFjLjc4Ny0uMTA5IDEuMzc4LS42MjMgMS42Ni0uOTE5LjQ0My0uNDY1LjYxOS0uOTAzLjU5OC0xLjA1Mi0uMDI4LS4xOTgtLjU2LS40OS0xLjYxMy0uNDl6bTMuOTY1IDMyLjg0M2ExLjU5NCAxLjU5NCAwIDAxLTEuMzI0LTIuNDgzYzMuMzk4LTUuMDc1IDIuNzc2LTEwLjI1IDIuMTc1LTE1LjI1NS0uMjU3LTIuMTMyLS41MjEtNC4zMzctLjQ1My02LjQ1My4wNy0yLjE3Ny4zNDctMy45NzMuNjE0LTUuNzEuMzE3LTIuMDU4LjYxNy00LjAwMi40OTMtNi4zMWExLjU5NSAxLjU5NSAwIDExMy4xODYtLjE3MmMuMTQyIDIuNjM4LS4xOTcgNC44MzgtLjUyNSA2Ljk2Ny0uMjUzIDEuNjQzLS41MTUgMy4zNDItLjU3OCA1LjMyNy0uMDYxIDEuODc0LjE3OCAzLjg2NC40MzEgNS45Ny42NCA1LjMyMiAxLjM2NSAxMS4zNTQtMi42OTEgMTcuNDExYTEuNTk2IDEuNTk2IDAgMDEtMS4zMjguNzA4eiIvPjwvc3ZnPg==", "react": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48ZyBmaWxsPSIjNjFEQUZCIj48Y2lyY2xlIGN4PSI2NCIgY3k9IjY0IiByPSIxMS40Ii8+PHBhdGggZD0iTTEwNy4zIDQ1LjJjLTIuMi0uOC00LjUtMS42LTYuOS0yLjMuNi0yLjQgMS4xLTQuOCAxLjUtNy4xIDIuMS0xMy4yLS4yLTIyLjUtNi42LTI2LjEtMS45LTEuMS00LTEuNi02LjQtMS42LTcgMC0xNS45IDUuMi0yNC45IDEzLjktOS04LjctMTcuOS0xMy45LTI0LjktMTMuOS0yLjQgMC00LjUuNS02LjQgMS42LTYuNCAzLjctOC43IDEzLTYuNiAyNi4xLjQgMi4zLjkgNC43IDEuNSA3LjEtMi40LjctNC43IDEuNC02LjkgMi4zQzguMiA1MCAxLjQgNTYuNiAxLjQgNjRzNi45IDE0IDE5LjMgMTguOGMyLjIuOCA0LjUgMS42IDYuOSAyLjMtLjYgMi40LTEuMSA0LjgtMS41IDcuMS0yLjEgMTMuMi4yIDIyLjUgNi42IDI2LjEgMS45IDEuMSA0IDEuNiA2LjQgMS42IDcuMSAwIDE2LTUuMiAyNC45LTEzLjkgOSA4LjcgMTcuOSAxMy45IDI0LjkgMTMuOSAyLjQgMCA0LjUtLjUgNi40LTEuNiA2LjQtMy43IDguNy0xMyA2LjYtMjYuMS0uNC0yLjMtLjktNC43LTEuNS03LjEgMi40LS43IDQuNy0xLjQgNi45LTIuMyAxMi41LTQuOCAxOS4zLTExLjQgMTkuMy0xOC44cy02LjgtMTQtMTkuMy0xOC44ek05Mi41IDE0LjdjNC4xIDIuNCA1LjUgOS44IDMuOCAyMC4zLS4zIDIuMS0uOCA0LjMtMS40IDYuNi01LjItMS4yLTEwLjctMi0xNi41LTIuNS0zLjQtNC44LTYuOS05LjEtMTAuNC0xMyA3LjQtNy4zIDE0LjktMTIuMyAyMS0xMi4zIDEuMyAwIDIuNS4zIDMuNS45ek04MS4zIDc0Yy0xLjggMy4yLTMuOSA2LjQtNi4xIDkuNi0zLjcuMy03LjQuNC0xMS4yLjQtMy45IDAtNy42LS4xLTExLjItLjQtMi4yLTMuMi00LjItNi40LTYtOS42LTEuOS0zLjMtMy43LTYuNy01LjMtMTAgMS42LTMuMyAzLjQtNi43IDUuMy0xMCAxLjgtMy4yIDMuOS02LjQgNi4xLTkuNiAzLjctLjMgNy40LS40IDExLjItLjQgMy45IDAgNy42LjEgMTEuMi40IDIuMiAzLjIgNC4yIDYuNCA2IDkuNiAxLjkgMy4zIDMuNyA2LjcgNS4zIDEwLTEuNyAzLjMtMy40IDYuNi01LjMgMTB6bTguMy0zLjNjMS41IDMuNSAyLjcgNi45IDMuOCAxMC4zLTMuNC44LTcgMS40LTEwLjggMS45IDEuMi0xLjkgMi41LTMuOSAzLjYtNiAxLjItMi4xIDIuMy00LjIgMy40LTYuMnpNNjQgOTcuOGMtMi40LTIuNi00LjctNS40LTYuOS04LjMgMi4zLjEgNC42LjIgNi45LjIgMi4zIDAgNC42LS4xIDYuOS0uMi0yLjIgMi45LTQuNSA1LjctNi45IDguM3ptLTE4LjYtMTVjLTMuOC0uNS03LjQtMS4xLTEwLjgtMS45IDEuMS0zLjMgMi4zLTYuOCAzLjgtMTAuMyAxLjEgMiAyLjIgNC4xIDMuNCA2LjEgMS4yIDIuMiAyLjQgNC4xIDMuNiA2LjF6bS03LTI1LjVjLTEuNS0zLjUtMi43LTYuOS0zLjgtMTAuMyAzLjQtLjggNy0xLjQgMTAuOC0xLjktMS4yIDEuOS0yLjUgMy45LTMuNiA2LTEuMiAyLjEtMi4zIDQuMi0zLjQgNi4yek02NCAzMC4yYzIuNCAyLjYgNC43IDUuNCA2LjkgOC4zLTIuMy0uMS00LjYtLjItNi45LS4yLTIuMyAwLTQuNi4xLTYuOS4yIDIuMi0yLjkgNC41LTUuNyA2LjktOC4zem0yMi4yIDIxbC0zLjYtNmMzLjguNSA3LjQgMS4xIDEwLjggMS45LTEuMSAzLjMtMi4zIDYuOC0zLjggMTAuMy0xLjEtMi4xLTIuMi00LjItMy40LTYuMnpNMzEuNyAzNWMtMS43LTEwLjUtLjMtMTcuOSAzLjgtMjAuMyAxLS42IDIuMi0uOSAzLjUtLjkgNiAwIDEzLjUgNC45IDIxIDEyLjMtMy41IDMuOC03IDguMi0xMC40IDEzLTUuOC41LTExLjMgMS40LTE2LjUgMi41LS42LTIuMy0xLTQuNS0xLjQtNi42ek03IDY0YzAtNC43IDUuNy05LjcgMTUuNy0xMy40IDItLjggNC4yLTEuNSA2LjQtMi4xIDEuNiA1IDMuNiAxMC4zIDYgMTUuNi0yLjQgNS4zLTQuNSAxMC41LTYgMTUuNUMxNS4zIDc1LjYgNyA2OS42IDcgNjR6bTI4LjUgNDkuM2MtNC4xLTIuNC01LjUtOS44LTMuOC0yMC4zLjMtMi4xLjgtNC4zIDEuNC02LjYgNS4yIDEuMiAxMC43IDIgMTYuNSAyLjUgMy40IDQuOCA2LjkgOS4xIDEwLjQgMTMtNy40IDcuMy0xNC45IDEyLjMtMjEgMTIuMy0xLjMgMC0yLjUtLjMtMy41LS45ek05Ni4zIDkzYzEuNyAxMC41LjMgMTcuOS0zLjggMjAuMy0xIC42LTIuMi45LTMuNS45LTYgMC0xMy41LTQuOS0yMS0xMi4zIDMuNS0zLjggNy04LjIgMTAuNC0xMyA1LjgtLjUgMTEuMy0xLjQgMTYuNS0yLjUuNiAyLjMgMSA0LjUgMS40IDYuNnptOS0xNS42Yy0yIC44LTQuMiAxLjUtNi40IDIuMS0xLjYtNS0zLjYtMTAuMy02LTE1LjYgMi40LTUuMyA0LjUtMTAuNSA2LTE1LjUgMTMuOCA0IDIyLjEgMTAgMjIuMSAxNS42IDAgNC43LTUuOCA5LjctMTUuNyAxMy40eiIvPjwvZz48L3N2Zz4=", "server": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3QgeD0iNiIgeT0iNCIgd2lkdGg9IjUyIiBoZWlnaHQ9IjE2IiByeD0iNCIgZmlsbD0iIzMzM0Q0QiIvPjxyZWN0IHg9IjYiIHk9IjI0IiB3aWR0aD0iNTIiIGhlaWdodD0iMTYiIHJ4PSI0IiBmaWxsPSIjMzMzRDRCIi8+PHJlY3QgeD0iNiIgeT0iNDQiIHdpZHRoPSI1MiIgaGVpZ2h0PSIxNiIgcng9IjQiIGZpbGw9IiMzMzNENEIiLz48cmVjdCB4PSIxMyIgeT0iNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMjEiIHk9IjciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjI5IiB5PSI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIzNyIgeT0iNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMTMiIHk9IjI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIyMSIgeT0iMjciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjI5IiB5PSIyNyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMzciIHk9IjI3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIxMyIgeT0iNDciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxyZWN0IHg9IjIxIiB5PSI0NyIgd2lkdGg9IjQiIGhlaWdodD0iMTAiIHJ4PSIxIiBmaWxsPSIjRkZGRkZGIi8+PHJlY3QgeD0iMjkiIHk9IjQ3IiB3aWR0aD0iNCIgaGVpZ2h0PSIxMCIgcng9IjEiIGZpbGw9IiNGRkZGRkYiLz48cmVjdCB4PSIzNyIgeT0iNDciIHdpZHRoPSI0IiBoZWlnaHQ9IjEwIiByeD0iMSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMTAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iMzAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjIuNSIgZmlsbD0iI0ZGRkZGRiIvPjwvc3ZnPgo="};</script>
+<script>// architecture.md 의 mermaid 블록을 React 로 그리기 위한 데이터. 원본은 md 이고, 라벨이 다르면 build.py 가 실패한다.
+// 형식은 diagrams_check.py 첫 설명 참고. `window.DIAGRAMS =` 뒤는 엄격한 JSON 이어야 한다. 고친 뒤 `python build.py`.
+window.DIAGRAMS = {
+  "s2": {
+    "width": 1000, "minScale": 0.6, "height": 306, "iconSize": 64,
+    "caption": "C4 Level 1 · System Context",
+    "clusters": [
+      {"id": "SYS", "label": "판정 서비스", "x": 330, "y": 60, "w": 230, "h": 190, "members": ["J"]}
+    ],
+    "nodes": [
+      {"id": "CS", "label": "중간 서버<br/>(API 호출)", "icon": "server", "x": 30, "y": 0, "w": 130},
+      {"id": "EV", "label": "평가자<br/>(브라우저)", "icon": "person", "x": 30, "y": 200, "w": 130},
+      {"id": "J", "label": "판정 서버 + DB", "icon": "server", "x": 375, "y": 110, "w": 140, "jump": {"section": "s3"}},
+      {"id": "SH", "label": "쇼더스 외부 API", "icon": "api-cloud", "x": 825, "y": 0, "w": 160},
+      {"id": "LP", "label": "LLM 공급자<br/>(Anthropic / OpenAI)", "icons": ["anthropic", "openai"], "x": 815, "y": 200, "w": 180}
+    ],
+    "edges": [
+      {"from": "CS", "to": "J", "label": "판정 요청, 상태·결과 조회", "toShift": -14, "mid": 290, "labelAt": [228, 32, 115], "breaks": ["상태"]},
+      {"from": "EV", "to": "J", "label": "대시보드에서 확인", "toShift": 14, "mid": 290, "labelAt": [228, 232, 120]},
+      {"from": "J", "to": "SH", "label": "대본 생성 요청 · 완료 조회", "fromShift": -14, "mid": 600, "labelAt": [722, 32, 215]},
+      {"from": "J", "to": "LP", "label": "CLI 경유 호출 (평가자 로그인)", "fromShift": 14, "mid": 600, "labelAt": [712, 232, 215]}
+    ]
+  },
+  "s3": {
+    "width": 1000, "minScale": 0.6, "height": 565, "iconSize": 56,
+    "caption": "C4 Level 2 · Container",
+    "clusters": [
+      {"id": "PC", "label": "평가자 PC (WSL2)", "x": 10, "y": 10, "w": 765, "h": 545, "members": ["BR", "SV", "CLI", "FS", "DK"]},
+      {"id": "CLI", "label": "LLM CLI (자식 프로세스)", "tone": "white", "x": 565, "y": 130, "w": 185, "h": 265, "members": ["CC", "CX"], "jump": {"section": "s3", "row": "LLM CLI"}},
+      {"id": "DK", "label": "Docker", "tone": "white", "x": 265, "y": 390, "w": 190, "h": 135, "members": ["DB"]},
+      {"id": "NET", "label": "외부", "x": 830, "y": 10, "w": 165, "h": 385, "members": ["SH", "AN", "OA"]}
+    ],
+    "nodes": [
+      {"id": "BR", "label": "대시보드<br/>React SPA", "icon": "react", "x": 40, "y": 225, "w": 120, "jump": {"section": "s3", "row": "대시보드"}},
+      {"id": "SV", "label": "판정 서버<br/>NestJS", "icon": "nestjs", "x": 300, "y": 225, "w": 120, "jump": {"section": "s3", "row": "판정 서버"}},
+      {"id": "CC", "label": "Claude Code", "icon": "claude", "x": 598, "y": 163, "w": 120},
+      {"id": "CX", "label": "Codex", "icon": "openai", "x": 598, "y": 293, "w": 120},
+      {"id": "FS", "label": "저장소 파일<br/>정책 · 프롬프트", "icon": "files", "x": 30, "y": 45, "w": 140, "jump": {"section": "s3", "row": "저장소 파일"}},
+      {"id": "DB", "label": "PostgreSQL", "icon": "postgresql", "x": 300, "y": 420, "w": 120, "jump": {"section": "s3", "row": "PostgreSQL"}},
+      {"id": "SH", "label": "쇼더스 API", "icon": "api-cloud", "x": 853, "y": 45, "w": 120},
+      {"id": "AN", "label": "Anthropic", "icon": "anthropic", "x": 853, "y": 163, "w": 120},
+      {"id": "OA", "label": "OpenAI", "icon": "openai", "x": 853, "y": 293, "w": 120}
+    ],
+    "edges": [
+      {"from": "BR", "to": "SV", "label": "REST/JSON", "labelAt": [228, 253]},
+      {"from": "SV", "to": "DB", "label": "TypeORM", "fromSide": "bottom", "toSide": "top", "labelAt": [360, 362]},
+      {"from": "SV", "to": "SH", "label": "HTTPS + API 키", "fromSide": "top", "toSide": "left", "fromShift": 20, "labelAt": [610, 73]},
+      {"from": "SV", "to": "CC", "label": "stdin/stdout JSON", "mid": 535, "labelAt": [481, 253, 130]},
+      {"from": "SV", "to": "CX", "label": "stdin/stdout JSON", "mid": 535, "hideLabel": true},
+      {"from": "CC", "to": "AN"},
+      {"from": "CX", "to": "OA"},
+      {"from": "SV", "to": "FS", "label": "정책·프롬프트 읽기", "fromSide": "top", "toSide": "right", "fromShift": -20, "labelAt": [243, 73]}
+    ]
+  },
+  "s4": {
+    "section": "s4",
+    "width": 1000,
+    "height": 615,
+    "minScale": 0.6,
+    "iconSize": 48,
+    "flow": true,
+    "caption": "C4 Dynamic · 대표 시나리오 데이터 흐름",
+    "legend": [{"text": "상자 = 처리 · 화살표 글자 = 데이터 · 원통 = 저장소", "plain": true}],
+    "clusters": [
+      {"id": "P1", "label": "1 수집", "x": 170, "y": 0, "w": 830, "h": 130, "members": ["A1", "A2"], "chip": "collecting", "jump": {"section": "s4", "row": "1 수집"}},
+      {"id": "P2", "label": "2 평가", "x": 60, "y": 190, "w": 590, "h": 425, "members": ["LC", "LK", "CK", "C5"], "chip": "judging", "jump": {"section": "s4", "row": "2 평가"}},
+      {"id": "P3", "label": "3 저장·조회", "x": 760, "y": 190, "w": 240, "h": 425, "members": ["D1", "DB", "D2"], "chip": "done", "jump": {"section": "s4", "row": "3 저장·조회"}}
+    ],
+    "nodes": [
+      {"id": "EV", "label": "중간 서버", "icon": "server", "x": 0, "y": 46, "w": 90},
+      {"id": "A1", "label": "대본 수집<br/>쇼더스 생성 또는 조회", "x": 210, "y": 42, "w": 170, "h": 56},
+      {"id": "A2", "label": "공통 형식 변환<br/>sections → 역할 · 문장", "x": 780, "y": 42, "w": 200, "h": 56},
+      {"id": "LC", "label": "LLM 호출<br/>선언한 입력만", "x": 210, "y": 227, "w": 170, "h": 56},
+      {"id": "LK", "label": "LLM 검사", "x": 210, "y": 337, "w": 170, "h": 46},
+      {"id": "CK", "label": "코드 검사", "x": 210, "y": 487, "w": 170, "h": 46},
+      {"id": "C5", "label": "결정", "x": 505, "y": 337, "w": 115, "h": 46},
+      {"id": "D1", "label": "저장", "x": 805, "y": 337, "w": 150, "h": 46},
+      {"id": "DB", "label": "PostgreSQL", "kind": "cylinder", "x": 825, "y": 428, "w": 110, "h": 64},
+      {"id": "D2", "label": "조회<br/>결과 API", "x": 805, "y": 540, "w": 150, "h": 52}
+    ],
+    "edges": [
+      {"from": "EV", "to": "A1", "label": "원문 또는 대본 ID", "labelAt": [125, 70, 80], "breaks": ["대본"]},
+      {"from": "A1", "to": "A2", "label": "쇼더스 대본 JSON + 원문", "labelAt": [580, 70, 200]},
+      {"from": "A2", "to": "LC", "label": "원문 · 대본", "points": [[880, 98], [880, 160], [30, 160], [30, 255], [210, 255]], "labelAt": [120, 255, 110]},
+      {"from": "A2", "to": "CK", "label": "원문 · 대본", "points": [[880, 98], [880, 160], [30, 160], [30, 510], [210, 510]], "labelAt": [120, 510, 110]},
+      {"from": "LC", "to": "LK", "label": "호출 출력", "fromSide": "bottom", "toSide": "top"},
+      {"from": "LK", "to": "C5", "label": "항목 결과", "labelAt": [425, 360]},
+      {"from": "CK", "to": "C5", "label": "항목 결과", "points": [[380, 510], [470, 510], [470, 360], [505, 360]], "labelAt": [425, 510]},
+      {"from": "C5", "to": "D1", "label": "결정 + 항목 결과", "labelAt": [705, 360, 110]},
+      {"from": "D1", "to": "DB", "label": "판정 기록", "fromSide": "bottom", "toSide": "top"},
+      {"from": "DB", "to": "D2", "label": "판정 기록", "fromSide": "bottom", "toSide": "top"}
+    ]
+  },
+  "s7": {
+    "type": "erd",
+    "width": 1028,
+    "height": 1278,
+    "cardWidth": 390,
+    "minScale": 0.9,
+    "caption": "데이터 모델 · ERD",
+    "tables": [
+      {"id": "source_document", "ko": "원문", "x": 54, "y": 0, "columns": [
+        ["id", "uuid", "식별자", "PK"],
+        ["shortus_text_source_id", "varchar(64)", "쇼더스 원문 ID", ""],
+        ["title", "varchar(500)", "원문 제목", ""],
+        ["body", "text", "원문 본문", ""],
+        ["source_type", "varchar(20)", "원문 유형", ""],
+        ["created_at", "timestamptz", "생성 시각", ""]
+      ]},
+      {"id": "script_snapshot", "ko": "대본", "x": 584, "y": 0, "columns": [
+        ["id", "uuid", "식별자", "PK"],
+        ["raw_response", "jsonb", "응답·입력 원본", ""],
+        ["sections", "jsonb", "섹션별 역할·문장", ""],
+        ["generation_params", "jsonb", "생성 옵션", ""],
+        ["created_at", "timestamptz", "생성 시각", ""]
+      ]},
+      {"id": "evaluation_job", "ko": "판정 작업", "x": 54, "y": 306, "columns": [
+        ["id", "uuid", "작업 ID", "PK"],
+        ["input_type", "enum input_type", "입력 종류", ""],
+        ["status", "enum job_status", "진행 단계", ""],
+        ["failure_code", "varchar(40)", "실패 이유 코드", ""],
+        ["failure_detail", "jsonb", "실패 상세", ""],
+        ["source_document_id", "uuid", "입력 원문", "FK"],
+        ["script_snapshot_id", "uuid", "수집 후 채움", "FK"],
+        ["shortus_script_id", "varchar(64)", "쇼더스 대본 ID", ""],
+        ["llm_provider", "varchar(20)", "LLM 공급자", ""],
+        ["llm_model", "varchar(64)", "LLM 모델", ""],
+        ["is_demo", "boolean", "예시 데이터 여부", ""],
+        ["created_at", "timestamptz", "생성 시각", ""]
+      ]},
+      {"id": "llm_call", "ko": "LLM 호출 기록", "x": 584, "y": 306, "columns": [
+        ["id", "uuid", "식별자", "PK"],
+        ["job_id", "uuid", "판정 작업", "FK"],
+        ["call_type", "varchar(64)", "호출 id", ""],
+        ["repetition", "smallint", "다수결 회차", ""],
+        ["attempt", "smallint", "재시도 순번", ""],
+        ["prompt", "text", "보낸 프롬프트", ""],
+        ["raw_output", "text", "CLI 원본 출력", ""],
+        ["parsed", "jsonb", "검증 통과 결과", ""],
+        ["call_status", "enum llm_call_status", "호출 결과", ""],
+        ["latency_ms", "integer", "소요 시간(ms)", ""],
+        ["usage", "jsonb", "토큰·비용", ""],
+        ["created_at", "timestamptz", "생성 시각", ""]
+      ]},
+      {"id": "evaluation", "ko": "판정 결과", "x": 54, "y": 744, "columns": [
+        ["id", "uuid", "식별자", "PK"],
+        ["job_id", "uuid", "작업당 1건", "FK"],
+        ["decision", "enum decision", "판정 결정", ""],
+        ["reason_codes", "text[]", "결정 이유 코드", ""],
+        ["policy_version_id", "char(64)", "적용 정책", "FK"],
+        ["prompt_version", "char(12)", "프롬프트 해시", ""],
+        ["judge_version", "varchar(40)", "앱 버전·커밋", ""],
+        ["validation_scope", "text[]", "검증 조건과 다른 점", ""],
+        ["created_at", "timestamptz", "생성 시각", ""]
+      ]},
+      {"id": "check_result", "ko": "항목 결과", "x": 584, "y": 744, "columns": [
+        ["id", "uuid", "식별자", "PK"],
+        ["evaluation_id", "uuid", "소속 판정", "FK"],
+        ["check_id", "varchar(64)", "검사 항목 ID", ""],
+        ["check_name", "varchar(100)", "항목 이름(판정 당시)", ""],
+        ["usage", "enum check_usage", "쓰임 구분", ""],
+        ["status", "enum check_status", "항목 상태", ""],
+        ["provenance", "enum provenance", "값의 출처", ""],
+        ["reason_code", "varchar(40)", "항목 이유 코드", ""],
+        ["summary", "text", "화면 요약", ""],
+        ["evidence", "jsonb", "근거 목록", ""],
+        ["value", "jsonb", "항목별 값", ""]
+      ]},
+      {"id": "policy_version", "ko": "정책 파일 스냅샷", "x": 54, "y": 1122, "columns": [
+        ["id", "char(64)", "파일 내용 해시", "PK"],
+        ["label", "varchar(40)", "버전 이름", ""],
+        ["content", "jsonb", "정책 전체", ""],
+        ["created_at", "timestamptz", "처음 쓰인 시각", ""]
+      ]}
+    ],
+    "relations": [
+      {"from": "source_document", "to": "evaluation_job", "fromCard": "zeroOne", "toCard": "zeroOne", "label": "입력 원문", "fk": "source_document_id", "labelAt": [182, 258, "left"], "fromSide": "bottom", "toSide": "top", "fromX": 170, "toX": 170, "midY": 258},
+      {"from": "script_snapshot", "to": "evaluation_job", "fromCard": "zeroOne", "toCard": "zeroOne", "label": "판정 대상", "fk": "script_snapshot_id", "labelAt": [499, 258, "center"], "fromSide": "bottom", "toSide": "top", "fromX": 654, "toX": 344, "midY": 258},
+      {"from": "evaluation_job", "to": "evaluation", "fromCard": "one", "toCard": "zeroOne", "label": "완료 시 1건", "fk": "job_id", "labelAt": [32, 700, "left"], "fromSide": "left", "toSide": "left", "lane": 22},
+      {"from": "evaluation_job", "to": "llm_call", "fromCard": "one", "toCard": "zeroMany", "label": "호출 기록", "fk": "job_id", "labelAt": [514, 342, "center"], "fromSide": "right", "toSide": "left", "lane": 514},
+      {"from": "evaluation", "to": "check_result", "fromCard": "one", "toCard": "zeroMany", "label": "항목 결과", "fk": "evaluation_id", "labelAt": [514, 780, "center"], "fromSide": "right", "toSide": "left", "lane": 514},
+      {"from": "policy_version", "to": "evaluation", "fromCard": "one", "toCard": "zeroMany", "label": "적용 정책", "fk": "policy_version_id", "labelAt": [32, 1080, "left"], "fromSide": "left", "toSide": "left", "lane": 22}
+    ]
+  }
+};
+</script>
+<script>// diagrams.js 데이터를 React(UMD) + htm 으로 그린다. 그림별 내용·좌표는 여기에 두지 않는다.
+// 모양: 아이콘 노드 + 아래 라벨, 연한 파랑 둥근 클러스터(좌상단 제목), 회색 직각 선, 하단 캡션.
+// type 'erd' 는 테이블 카드 + 직각 선 + crow's foot, type 'class' 는 클래스 카드 + UML 관계로 따로 그린다.
+(() => {
+  const figures = [...document.querySelectorAll('figure[data-diagram]')];
+  if (!window.React || !window.ReactDOM || !window.htm) {
+    figures.forEach(f => {
+      const c = f.querySelector('.canvas');
+      c.classList.add('failed');
+      c.textContent = '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.\n\n' + f.querySelector('.mmd').textContent;
+    });
+    return;
+  }
+  const { useState, useRef, useLayoutEffect, createElement } = React;
+  const html = htm.bind(createElement);
+  const ICONS = window.DIAGRAM_ICONS ?? {};
+  const LINE = 18; // 라벨 한 줄 높이
+  const lines = label => label.split('<br/>');
+  const iconsOf = item => item.icons ?? (item.icon ? [item.icon] : []);
+  const ICON_GAP = 10;
+
+  // 노드·클러스터의 상자와 선이 붙는 자리를 계산한다
+  function boxOf(item, kind, iconSize) {
+    if (kind === 'cluster' || item.kind === 'block') return { x: item.x, y: item.y, w: item.w, h: item.h, solid: true };
+    const w = item.w ?? 140;
+    const count = iconsOf(item).length;
+    const h = item.h ?? (count ? iconSize + 6 : 0) + LINE * lines(item.label).length + (item.optional || item.weak ? 8 : 0);
+    return { x: item.x, y: item.y, w, h, solid: !count || !!item.weak, iconSize, iconWidth: count * iconSize + Math.max(0, count - 1) * ICON_GAP };
+  }
+
+  function anchor(box, side, shift = 0) {
+    const cx = box.x + box.w / 2;
+    // 아이콘 노드의 좌우 연결점은 라벨 상자가 아니라 아이콘 옆이다
+    const cy = box.solid ? box.y + box.h / 2 : box.y + box.iconSize / 2;
+    const half = box.solid ? box.w / 2 : box.iconWidth / 2 + 8;
+    const gap = box.solid ? 0 : 3;
+    if (side === 'left') return [cx - half - gap, cy + shift];
+    if (side === 'right') return [cx + half + gap, cy + shift];
+    if (side === 'top') return [cx + shift, box.y - gap];
+    return [cx + shift, box.y + box.h + gap];
+  }
+
+  // 직각 선
+  function route(edge, a, b) {
+    if (edge.points) return edge.points;
+    const dx = b.x + b.w / 2 - (a.x + a.w / 2), dy = b.y + b.h / 2 - (a.y + a.h / 2);
+    const flat = Math.abs(dx) >= Math.abs(dy);
+    const from = edge.fromSide ?? (flat ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top'));
+    const to = edge.toSide ?? (flat ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom'));
+    const p = anchor(a, from, edge.fromShift), q = anchor(b, to, edge.toShift);
+    const horizontal = s => s === 'left' || s === 'right';
+    if (from === to) {
+      const out = from === 'left' || from === 'top' ? -1 : 1;
+      const k = horizontal(from) ? 0 : 1;
+      const m = edge.mid ?? (out < 0 ? Math.min(p[k], q[k]) : Math.max(p[k], q[k])) + out * 24;
+      return horizontal(from) ? [p, [m, p[1]], [m, q[1]], q] : [p, [p[0], m], [q[0], m], q];
+    }
+    if (horizontal(from) && horizontal(to)) {
+      if (Math.abs(p[1] - q[1]) < 1) return [p, q];
+      const m = edge.mid ?? (p[0] + q[0]) / 2;
+      return [p, [m, p[1]], [m, q[1]], q];
+    }
+    if (!horizontal(from) && !horizontal(to)) {
+      if (Math.abs(p[0] - q[0]) < 1) return [p, q];
+      const m = edge.mid ?? (p[1] + q[1]) / 2;
+      return [p, [p[0], m], [q[0], m], q];
+    }
+    return horizontal(from) ? [p, [q[0], p[1]], q] : [p, [p[0], q[1]], q];
+  }
+
+  function middle(points) {
+    let best = 0, length = -1;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const l = Math.abs(points[i + 1][0] - points[i][0]) + Math.abs(points[i + 1][1] - points[i][1]);
+      if (l > length) { best = i; length = l; }
+    }
+    return [(points[best][0] + points[best + 1][0]) / 2, (points[best][1] + points[best + 1][1]) / 2];
+  }
+
+  function jumpTo(jump) {
+    const target = document.getElementById(jump.section);
+    if (!target) return;
+    if (!jump.row) { target.scrollIntoView({ behavior: 'smooth' }); return; }
+    const row = [...target.querySelectorAll('tbody tr')].find(r => r.cells[0].textContent.trim().startsWith(jump.row));
+    if (!row) return;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.remove('flash');
+    void row.offsetWidth;
+    row.classList.add('flash');
+    setTimeout(() => row.classList.remove('flash'), 2200);
+  }
+
+  const clickable = jump => jump ? {
+    role: 'button', tabIndex: 0, title: '해당 설명으로 이동',
+    onClick: () => jumpTo(jump),
+    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpTo(jump); } },
+  } : {};
+
+  const Icon = ({ name, size }) => ICONS[name] && html`<img className="dg-icon" src=${ICONS[name]} width=${size} height=${size} alt="" />`;
+
+  // 선 라벨 내용: 번호 흐름이면 번호 배지, pill 이 있으면 그 말만 칩으로 (괄호는 화면에서 뺀다)
+  // breaks 에 적은 말 앞에서 줄을 바꾼다
+  const wrapAt = (text, marks = []) => marks.reduce((rows, mark) => rows.flatMap(t => {
+    const at = t.indexOf(mark);
+    return at > 0 ? [t.slice(0, at).trim(), t.slice(at)] : [t];
+  }), lines(text));
+  const stack = rows => html`<span className="dg-rows">${rows.map((t, k) => html`<span key=${k}>${t}</span>`)}</span>`;
+
+  function labelBody(edge, numbered) {
+    const step = numbered && edge.label.match(/^(\d+)\s+(.*)$/);
+    if (step) return html`<b className="dg-step">${step[1]}</b>${stack(wrapAt(step[2], edge.breaks))}`;
+    if (edge.pill && edge.label.includes(edge.pill)) {
+      const rest = edge.label.replace(`(${edge.pill})`, '').replace(edge.pill, '').trim();
+      return html`<b className="dg-pill">${edge.pill}</b><span>${rest}</span>`;
+    }
+    return stack(wrapAt(edge.label, edge.breaks));
+  }
+
+  function Diagram({ spec, uid }) {
+    const [active, setActive] = useState(null); // {id} 또는 {edge}
+    const [scale, setScale] = useState(1);
+    const wrap = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => setScale(Math.max(spec.minScale ?? 0.75, Math.min(1, wrap.current.clientWidth / spec.width)));
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+
+    const iconSize = spec.iconSize ?? 56;
+    const clusters = spec.clusters ?? [], nodes = spec.nodes ?? [], edges = spec.edges ?? [];
+    const boxes = {};
+    clusters.forEach(c => { boxes[c.id] = boxOf(c, 'cluster', iconSize); });
+    nodes.forEach(n => { boxes[n.id] = boxOf(n, 'node', iconSize); });
+    const paths = edges.map(e => route(e, boxes[e.from], boxes[e.to]));
+
+    const lit = new Set(), litEdges = new Set();
+    if (active) {
+      edges.forEach((e, i) => {
+        if (i === active.edge || e.from === active.id || e.to === active.id) { litEdges.add(i); lit.add(e.from); lit.add(e.to); }
+      });
+      if (active.id) lit.add(active.id);
+    }
+    // 연결이 하나도 없는 대상에 올리면 흐리게 하지 않는다
+    const dimming = litEdges.size > 0;
+    const state = on => !active ? '' : on ? ' on' : dimming ? ' dim' : '';
+    const kind = e => e.weak ? 'weak' : e.emphasis ? 'strong' : spec.numbered || spec.flow ? 'core' : '';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const at = b => ({ left: b.x, top: b.y, width: b.w, height: b.h });
+
+    return html`
+      <div className="dg">
+        <div className="dg-scroll" ref=${wrap}>
+          <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+            <div className="dg-canvas" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+              ${clusters.map(c => html`
+                <div key=${c.id} data-id=${c.id} className=${`dg-cluster ${c.tone ?? 'blue'}`} style=${at(boxes[c.id])}>
+                  <span className=${'dg-cluster-head' + (c.chipBelow ? ' stacked' : '')}>
+                    <span className=${'dg-cluster-title' + (c.jump ? ' jump' : '')} ...${over({ id: c.id })} ...${clickable(c.jump)}>${c.label}</span>
+                    ${c.chip && html`<span className="dg-chip jump" ...${clickable(c.jump)}>${c.chip}</span>`}
+                  </span>
+                </div>`)}
+              <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+                <defs>
+                  ${['', 'on', 'strong', 'core', 'weak'].map(k => html`
+                    <marker key=${k} id=${`${uid}-head${k}`} className=${'dg-head ' + k} viewBox="0 0 12 8" refX="12" refY="4" markerWidth="11" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+                      <path d="M0,0 L12,4 L0,8 Z" />
+                    </marker>`)}
+                </defs>
+                ${edges.map((e, i) => html`
+                  <path key=${i} data-edge=${i} className=${`dg-line ${kind(e)}${e.dotted ? ' dotted' : ''}${state(litEdges.has(i))}`}
+                    d=${'M' + paths[i].map(p => p.join(',')).join(' L')}
+                    markerEnd=${e.arrow === false ? null : `url(#${uid}-head${litEdges.has(i) ? 'on' : kind(e)})`} />`)}
+              </svg>
+              ${nodes.map(n => {
+                const [title, ...sub] = wrapAt(n.label, n.breaks);
+                const block = n.kind === 'block';
+                return html`
+                  <div key=${n.id} data-id=${n.id} tabIndex="0" style=${at(boxes[n.id])}
+                    className=${`dg-node${block ? ' block' : ''}${n.kind === 'cylinder' ? ' cylinder' : !iconsOf(n).length && !block ? ' plain' : ''}${n.optional ? ' optional' : ''}${n.weak ? ' weak' : ''}${n.jump ? ' jump' : ''}${state(lit.has(n.id))}`}
+                    ...${over({ id: n.id })} ...${clickable(n.jump)}>
+                    ${n.kind === 'cylinder' && html`
+                      <svg className="dg-cylinder" width=${boxes[n.id].w} height=${boxes[n.id].h} aria-hidden="true">
+                        <path d=${`M1,11 V${boxes[n.id].h - 11} A${boxes[n.id].w / 2 - 1},10 0 0 0 ${boxes[n.id].w - 1},${boxes[n.id].h - 11} V11`} />
+                        <ellipse cx=${boxes[n.id].w / 2} cy="11" rx=${boxes[n.id].w / 2 - 1} ry="10" />
+                      </svg>`}
+                    ${iconsOf(n).length > 0 && html`<span className="dg-icons">${iconsOf(n).map(name => html`<${Icon} key=${name} name=${name} size=${iconSize} />`)}</span>`}
+                    <span className="dg-title">${title}</span>
+                    ${sub.map((t, k) => html`<span key=${k} className="dg-sub">${t}</span>`)}
+                  </div>`;
+              })}
+              ${edges.map((e, i) => {
+                if (!e.label || e.hideLabel) return null;
+                const [x, y, w] = e.labelAt ?? middle(paths[i]);
+                return html`
+                  <div key=${i} data-label=${i} className=${`dg-label${spec.numbered && !e.weak ? ' numbered' : ''}${e.weak ? ' weak' : ''}${e.labelSide ? ' side-' + e.labelSide : ''}${e.pill ? ' key' : ''}${state(litEdges.has(i))}${e.jump ? ' jump' : ''}`} style=${{ left: x, top: y, maxWidth: w ?? 160 }}
+                    ...${over({ edge: i })} ...${clickable(e.jump)}>
+                    ${labelBody(e, spec.numbered)}
+                  </div>`;
+              })}
+            </div>
+          </div>
+        </div>
+        ${spec.legend && html`
+          <div className="dg-legend">
+            ${spec.legend.map(item => html`<span key=${item.text}>${item.plain ? null : item.icon ? html`<${Icon} name=${item.icon} size=${16} />` : html`<i className="dg-swatch"></i>`}${item.text}</span>`)}
+          </div>`}
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+      </div>`;
+  }
+
+  // ---------------------------------------------------------------- ERD (테이블 카드 + crow's foot)
+  const HEAD = 40, ROW = 28;
+  const KINDS = { one: '정확히 1', zeroOne: '0 또는 1', zeroMany: '0개 이상', oneMany: '1개 이상' };
+  const cardHeight = t => HEAD + t.columns.length * ROW + 2;
+  const rowY = (t, i) => t.y + 1 + HEAD + i * ROW + ROW / 2;
+  const pkRow = t => t.columns.findIndex(c => c[3] === 'PK');
+  const fkRow = (t, name) => t.columns.findIndex(c => c[0] === name);
+
+  function erdPath(r, from, to, width) {
+    if (r.fromSide === 'bottom') {
+      const points = [[r.fromX, from.y + cardHeight(from)], [r.fromX, r.midY], [r.toX, r.midY], [r.toX, to.y]];
+      return r.fromX === r.toX ? [points[0], points[3]] : points;
+    }
+    const edgeX = (t, side) => side === 'left' ? t.x : t.x + width;
+    const a = [edgeX(from, r.fromSide), rowY(from, pkRow(from))], b = [edgeX(to, r.toSide), rowY(to, fkRow(to, r.fk))];
+    return [a, [r.lane, a[1]], [r.lane, b[1]], b];
+  }
+
+  // 선 끝(카드 테두리 위 점)에서 next 방향으로 카디널리티 기호를 그린다
+  function crow(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side];
+    const seg = (p, q) => `M${p.join(',')} L${q.join(',')}`;
+    const bar = d => seg(at(d, 6), at(d, -6));
+    const foot = seg(at(12), at(0, 7)) + seg(at(12), at(0, -7));
+    const d = kind === 'one' ? bar(7) + bar(12) : kind === 'zeroOne' ? bar(7) : kind === 'zeroMany' ? foot : foot + bar(16);
+    const ring = kind === 'zeroOne' ? at(16) : kind === 'zeroMany' ? at(17) : null;
+    return html`<g><path d=${d} />${ring && html`<circle cx=${ring[0]} cy=${ring[1]} r="4" />`}</g>`;
+  }
+
+  function ErdCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {table} 또는 {rel}
+    const width = spec.cardWidth;
+    const tables = Object.fromEntries(spec.tables.map(t => [t.id, t]));
+    const paths = spec.relations.map(r => erdPath(r, tables[r.from], tables[r.to], width));
+    const lit = new Set(), rows = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.table && r.to !== active.table) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+        rows.add(r.from + '.' + tables[r.from].columns[pkRow(tables[r.from])][0]);
+        rows.add(r.to + '.' + r.fk);
+      });
+      if (active.table) cards.add(active.table);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    // 강조한 선이 위에 오도록 마지막에 그린다
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas erd" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i], p = paths[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${'erd-rel' + state(lit.has(i))}>
+                  <path className="erd-line" d=${'M' + p.map(x => x.join(',')).join(' L')} />
+                  ${crow(r.fromCard, p[0], p[1])}${crow(r.toCard, p[p.length - 1], p[p.length - 2])}
+                </g>`;
+            })}
+          </svg>
+          ${spec.tables.map(t => html`
+            <div key=${t.id} data-id=${t.id} tabIndex="0" className=${'erd-table' + state(cards.has(t.id))}
+              style=${{ left: t.x, top: t.y, width, height: cardHeight(t) }} ...${over({ table: t.id })}>
+              <div className="erd-head"><b>${t.id}</b><span>${t.ko}</span></div>
+              ${t.columns.map(([name, type, comment, key]) => html`
+                <div key=${name} className=${'erd-row' + (rows.has(t.id + '.' + name) ? ' lit' : '')}>
+                  <span className=${'erd-key ' + key}>${key}</span>
+                  <span className="erd-name">${name}</span>
+                  <span className="erd-comment">${comment}</span>
+                  <span className="erd-type">${type}</span>
+                </div>`)}
+            </div>`)}
+          ${spec.relations.map((r, i) => {
+            const [x, y, align] = r.labelAt;
+            return html`
+              <div key=${i} data-label=${i} tabIndex="0" className=${`erd-label ${align}${state(lit.has(i))}`} style=${{ left: x, top: y }}
+                title=${`${r.from} (${KINDS[r.fromCard]}) · ${r.to} (${KINDS[r.toCard]}) · ${r.to}.${r.fk}`} ...${over({ rel: i })}>${r.label}</div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const Notation = ({ kind }) => html`
+    <svg className="erd-mark" width="30" height="16" aria-hidden="true"><path className="erd-line" d="M0,8 L30,8" />${crow(kind, [30, 8], [0, 8])}</svg>`;
+
+  // ---------------------------------------------------------------- 클래스 다이어그램 (카드 + UML 관계)
+  const UML = { head: 34, stereo: 50, line: 20, pad: 6, ch: 7.65 };
+  const UML_KINDS = { extends: '상속', implements: '구현', depends: '의존', composes: '합성' };
+  const STEREO = { interface: '«interface»', abstract: '«abstract»' };
+
+  // 긴 시그니처는 괄호·쉼표·반환 타입 앞에서 줄을 바꾼다. 줄을 이어 붙이면 원문과 같다
+  function wrapMember(text, width) {
+    const n = Math.floor((width - 24) / UML.ch);
+    if (text.length <= n) return [text];
+    const parts = text.split(/(?<=\()|(?<=, )|(?<=\) )/).flatMap(p => p.length > n - 2 ? p.split(/(?<= )/) : [p]);
+    const rows = [];
+    let row = '';
+    for (const p of parts) {
+      if (row && (row + p).trimEnd().length > (rows.length ? n - 2 : n)) { rows.push(row); row = p; } else row += p;
+    }
+    rows.push(row);
+    return rows;
+  }
+
+  function umlBox(c) {
+    const sections = [c.members.filter(m => !m.includes('(')), c.members.filter(m => m.includes('('))]
+      .filter(s => s.length).map(s => s.map(m => wrapMember(m, c.w)));
+    const head = c.stereotype ? UML.stereo : UML.head;
+    const h = head + sections.reduce((sum, s) => sum + s.flat().length * UML.line + 2 * UML.pad + 1, 0) + 2;
+    return { x: c.x, y: c.y, w: c.w, h, head, sections };
+  }
+
+  function umlPath(r, a, b) {
+    const point = (box, [side, off]) => side === 'top' ? [box.x + off, box.y] : side === 'bottom' ? [box.x + off, box.y + box.h]
+      : side === 'left' ? [box.x, box.y + off] : [box.x + box.w, box.y + off];
+    const s = point(a, r.a), e = point(b, r.b), ref = { sx: s[0], sy: s[1], ex: e[0], ey: e[1] };
+    return [s, ...(r.via ?? []).map(p => p.map(v => ref[v] ?? v)), e];
+  }
+
+  // 선 끝(end)에서 next 방향으로 UML 기호를 그린다
+  function umlMark(kind, end, next) {
+    const dx = Math.sign(next[0] - end[0]), dy = Math.sign(next[1] - end[1]);
+    const at = (d, side = 0) => [end[0] + dx * d - dy * side, end[1] + dy * d + dx * side].join(',');
+    if (kind === 'depends') return html`<path className="uml-arrow" d=${`M${at(10, 5)} L${at(0)} L${at(10, -5)}`} />`;
+    if (kind === 'composes') return html`<polygon className="uml-diamond" points=${[at(0), at(9, 5.5), at(18), at(9, -5.5)].join(' ')} />`;
+    return html`<polygon className="uml-triangle" points=${[at(0), at(13, 7.5), at(13, -7.5)].join(' ')} />`;
+  }
+  // 합성 표시는 소유자(from) 끝에, 나머지는 대상(to) 끝에
+  const umlEnd = (kind, p) => kind === 'composes' ? umlMark(kind, p[0], p[1]) : umlMark(kind, p[p.length - 1], p[p.length - 2]);
+
+  function MemberRows({ rows }) {
+    return rows.map((lines, k) => {
+      const name = lines[0].match(/^([+\-#~])([^(:]*)(.*)$/);
+      return lines.map((text, i) => html`
+        <div key=${k + '-' + i} className=${'uml-line' + (i ? ' more' : '')}>${i === 0 && name
+          ? html`<i>${name[1]}</i><b>${name[2]}</b>${name[3]}` : text}</div>`);
+    });
+  }
+
+  function ClassCanvas({ spec, scale }) {
+    const [active, setActive] = useState(null); // {id} 또는 {rel}
+    const boxes = Object.fromEntries(spec.classes.map(c => [c.id, umlBox(c)]));
+    const paths = spec.relations.map(r => umlPath(r, boxes[r.from], boxes[r.to]));
+    const lit = new Set(), cards = new Set();
+    if (active) {
+      spec.relations.forEach((r, i) => {
+        if (i !== active.rel && r.from !== active.id && r.to !== active.id) return;
+        lit.add(i); cards.add(r.from); cards.add(r.to);
+      });
+      if (active.id) cards.add(active.id);
+    }
+    const state = on => !active || !lit.size ? '' : on ? ' on' : ' dim';
+    const over = value => ({ onMouseEnter: () => setActive(value), onMouseLeave: () => setActive(null), onFocus: () => setActive(value), onBlur: () => setActive(null) });
+    const order = spec.relations.map((_, i) => i).sort((a, b) => lit.has(a) - lit.has(b));
+    const line = p => 'M' + p.map(x => x.join(',')).join(' L');
+
+    return html`
+      <div className="dg-sizer" style=${{ width: spec.width * scale, height: spec.height * scale }}>
+        <div className="dg-canvas uml" style=${{ width: spec.width, height: spec.height, transform: `scale(${scale})` }}>
+          <svg className="dg-lines" width=${spec.width} height=${spec.height} aria-hidden="true">
+            ${order.map(i => {
+              const r = spec.relations[i];
+              return html`
+                <g key=${i} data-rel=${i} className=${`uml-rel ${r.type}${state(lit.has(i))}`}>
+                  <path className="uml-link" d=${line(paths[i])} />
+                  <path className="uml-hit" d=${line(paths[i])} ...${over({ rel: i })}><title>${`${r.from} · ${UML_KINDS[r.type]} · ${r.to}`}</title></path>
+                </g>`;
+            })}
+            ${order.map(i => html`<g key=${'m' + i} className=${`uml-rel ${spec.relations[i].type}${state(lit.has(i))}`}>${umlEnd(spec.relations[i].type, paths[i])}</g>`)}
+            ${(spec.dots ?? []).map(([x, y], i) => html`<circle key=${'d' + i} className="uml-dot" cx=${x} cy=${y} r="3.5" />`)}
+          </svg>
+          ${spec.classes.map(c => {
+            const box = boxes[c.id];
+            return html`
+              <div key=${c.id} data-id=${c.id} tabIndex="0" ...${over({ id: c.id })}
+                className=${`uml-card ${c.stereotype === 'abstract' ? 'abstract' : c.stereotype === '추가 예시' ? 'example' : ''}${state(cards.has(c.id))}`}
+                style=${{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+                <div className="uml-head" style=${{ height: box.head }}>
+                  ${c.stereotype && html`<span>${STEREO[c.stereotype] ?? `«${c.stereotype}»`}</span>`}<b>${c.id}</b>
+                </div>
+                ${box.sections.map((rows, k) => html`<div key=${k} className="uml-section"><${MemberRows} rows=${rows} /></div>`)}
+              </div>`;
+          })}
+        </div>
+      </div>`;
+  }
+
+  const umlLegend = () => Object.entries(UML_KINDS).map(([kind, text]) => html`
+    <span key=${kind}>
+      <svg className="uml-mark" width="42" height="16" aria-hidden="true">
+        <g className=${'uml-rel ' + kind}><path className="uml-link" d="M0,8 L42,8" />${umlEnd(kind, [[0, 8], [42, 8]])}</g>
+      </svg>${text}
+    </span>`);
+
+  const erdLegend = () => html`
+    ${Object.entries(KINDS).map(([kind, text]) => html`<span key=${kind}><${Notation} kind=${kind} />${text}</span>`)}
+    <span><b className="erd-key PK">PK</b>기본 키</span>
+    <span><b className="erd-key FK">FK</b>외래 키</span>`;
+
+  // 카드형 그림 공통 틀: 범례, 크게 보기, 가로 스크롤
+  const BOARDS = {
+    erd: { Canvas: ErdCanvas, legend: erdLegend, hint: '옆으로 밀면 오른쪽 테이블이 보여요', name: 'ERD 크게 보기' },
+    class: { Canvas: ClassCanvas, legend: umlLegend, hint: '옆으로 밀면 오른쪽 클래스가 보여요', name: '클래스 다이어그램 크게 보기' },
+  };
+
+  function Board({ spec }) {
+    const { Canvas, legend, hint, name } = BOARDS[spec.type];
+    const [scale, setScale] = useState(1);
+    const [overflow, setOverflow] = useState(false);
+    const [zoom, setZoom] = useState(null); // 크게 보기 배율. null 이면 닫힘
+    const wrap = useRef(null), dialog = useRef(null);
+
+    useLayoutEffect(() => {
+      const fit = () => {
+        const room = wrap.current.clientWidth, next = Math.max(spec.minScale, Math.min(1, room / spec.width));
+        setScale(next);
+        setOverflow(spec.width * next > room + 1);
+      };
+      fit();
+      const observer = new ResizeObserver(fit);
+      observer.observe(wrap.current);
+      return () => observer.disconnect();
+    }, []);
+    useLayoutEffect(() => {
+      if (zoom !== null && !dialog.current.open) dialog.current.showModal();
+    }, [zoom]);
+    const close = () => dialog.current.close();
+
+    return html`
+      <div className="dg">
+        <div className="erd-bar">
+          <div className="erd-legend">${legend()}</div>
+          <button type="button" className="soft" onClick=${() => setZoom(1)}>크게 보기</button>
+        </div>
+        ${overflow && html`<div className="erd-hint">${hint}</div>`}
+        <div className="dg-scroll" ref=${wrap}><${Canvas} spec=${spec} scale=${scale} /></div>
+        ${spec.caption && html`<figcaption className="dg-caption">${spec.caption}</figcaption>`}
+        <dialog ref=${dialog} className="erd-zoom" aria-label=${name} onClose=${() => setZoom(null)}
+          onClick=${e => { if (e.target === dialog.current) close(); }}>
+          ${zoom !== null && html`
+            <div className="bar">
+              <button type="button" className="soft" onClick=${() => setZoom(zoom / 1.2)}>− 축소</button>
+              <button type="button" className="soft" onClick=${() => setZoom(zoom * 1.2)}>+ 확대</button>
+              <button type="button" className="soft" onClick=${close}>닫기</button>
+            </div>
+            <div className="stage"><${Canvas} spec=${spec} scale=${zoom} /></div>`}
+        </dialog>
+      </div>`;
+  }
+
+  let drawn = 0;
+  figures.forEach((figure, i) => {
+    const canvas = figure.querySelector('.canvas');
+    canvas.textContent = '';
+    canvas.classList.add('react');
+    const spec = window.DIAGRAMS[figure.dataset.diagram];
+    ReactDOM.flushSync(() => ReactDOM.createRoot(canvas).render(BOARDS[spec.type] ? html`<${Board} spec=${spec} />` : html`<${Diagram} spec=${spec} uid=${'dg' + i} />`));
+    drawn++;
+  });
+  document.body.dataset.diagrams = drawn;
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  dispatchEvent(new Event('resize'));
+})();
+</script>
+</body>
+</html>

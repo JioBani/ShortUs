@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 로그인 연결 설계</title>
+<style>
+@font-face{font-family:"CalmPretendard";font-weight:400;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Regular.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:500;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Medium.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:600;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-SemiBold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:700;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Bold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")}
+
+/* calm_ui lib/src/foundation 토큰 */
+:root{
+  --page:#F2F4F6; --surface:#FFFFFF; --surface-subtle:#F9FAFB; --fill:#F2F4F6; --fill-hover:#E5E8EB; --divider:#F2F4F6;
+  --text-strong:#191F28; --text-primary:#333D4B; --text-secondary:#6B7684; --text-tertiary:#8B95A1; --text-disabled:#B0B8C1; --icon-muted:#D1D6DB; --on-accent:#FFFFFF;
+  --accent:#3182F6; --accent-pressed:#1B64DA; --accent-subtle:#E8F3FF; --accent-muted:#B8D6FC;
+  --danger:#F04452; --danger-pressed:#D22030; --danger-subtle:#FFEEF0;
+  --scrim:rgba(0,0,0,.4); --shadow-menu:rgba(0,0,0,.25);
+  --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px; --page-x:40px; --page-y:28px; --card-gap:16px; --card-padding:28px;
+  --r-sm:6px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-card:22px; --r-dialog:24px;
+  --font:"CalmPretendard","Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--page-y)}
+body{margin:0;background:var(--page);color:var(--text-primary);font:500 15px/1.7 var(--font);letter-spacing:-.1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--xl);max-width:1600px;margin:0 auto;padding:var(--page-y) var(--page-x)}
+nav.toc{position:sticky;top:var(--page-y);align-self:start;max-height:calc(100vh - 2 * var(--page-y));overflow:auto;background:var(--surface);border-radius:var(--r-card);padding:var(--lg) var(--md)}
+nav.toc .toc-title{font-size:12px;color:var(--text-tertiary);padding:0 var(--md) var(--sm)}
+nav.toc a{display:block;text-decoration:none;border-radius:var(--r-md);padding:3px var(--md);line-height:1.45;transition:background .14s,color .14s,transform .11s}
+nav.toc a.l2{font-size:14px;font-weight:600;color:var(--text-primary);margin-top:2px}
+nav.toc a.l3{font-size:13px;font-weight:500;color:var(--text-tertiary);padding-left:26px}
+nav.toc a:hover{background:var(--surface-subtle);color:var(--text-strong)}
+nav.toc a:active{transform:scale(.97)}
+nav.toc a.active{background:var(--accent-subtle);color:var(--accent-pressed);font-weight:700}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--card-gap)}
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--card-padding) 32px}
+h1{font-size:26px;line-height:1.35;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--md)}
+h2{font-size:20px;line-height:1.4;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--lg)}
+h3{font-size:17px;line-height:1.45;font-weight:700;color:var(--text-strong);letter-spacing:-.3px;margin:0 0 var(--md)}
+h2 .badge,h3 .badge{position:relative;top:-2px}
+.sub{margin-top:var(--xxl);padding-top:var(--xl);border-top:1px solid var(--divider)}
+h2 + .sub{margin-top:0;padding-top:0;border-top:0}
+p{margin:0 0 var(--lg)}
+.card > :last-child,.sub > :last-child{margin-bottom:0}
+.hero p{color:var(--text-secondary);font-size:14px;margin-bottom:var(--sm)}
+ul,ol{margin:0 0 var(--lg);padding-left:20px}
+li{margin:var(--sm) 0}
+li::marker{color:var(--text-tertiary)}
+strong{font-weight:700;color:var(--text-strong)}
+a.ref{color:var(--accent-pressed);text-decoration:none;font-weight:600}
+a.ref:hover{text-decoration:underline}
+a.ref > code{color:var(--accent-pressed)}
+code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+:not(pre) > code{background:var(--fill);border-radius:var(--r-sm);padding:1px 4px;color:var(--text-primary);overflow-wrap:anywhere;word-break:break-word;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+:not(pre) > code.ko{font-family:var(--font);font-size:.93em;word-break:keep-all;overflow-wrap:normal}
+:not(pre) > code.nw{white-space:nowrap}
+
+/* 배지 (CalmTag). 색과 함께 글자·기호를 둔다 */
+.badge{display:inline-block;font-family:var(--font);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.1px;border-radius:var(--r-sm);padding:1px 7px;white-space:nowrap;vertical-align:1px;background:var(--fill);color:var(--text-secondary)}
+.badge.fixed{background:var(--fill-hover);color:var(--text-primary)}
+.badge.fixed::before{content:"✓ "}
+.badge.proposed{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.proposed::before{content:"◇ "}
+.badge.pass{background:var(--fill-hover);color:var(--text-primary)}
+.badge.pass::before{content:"✓ "}
+.badge.revise{background:var(--danger);color:var(--on-accent)}
+.badge.revise::before{content:"✕ "}
+.badge.review{background:var(--danger-subtle);color:var(--danger-pressed)}
+.badge.review::before{content:"? "}
+.badge.issue{background:var(--fill);color:var(--text-primary)}
+.badge.doing{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.doing::before{content:"● "}
+.badge.waiting{background:var(--fill-hover);color:var(--text-secondary)}
+.badge.waiting::before{content:"○ "}
+.badge.done::before{content:"✓ "}
+.badge.prov.code{background:var(--text-secondary);color:var(--on-accent)}
+.badge.prov.model{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.prov.unmeasured{background:var(--surface);color:var(--text-secondary);outline:1px dashed var(--text-disabled);outline-offset:-1px}
+.marks .badge + .vh + .badge{margin-left:var(--xs)}
+.vh{font-size:0}
+.marks{margin:0 2px}
+
+/* 표 */
+.table-wrap{overflow-x:auto;margin:0 0 var(--lg);background:var(--surface-subtle);border-radius:var(--r-xl);padding:var(--xs) var(--sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--text-tertiary);padding:var(--md);border-bottom:1px solid var(--fill-hover);white-space:nowrap}
+td{padding:var(--md);vertical-align:top;border-bottom:1px solid var(--fill-hover)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--surface)}
+td:first-child{font-weight:600;color:var(--text-strong);min-width:104px}
+td:first-child code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+td.short{white-space:nowrap}
+table.prose td:first-child{font-weight:500;color:var(--text-primary)}
+table.issues td:first-child{min-width:0;width:1%;white-space:nowrap}
+table.issues th:first-child{width:1%}
+table.issues td:nth-child(2){font-weight:600;color:var(--text-strong);width:22%}
+table.issues td:nth-child(3){color:var(--text-secondary);width:37%}
+table.num td:first-child,table.num th:first-child{width:1%;min-width:0;white-space:nowrap}
+table.matrix{font-size:13.5px}
+table.matrix th,table.matrix td{padding:var(--md) var(--sm)}
+table.matrix td:first-child{min-width:0;white-space:nowrap}
+/* 이어지는 표들의 열 위치를 맞춘다 */
+table.schema{table-layout:fixed}
+table.schema th:nth-child(1){width:208px}
+table.schema th:nth-child(2){width:176px}
+table.schema th:nth-child(3){width:28%}
+table.codes th:first-child{width:280px}
+/* 표 이름 줄: 앞 표와는 띄우고 자기 표에는 붙인다 */
+p.tname{margin:var(--xxl) 0 var(--sm);color:var(--text-secondary);font-size:14px}
+p.tname > code:first-child{background:none;padding:0;font-size:15px;font-weight:700;color:var(--text-strong)}
+h3 + p.tname{margin-top:0}
+
+/* 코드 */
+.code{background:var(--surface-subtle);border-radius:var(--r-xl);margin:0 0 var(--lg);overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sm);padding:var(--sm) var(--sm) 0 var(--lg);font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.code pre{margin:0;padding:var(--sm) var(--lg) var(--lg);overflow-x:auto}
+.code code{font-size:13px;line-height:1.75;color:var(--text-primary);word-break:normal;overflow-wrap:normal;white-space:pre}
+.code .badge{font-family:var(--mono);vertical-align:0;line-height:1.4;padding:0 6px}
+.code .q{opacity:.65}
+.t-com{color:var(--text-secondary);font-family:var(--font);letter-spacing:0}
+.t-kw{color:var(--text-strong);font-weight:700}
+.t-str{color:var(--accent-pressed)}
+.t-num,.t-key{color:var(--text-strong);font-weight:600}
+button.soft{font:600 12.5px/1 var(--font);color:var(--text-primary);background:var(--fill);border:0;border-radius:var(--r-md);height:34px;padding:0 var(--md);cursor:pointer;transition:background .14s,transform .11s}
+button.soft:hover{background:var(--fill-hover)}
+button.soft:active{transform:scale(.97)}
+
+/* 다이어그램 */
+.diagram{margin:0 0 var(--xl);padding-top:var(--xs);background:var(--surface);border-radius:var(--r-xl)}
+.diagram-head{display:flex;justify-content:flex-end;margin-bottom:var(--sm)}
+.canvas{overflow-x:auto;text-align:center;color:var(--text-tertiary);font-size:13px}
+.canvas svg{height:auto;display:block;margin:0 auto}
+.diagram.sequence .canvas svg{min-width:880px}
+.canvas.failed{color:var(--danger-pressed);background:var(--danger-subtle);border-radius:var(--r-xl);padding:var(--lg);text-align:left;white-space:pre-wrap}
+dialog{border:0;border-radius:var(--r-dialog);padding:var(--lg);width:96vw;max-width:96vw;height:92vh;background:var(--surface);box-shadow:0 12px 40px var(--shadow-menu)}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{display:flex;flex-direction:column;gap:var(--md)}
+dialog .bar{display:flex;justify-content:flex-end;gap:var(--sm)}
+dialog .stage{flex:1;overflow:auto;outline:0}
+dialog .stage svg{display:block;margin:0 auto;max-width:none!important;height:auto}
+
+@media (max-width:1200px){
+  .layout{display:flex;flex-direction:column;gap:var(--card-gap);padding:var(--lg)}
+  main{display:contents}
+  header.hero{order:-2}
+  nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:3 200px;column-gap:var(--lg)}
+  nav.toc .toc-title{column-span:all}
+  nav.toc .toc-group{break-inside:avoid}
+}
+/* 넓은 문서: 폭과 상관없이 목차를 위에 */
+body.wide .layout{display:flex;flex-direction:column;gap:var(--card-gap)}
+body.wide main{display:contents}
+body.wide header.hero{order:-2}
+body.wide nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:4 200px;column-gap:var(--lg)}
+body.wide nav.toc .toc-title{column-span:all}
+body.wide nav.toc .toc-group{break-inside:avoid}
+@media (max-width:860px){
+  .card{padding:var(--xl) var(--lg)}
+  table{min-width:640px}
+  table.schema{min-width:720px}
+  table.schema th:nth-child(1){width:190px}
+  table.schema th:nth-child(2){width:146px}
+  table.schema th:nth-child(3){width:24%}
+}
+@media print{nav.toc,.diagram-head,.copy{display:none}.layout{display:block;padding:0}.card{padding:var(--lg) 0}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="목차"><div class="toc-title">목차</div><div class="toc-group"><a class="l2" href="#s1">1. 연결 방식</a></div><div class="toc-group"><a class="l2" href="#s2">2. 화면 흐름</a></div><div class="toc-group"><a class="l2" href="#s3">3. 프로필과 환경 변수</a></div><div class="toc-group"><a class="l2" href="#s4">4. 연결 해제</a></div><div class="toc-group"><a class="l2" href="#s5">5. CLI 설치</a></div><div class="toc-group"><a class="l2" href="#s6">6. API</a></div><div class="toc-group"><a class="l2" href="#s7">7. 보안</a></div><div class="toc-group"><a class="l2" href="#s8">8. 클래스</a></div><div class="toc-group"><a class="l2" href="#s9">9. 승인 시험 절차</a><a class="l3" href="#s9-1">9.1 시작 전</a><a class="l3" href="#s9-2">9.2 진행</a><a class="l3" href="#s9-3">9.3 중단 조건</a></div></nav>
+<main><header class="card hero" id="top"><h1>LLM 로그인 연결 설계</h1><p>대시보드에서 Claude Code와 Codex를 연결한다. CLI가 이미 로그인돼 있다고 가정하지 않는다. 조사 근거는 <code class="nw">research/api/cli_login.md</code>, API 스키마는 <code class="nw">design/openapi.yaml</code>에 있다.</p></header><section class="card" id="s1"><h2>1. 연결 방식</h2><div class="table-wrap"><table class=""><thead><tr><th>공급자</th><th>연결 방식</th></tr></thead><tbody><tr><td class="short" data-label="공급자">Codex</td><td data-label="연결 방식">대시보드가 <code>codex app-server</code>의 device code를 보여 주고 승인을 감지</td></tr><tr><td class="short" data-label="공급자">Claude Code</td><td data-label="연결 방식">대시보드에서 연결을 누르면 서버가 공식 CLI의 <code>auth login</code>을 실행하고, CLI가 기본 브라우저에 로그인 창을 연다. 로그인하면 감지</td></tr></tbody></table></div><p>구독 로그인만 지원한다. LLM API 키 입력은 사용자 결정(2026-12-01)으로 제외했다.</p><p><strong>이 연결은 과제 시연·테스트용이다. 실제 서비스에서는 LLM 공급자의 API를 써야 한다.</strong></p><p>Claude는 수정하지 않은 CLI가 브라우저 열기, 콜백, 토큰 저장을 모두 스스로 한다. 앱은 로그인 URL, 코드, 토큰을 받거나 전달하지 않는다. Anthropic 약관은 다른 제품이 claude.ai 로그인을 제공하는 것을 제한하며, 앱이 CLI 로그인을 실행하는 이 방식이 허용되는지는 문서로 판단할 수 없다. 사용자가 테스트용으로 감수하기로 정했다(2026-12-01).</p></section><section class="card" id="s2"><h2>2. 화면 흐름</h2><div class="table-wrap"><table class=""><thead><tr><th>상태</th><th>화면</th><th>다음 행동</th></tr></thead><tbody><tr><td class="short" data-label="상태"><code class="nw">not_installed</code></td><td data-label="화면">설치 명령 <code class="ko">npm --prefix "&lt;저장소 경로&gt;" run setup:codex</code> 또는 <code class="nw">setup:claude</code></td><td class="short" data-label="다음 행동">설치 후 다시 확인</td></tr><tr><td class="short" data-label="상태"><code class="nw">disconnected</code></td><td class="short" data-label="화면">연결 버튼</td><td class="short" data-label="다음 행동">연결 시작</td></tr><tr><td data-label="상태"><code class="nw">connecting</code> (Codex)</td><td data-label="화면">코드, 열기 버튼, 남은 시간</td><td data-label="다음 행동">열린 사이트에 코드 입력, 취소</td></tr><tr><td data-label="상태"><code class="nw">connecting</code> (Claude)</td><td data-label="화면">"브라우저에 로그인 창이 열렸습니다", 남은 시간</td><td data-label="다음 행동">열린 창에서 로그인, 취소</td></tr><tr><td class="short" data-label="상태"><code class="nw">connected</code></td><td data-label="화면">확인 여부("설정됨" / "동작 확인됨"), 버전</td><td class="short" data-label="다음 행동">동작 확인, 연결 해제</td></tr><tr><td class="short" data-label="상태"><code class="nw">failed</code></td><td data-label="화면">이유와 다음 행동(아래 표)</td><td class="short" data-label="다음 행동">다시 시도</td></tr></tbody></table></div><div class="table-wrap"><table class=""><thead><tr><th>실패 이유</th><th>다음 행동</th></tr></thead><tbody><tr><td data-label="실패 이유"><code class="nw">device_code_disabled</code></td><td data-label="다음 행동">ChatGPT 보안 설정에서 device code 로그인을 켠 뒤 다시 시도</td></tr><tr><td data-label="실패 이유"><code class="nw">browser_unavailable</code></td><td data-label="다음 행동">WSL에서 Windows 프로그램 실행(interop)이 켜져 있는지 확인</td></tr><tr><td class="short" data-label="실패 이유"><code class="nw">expired</code></td><td data-label="다음 행동">창이 열리지 않았다면 기본 브라우저를 확인한 뒤 다시 연결 시작</td></tr><tr><td class="short" data-label="실패 이유"><code class="nw">rejected</code></td><td data-label="다음 행동">승인 화면에서 거부됨. 계정을 확인하고 다시 시도</td></tr><tr><td data-label="실패 이유"><code class="nw">login_not_saved</code></td><td data-label="다음 행동">승인됐지만 저장이 확인되지 않음. 다시 연결</td></tr><tr><td class="short" data-label="실패 이유"><code class="nw">process_error</code></td><td data-label="다음 행동">CLI 버전과 설치 상태 확인</td></tr></tbody></table></div><ul><li>새 판정 화면은 고른 공급자가 <code class="nw">connected</code>가 아니고 LLM이 필요하면 시작을 막고 설정 화면으로 가는 링크를 보여 준다.</li><li>"동작 확인"은 사용자가 누를 때만 짧은 호출 1회를 실행한다. 구독 한도를 쓴다고 버튼 옆에 표시한다.</li></ul></section><section class="card" id="s3"><h2>3. 프로필과 환경 변수</h2><div class="table-wrap"><table class=""><thead><tr><th>모드</th><th>설정</th><th>프로필</th></tr></thead><tbody><tr><td class="short" data-label="모드">앱 전용(기본)</td><td data-label="설정"><code class="nw">LLM_PROFILE=app</code></td><td data-label="프로필">저장소 밖 앱 데이터 폴더. 기존 CLI 로그인을 읽거나 바꾸지 않음</td></tr><tr><td data-label="모드">이 PC의 로그인(개발용)</td><td data-label="설정"><code class="nw">LLM_PROFILE=system</code></td><td data-label="프로필">기존 CLI 로그인을 그대로 사용. 연결·해제를 숨기고(API는 409 <code class="nw">profile_system</code>) "이 PC의 기존 로그인 사용 중"으로 표시. 동작 확인은 가능</td></tr></tbody></table></div><p>앱 데이터 폴더는 WSL의 <code>${XDG_DATA_HOME:-~/.local/share}/shortus-judge</code>다. <code class="nw">/mnt/</code> 아래(Windows 드라이브)와 OS 임시 폴더는 쓰지 않는다. 폴더 권한은 0700이다.</p><div class="code"><div class="code-head" data-chrome><span></span><button type="button" class="soft copy">복사</button></div><pre><code>shortus-judge/
+├─ .shortus-judge-profile      앱이 만든 폴더라는 표시
+├─ claude/&lt;임의 id&gt;/           CLAUDE_CONFIG_DIR
+├─ codex/&lt;임의 id&gt;/            CODEX_HOME
+└─ current.json                공급자별 current(연결됨)와 pending(연결 중, 만료 시각) 프로필 id</code></pre></div><ul><li>데이터 폴더 하나에 서버 하나만 쓴다. 시험할 때는 <code class="nw">SHORTUS_JUDGE_DATA_DIR</code>로 다른 폴더를 지정한다.</li><li>서버는 시작할 때 이전 실행의 <code class="nw">pending</code>과, <code class="nw">current.json</code>이 가리키지 않는 프로필 폴더를 <a class="ref" href="#s4">§4</a>의 3단계 조건으로 정리한다.</li><li>자식 프로세스 환경은 지금의 허용 목록만 쓴다. 앱 전용 모드에서는 부모의 <code class="nw">CLAUDE_CONFIG_DIR</code>·<code class="nw">CODEX_HOME</code>을 넘기지 않고 위 경로로 정한다. 두 변수가 없거나 앱 데이터 폴더 밖이면 실행하지 않는다.</li><li>인증 관련 환경 변수(<code class="nw">ANTHROPIC_API_KEY</code>, <code class="nw">ANTHROPIC_AUTH_TOKEN</code>, <code class="nw">CLAUDE_CODE_OAUTH_TOKEN</code>, <code class="nw">OPENAI_API_KEY</code>, <code class="nw">CODEX_API_KEY</code>와 주소를 바꾸는 변수)는 허용 목록에 없으므로 자식 프로세스에 전달되지 않는다.</li><li>Codex 명령에는 모두 <code>-c cli_auth_credentials_store="file"</code>을 넘긴다. Claude에는 <code class="nw">DISABLE_UPDATES=1</code>을 넣는다.</li><li>인증 파일은 앱이 열거나 복사하지 않는다. 상태는 <code>codex login status</code>, <code>claude auth status</code>로만 확인한다.</li><li>상태 확인은 30초 동안 결과를 재사용하고, 연결 중일 때만 3초 간격으로 확인한다. <code>auth status</code> 실행만으로 토큰 갱신이 시작될 수 있다는 보고가 있어 횟수를 줄인다.</li></ul></section><section class="card" id="s4"><h2>4. 연결 해제</h2><p>CLI의 <code class="nw">logout</code>은 부르지 않는다. Codex는 서버에 토큰 폐기를 요청하고, Claude는 폐기 여부가 확인되지 않았다.</p><div class="table-wrap"><table class="num"><thead><tr><th>단계</th><th>동작</th></tr></thead><tbody><tr><td class="short" data-label="단계">1</td><td data-label="동작">실행 중인 판정이나 연결이 있으면 409(<code class="nw">provider_busy</code>)</td></tr><tr><td class="short" data-label="단계">2</td><td data-label="동작"><code class="nw">current.json</code>의 <code class="nw">current</code>에서 프로필 id를 지움</td></tr><tr><td class="short" data-label="단계">3</td><td data-label="동작">그 프로필 폴더를 삭제. 경로가 앱 데이터 폴더 안이고, 표시 파일이 있고, 링크가 아닐 때만</td></tr></tbody></table></div><p>다음 연결은 새 id의 빈 프로필에서 시작한다. 화면에는 "이 앱에서만 연결을 끊었습니다. 계정의 로그인 기록은 각 서비스의 계정 설정에서 끊을 수 있습니다"라고 표시한다.</p></section><section class="card" id="s5"><h2>5. CLI 설치</h2><p>CLI는 <code class="nw">tools/codex</code>와 <code class="nw">tools/claude</code>의 <code class="nw">package.json</code>에 정확한 버전으로 고정하고 lockfile을 둔다(Codex 0.171.0, Claude Code 2.1.330). <code>npm run setup:codex</code>와 <code>npm run setup:claude</code>가 해당 폴더에서 <code>npm ci</code>를 실행한다.</p><p>루트 의존성에 넣지 않는 이유는 두 가지다. 두 CLI의 설치 크기가 합쳐 약 825MB(Linux x64)라 데모만 볼 사람에게 부담이고, Claude Code를 제품에 미리 설치하면 Commercial Terms 동의 조건이 붙는다. 쓰는 사람이 하나를 골라 설치한다.</p><p>실행 파일은 <code class="nw">CLAUDE_CLI_PATH</code>·<code class="nw">CODEX_CLI_PATH</code>, <code class="nw">tools/</code>의 설치본 순서로 찾는다. Claude는 postinstall이 실행되지 않을 수 있어 플랫폼 패키지의 바이너리를 직접 찾는다. <code class="nw">LLM_PROFILE=system</code>에서는 지금처럼 PATH도 찾는다.</p></section><section class="card" id="s6"><h2>6. API</h2><div class="table-wrap"><table class=""><thead><tr><th>메서드</th><th>경로</th><th>설명</th></tr></thead><tbody><tr><td class="short" data-label="메서드">POST</td><td data-label="경로"><code>/api/settings/llm/{provider}/connect</code></td><td data-label="설명">연결 시작. 202와 연결 세션</td></tr><tr><td class="short" data-label="메서드">GET</td><td data-label="경로"><code>/api/settings/llm/{provider}/connect</code></td><td data-label="설명">진행 중이거나 마지막 연결 세션</td></tr><tr><td class="short" data-label="메서드">DELETE</td><td data-label="경로"><code>/api/settings/llm/{provider}/connect</code></td><td class="short" data-label="설명">진행 중인 연결 취소</td></tr><tr><td class="short" data-label="메서드">DELETE</td><td data-label="경로"><code>/api/settings/llm/{provider}/connection</code></td><td class="short" data-label="설명">연결 해제(<a class="ref" href="#s4">§4</a>)</td></tr><tr><td class="short" data-label="메서드">POST</td><td data-label="경로"><code>/api/settings/llm/{provider}/test</code></td><td class="short" data-label="설명">동작 확인 1회</td></tr></tbody></table></div><p><code>GET /api/health/integrations</code>의 공급자 항목에 <code class="nw">state</code>, <code class="nw">verified_at</code>, <code class="nw">profile</code>, <code class="nw">methods</code>, <code class="nw">setup_command</code>를 더한다. <code class="nw">logged_in</code>은 <code>state = connected</code>와 같다.</p><p>연결 세션 상태:</p><div class="table-wrap"><table class="prose"><thead><tr><th>상태</th><th>의미</th></tr></thead><tbody><tr><td class="short" data-label="상태"><code class="nw">starting</code></td><td class="short" data-label="의미">CLI를 시작하는 중</td></tr><tr><td class="short" data-label="상태"><code class="nw">waiting</code></td><td data-label="의미">사용자 승인을 기다림. <code class="nw">verification_url</code>·<code class="nw">user_code</code>는 Codex만 있음</td></tr><tr><td class="short" data-label="상태"><code class="nw">verifying</code></td><td data-label="의미">승인됨. 별도 프로세스로 저장 여부 확인 중</td></tr><tr><td data-label="상태"><code class="nw">connected</code> / <code class="nw">failed</code> / <code class="nw">expired</code> / <code class="nw">canceled</code></td><td data-label="의미">끝남. URL과 코드는 null로 지움</td></tr></tbody></table></div><ul><li>Codex의 완료는 <code class="nw">account/login/completed</code>의 <code class="nw">success</code>로 판단한다. 취소 때도 이 알림이 온다. 그 뒤 app-server를 끝내고 <code>codex login status</code>로 저장을 확인한다.</li><li>연결은 전체에서 1건만 한다. 다른 연결이 있으면 409(<code class="nw">connect_in_progress</code>), 이미 연결돼 있으면 409(<code class="nw">already_connected</code>)다.</li><li>제한 시간은 Codex 15분, Claude 10분이다. 취소·만료·서버 정상 종료 때 Codex app-server는 트리째 종료한다. 실패하거나 취소된 프로필 폴더는 <a class="ref" href="#s4">§4</a>의 3단계로 지운다.</li><li>Claude는 서버가 앱 전용 프로필로 <code>claude auth login --claudeai</code>를 자식 프로세스로 실행한다. stdin은 열어 두되 쓰지 않고, stdout·stderr는 읽거나 저장하지 않는다. 종료 코드가 0이면 <code>auth status</code>로 저장을 확인해 <code class="nw">connected</code>로 바꾼다. 취소·만료·서버 정상 종료 때 이 프로세스를 트리째 종료한다. 0이 아닌 코드로 끝나면 <code class="nw">failed</code>(<code class="nw">process_error</code>)다.</li><li>WSL에는 브라우저가 없으므로 로그인 프로세스의 <code class="nw">BROWSER</code>를 저장소의 <code class="nw">tools/open-windows-browser.sh</code>로 정한다. 이 스크립트는 CLI가 넘긴 주소를 <code>rundll32.exe url.dll,FileProtocolHandler</code>로 Windows 기본 브라우저에 전달하고, 주소를 출력하거나 저장하지 않는다. Windows 실행 파일을 부를 수 없으면(<code>/proc/sys/fs/binfmt_misc/WSLInterop</code> 없음, 또는 <code class="nw">rundll32.exe</code> 없음) CLI를 실행하지 않고 <code class="nw">failed</code>(<code class="nw">browser_unavailable</code>)다.</li><li>로그인 콜백은 CLI가 WSL의 127.0.0.1에서 받는다. Windows 브라우저가 WSL의 127.0.0.1 포트에 닿는지는 이 PC(NAT 모드)에서 확인했다. <code class="nw">.wslconfig</code>에서 <code class="nw">localhostForwarding</code>을 껐으면 되지 않는다.</li><li>취소 직후 로그인이 완료돼도 그 프로필은 쓰지 않고 지운다.</li></ul></section><section class="card" id="s7"><h2>7. 보안</h2><div class="table-wrap"><table class=""><thead><tr><th>위협</th><th>대응</th></tr></thead><tbody><tr><td data-label="위협">다른 사이트가 로컬 서버를 호출(CSRF)</td><td data-label="대응">GET이 아닌 요청은 <code>Content-Type: application/json</code>만 받고, <code class="nw">Origin</code>이 있으면 서버 자신 또는 개발 웹 주소와 같아야 하며, <code class="nw">Sec-Fetch-Site</code>가 있으면 <code class="nw">same-origin</code>이나 <code class="nw">none</code>이어야 한다. 아니면 403. 본문 없는 DELETE는 Content-Type 검사에서 뺀다. CORS 허용 헤더는 내지 않는다</td></tr><tr><td class="short" data-label="위협">DNS rebinding</td><td data-label="대응">지금처럼 <code class="nw">Host</code>가 <code class="nw">127.0.0.1</code>·<code class="nw">localhost</code>가 아니면 403</td></tr><tr><td data-label="위협">다른 사이트의 화면 안에 넣기</td><td data-label="대응"><code>frame-ancestors 'none'</code>과 <code>X-Frame-Options: DENY</code></td></tr><tr><td class="short" data-label="위협">LAN 접근</td><td data-label="대응"><code class="nw">127.0.0.1</code>에만 바인딩</td></tr><tr><td class="short" data-label="위협">코드·URL 노출</td><td data-label="대응">연결이 <code class="nw">waiting</code>인 동안 연결 세션 응답에만 담고 <code>Cache-Control: no-store</code>. 로그, DB, 다른 응답, 브라우저 저장소에는 두지 않는다</td></tr><tr><td class="short" data-label="위협">키·토큰 노출</td><td data-label="대응">응답·로그·DB·오류 상세에 담지 않는다. CLI의 stdout·stderr를 연결 과정에서 저장하지 않고, 오류는 정해진 코드로만 바꾼다</td></tr></tbody></table></div><p>같은 PC에서 실행되는 다른 프로그램은 로컬 서버를 호출할 수 있다. 이는 막지 않는다.</p></section><section class="card" id="s8"><h2>8. 클래스</h2><figure class="diagram" id="d1"><div class="diagram-head" data-chrome><button type="button" class="soft zoom" aria-label="8. 클래스 크게 보기">크게 보기</button></div><div class="canvas" data-chrome>다이어그램을 그리고 있어요</div><script type="text/plain" class="mmd">classDiagram
+  direction TB
+  class LlmSettingsController {
+    +connect(provider: string) ConnectSession
+    +session(provider: string) ConnectSession
+    +cancel(provider: string) void
+    +disconnect(provider: string) void
+    +test(provider: string) TestResult
+  }
+  class LlmAuthService {
+    -current: ConnectSession
+    +connect(provider: string) ConnectSession
+    +cancel(provider: string) void
+    +disconnect(provider: string) void
+    +test(provider: string) TestResult
+  }
+  class LlmProvider {
+    <<interface>>
+    +auth: ProviderAuth
+  }
+  class ProviderAuth {
+    <<interface>>
+    +methods: AuthMethod[]
+    +status() AuthStatus
+    +start(signal: AbortSignal) ConnectStep
+    +disconnect() void
+  }
+  class CliAuth {
+    <<abstract>>
+    #profile: CliProfile
+    +status() AuthStatus
+    +disconnect() void
+  }
+  class CodexAuth {
+    +start(signal: AbortSignal) ConnectStep
+  }
+  class ClaudeCodeAuth {
+    +start(signal: AbortSignal) ConnectStep
+  }
+  class CliProfile {
+    +directory() string
+    +environment(purpose: CliPurpose) object
+    +create() string
+    +remove() void
+  }
+
+  LlmSettingsController ..> LlmAuthService
+  LlmAuthService ..> LlmProvider
+  LlmProvider *-- ProviderAuth
+  ProviderAuth <|.. CliAuth
+  CliAuth <|-- CodexAuth
+  CliAuth <|-- ClaudeCodeAuth
+  CliAuth *-- CliProfile</script></figure><ul><li><code class="nw">LlmAuthService</code>는 공급자를 구별하지 않는다. 동시 1건, 제한 시간, 취소, 세션 상태만 맡는다.</li><li>공급자마다 지원하는 연결 방법을 <code class="nw">methods</code>(<code class="nw">device_code</code>, <code class="nw">browser</code>)로 알리고, 화면은 <code class="nw">methods</code>만 보고 그린다. Gemini CLI를 추가하면 <code class="nw">CliAuth</code>를 상속해 <code class="nw">start</code>를 구현한다.</li><li><code class="nw">CliLlmProvider</code>의 환경 구성은 <code>CliProfile.environment(purpose)</code>로 옮긴다. <code class="nw">purpose</code>는 <code class="nw">judge</code>, <code class="nw">test</code>, <code class="nw">status</code>, <code class="nw">login</code>이다.</li></ul></section><section class="card" id="s9"><h2>9. 승인 시험 절차 (QA-22)</h2><p>실제 로그인은 사용자가 직접 승인하고, <code class="nw">main</code>이 시작을 알릴 때만 한다. 새 로그인이 기존 로그인을 끊는지는 확인되지 않았다. 이 PC의 파티 멤버도 기존 로그인을 쓰므로, 기존 로그인이 끊기면 작업 중인 멤버가 멈출 수 있다. 공급자를 하나씩, Codex부터 시험한다.</p><div class="sub" id="s9-1"><h3>9.1 시작 전</h3><div class="table-wrap"><table class=""><thead><tr><th>하는 사람</th><th>할 일</th></tr></thead><tbody><tr><td class="short" data-label="하는 사람">QA</td><td data-label="할 일"><code class="nw">LLM_PROFILE=app</code>, 빈 앱 데이터 폴더, QA 전용 DB와 포트로 시작. 실제 로그인 없이 연결 시작 → 취소를 1회 해서 CLI 프로세스의 프로필 경로가 앱 데이터 폴더 안인지 확인</td></tr><tr><td class="short" data-label="하는 사람">QA</td><td data-label="할 일">기존 프로필 인증 파일의 존재·크기·수정 시각만 기록. 내용은 열지 않고 <code>auth status</code>도 실행하지 않음</td></tr><tr><td class="short" data-label="하는 사람">사용자</td><td data-label="할 일">기존 CLI가 평소처럼 되는지 확인. 멈춰도 되는 시간인지 확인</td></tr></tbody></table></div></div><div class="sub" id="s9-2"><h3>9.2 진행</h3><div class="table-wrap"><table class="num"><thead><tr><th>순서</th><th>사용자</th><th>QA가 확인</th></tr></thead><tbody><tr><td class="short" data-label="순서">1</td><td data-label="사용자">설정에서 Codex 연결을 누름</td><td data-label="QA가 확인">코드·URL 표시, 로그·DB에 없음</td></tr><tr><td class="short" data-label="순서">2</td><td data-label="사용자">열린 사이트에서 주소가 OpenAI인지 확인하고 코드를 입력해 승인</td><td data-label="QA가 확인"><code class="nw">verifying</code> → <code class="nw">connected</code>, 응답에서 코드가 사라짐</td></tr><tr><td class="short" data-label="순서">3</td><td data-label="사용자">동작 확인을 누르고, 개발 정책에서 판정 1건 실행</td><td data-label="QA가 확인">호출 성공, 판정 완료, 사용한 프로필이 앱 전용</td></tr><tr><td class="short" data-label="순서">4</td><td data-label="사용자">기존 CLI를 평소처럼 사용</td><td data-label="QA가 확인">기존 로그인이 유지되는지 사용자가 확인</td></tr><tr><td class="short" data-label="순서">5</td><td class="short" data-label="사용자">서버를 다시 시작</td><td class="short" data-label="QA가 확인">연결 유지</td></tr><tr><td class="short" data-label="순서">6</td><td class="short" data-label="사용자">연결 해제</td><td data-label="QA가 확인"><code class="nw">disconnected</code>, 앱 프로필 폴더 없음, 사용자가 기존 CLI를 다시 확인</td></tr><tr><td class="short" data-label="순서">7</td><td data-label="사용자">Claude로 1~6 반복(1~2는 열린 브라우저 창에서 로그인)</td><td class="short" data-label="QA가 확인">같음</td></tr></tbody></table></div><p>기존 인증 파일의 수정 시각은 다른 작업이 정상 사용해도 바뀐다. 그래서 변화만으로 영향이 있다고 판단하지 않고, 4·6단계의 사용자 확인을 기준으로 한다.</p></div><div class="sub" id="s9-3"><h3>9.3 중단 조건</h3><ul><li>CLI 프로세스의 프로필 경로가 앱 데이터 폴더 밖이다.</li><li>승인 화면이 다른 기기나 세션의 로그아웃을 요구한다.</li><li>코드·URL·키가 로그, DB, 화면 캡처에 남았다.</li><li>사용자의 기존 CLI가 로그아웃됐거나 오류를 낸다. 이때는 재시도하거나 해제하지 않고, 사용자에게 알린 뒤 사용자가 다시 로그인할지 정한다.</li></ul></div></section></main>
+</div>
+<dialog id="zoom" aria-label="다이어그램 크게 보기">
+<div class="bar"><button type="button" class="soft" data-act="out">− 축소</button><button type="button" class="soft" data-act="in">+ 확대</button><button type="button" class="soft" data-act="close">닫기</button></div>
+<div class="stage" tabindex="-1" autofocus></div>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(() => {
+  // 목차 스크롤 추적
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const targets = links.map(a => document.getElementById(a.hash.slice(1)));
+  let ticking = false;
+  const spy = () => {
+    ticking = false;
+    let i = 0;
+    targets.forEach((t, k) => { if (t.getBoundingClientRect().top <= 120) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    links.forEach((a, k) => {
+      const on = k === i;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    const nav = document.querySelector('nav.toc'), a = links[i];
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)
+      nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+
+  // 코드 복사
+  document.querySelectorAll('button.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = '복사했어요'; }
+    catch { b.textContent = '복사하지 못했어요'; }
+    setTimeout(() => b.textContent = '복사', 1600);
+  }));
+
+  // 크게 보기
+  const dlg = document.getElementById('zoom'), stage = dlg.querySelector('.stage');
+  let scale = 1, base = 0;
+  const apply = () => { const s = stage.querySelector('svg'); if (s) s.style.width = (base * scale) + 'px'; };
+  document.querySelectorAll('button.zoom').forEach(b => b.addEventListener('click', () => {
+    const svg = b.closest('.diagram').querySelector('.canvas svg');
+    if (!svg) return;
+    stage.replaceChildren();
+    // 같은 id를 유지해야 mermaid가 svg에 넣은 스타일이 적용된다
+    const copy = svg.cloneNode(true);
+    stage.appendChild(copy);
+    base = svg.viewBox.baseVal.width; scale = 1;
+    dlg.showModal(); apply();
+  }));
+  dlg.querySelector('[data-act=in]').onclick = () => { scale *= 1.2; apply(); };
+  dlg.querySelector('[data-act=out]').onclick = () => { scale /= 1.2; apply(); };
+  dlg.querySelector('[data-act=close]').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  // mermaid
+  async function draw() {
+    const figs = [...document.querySelectorAll('.diagram:not([data-diagram])')];
+    const fail = (fig, msg) => { const c = fig.querySelector('.canvas'); c.classList.add('failed'); c.textContent = msg + '\n\n' + fig.querySelector('.mmd').textContent; };
+    if (!window.mermaid) { figs.forEach(f => fail(f, '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')); return; }
+    // 글꼴이 준비된 뒤 그려야 글자 폭이 맞는다
+    await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(w + ' 14px CalmPretendard', '가A').catch(() => {})));
+    const css = getComputedStyle(document.documentElement);
+    const v = n => css.getPropertyValue(n).trim();
+    const font = 'CalmPretendard, Pretendard, Malgun Gothic, sans-serif';
+    mermaid.initialize({
+      startOnLoad: false, theme: 'base', securityLevel: 'loose', fontFamily: font,
+      flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 28, rankSpacing: 30, padding: 10 },
+      sequence: { mirrorActors: false, wrap: true, actorMargin: 24, width: 132, height: 44, messageMargin: 28, messageFontSize: 13, actorFontSize: 14, noteFontSize: 13, messageFontFamily: font, actorFontFamily: font, noteFontFamily: font },
+      er: { useMaxWidth: true },
+      themeVariables: {
+        fontFamily: font, fontSize: '14px', background: v('--surface'),
+        primaryColor: v('--fill'), primaryTextColor: v('--text-strong'), primaryBorderColor: v('--icon-muted'),
+        secondaryColor: v('--surface-subtle'), secondaryBorderColor: v('--fill-hover'), secondaryTextColor: v('--text-primary'),
+        tertiaryColor: v('--surface-subtle'), tertiaryBorderColor: v('--fill-hover'), tertiaryTextColor: v('--text-secondary'),
+        lineColor: v('--text-disabled'), textColor: v('--text-primary'),
+        mainBkg: v('--fill'), nodeBorder: v('--icon-muted'), clusterBkg: v('--surface-subtle'), clusterBorder: v('--fill-hover'), titleColor: v('--text-secondary'),
+        edgeLabelBackground: v('--surface'),
+        actorBkg: v('--fill'), actorBorder: v('--icon-muted'), actorTextColor: v('--text-strong'), actorLineColor: v('--fill-hover'),
+        signalColor: v('--text-tertiary'), signalTextColor: v('--text-primary'),
+        labelBoxBkgColor: v('--accent-subtle'), labelBoxBorderColor: v('--accent-muted'), labelTextColor: v('--accent-pressed'), loopTextColor: v('--text-secondary'),
+        activationBkgColor: v('--fill-hover'), activationBorderColor: v('--icon-muted'),
+        noteBkgColor: v('--surface-subtle'), noteBorderColor: v('--fill-hover'),
+        attributeBackgroundColorOdd: v('--surface'), attributeBackgroundColorEven: v('--surface-subtle')
+      },
+      themeCSS: '.node rect,.node polygon{rx:10px;ry:10px} .cluster rect{rx:16px;ry:16px} rect.actor{rx:10px;ry:10px} .loopLine{stroke:' + v('--accent-muted') + '} .er.entityBox{rx:10px;ry:10px}'
+    });
+    let n = 0;
+    for (const fig of figs) {
+      const id = 'mmd-' + (++n), canvas = fig.querySelector('.canvas');
+      try {
+        const { svg } = await mermaid.render(id, fig.querySelector('.mmd').textContent);
+        canvas.innerHTML = svg;
+      } catch (e) { fail(fig, '다이어그램을 그리지 못했어요: ' + e.message); }
+    }
+    document.body.dataset.diagrams = document.querySelectorAll('.canvas svg').length;
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    spy();
+  }
+  draw();
+})();
+</script>
+</body>
+</html>

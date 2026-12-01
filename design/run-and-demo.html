@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실행과 예시 데이터 설계</title>
+<style>
+@font-face{font-family:"CalmPretendard";font-weight:400;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Regular.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:500;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Medium.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Medium.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:600;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-SemiBold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-SemiBold.woff2")}
+@font-face{font-family:"CalmPretendard";font-weight:700;font-display:swap;src:url("../../CalmDesignSystem/assets/fonts/Pretendard-Bold.otf"),url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")}
+
+/* calm_ui lib/src/foundation 토큰 */
+:root{
+  --page:#F2F4F6; --surface:#FFFFFF; --surface-subtle:#F9FAFB; --fill:#F2F4F6; --fill-hover:#E5E8EB; --divider:#F2F4F6;
+  --text-strong:#191F28; --text-primary:#333D4B; --text-secondary:#6B7684; --text-tertiary:#8B95A1; --text-disabled:#B0B8C1; --icon-muted:#D1D6DB; --on-accent:#FFFFFF;
+  --accent:#3182F6; --accent-pressed:#1B64DA; --accent-subtle:#E8F3FF; --accent-muted:#B8D6FC;
+  --danger:#F04452; --danger-pressed:#D22030; --danger-subtle:#FFEEF0;
+  --scrim:rgba(0,0,0,.4); --shadow-menu:rgba(0,0,0,.25);
+  --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px; --page-x:40px; --page-y:28px; --card-gap:16px; --card-padding:28px;
+  --r-sm:6px; --r-md:10px; --r-lg:12px; --r-xl:16px; --r-card:22px; --r-dialog:24px;
+  --font:"CalmPretendard","Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --mono:"Cascadia Mono",Consolas,Menlo,"Malgun Gothic",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:var(--page-y)}
+body{margin:0;background:var(--page);color:var(--text-primary);font:500 15px/1.7 var(--font);letter-spacing:-.1px;font-variant-numeric:tabular-nums;word-break:keep-all;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:var(--xl);max-width:1600px;margin:0 auto;padding:var(--page-y) var(--page-x)}
+nav.toc{position:sticky;top:var(--page-y);align-self:start;max-height:calc(100vh - 2 * var(--page-y));overflow:auto;background:var(--surface);border-radius:var(--r-card);padding:var(--lg) var(--md)}
+nav.toc .toc-title{font-size:12px;color:var(--text-tertiary);padding:0 var(--md) var(--sm)}
+nav.toc a{display:block;text-decoration:none;border-radius:var(--r-md);padding:3px var(--md);line-height:1.45;transition:background .14s,color .14s,transform .11s}
+nav.toc a.l2{font-size:14px;font-weight:600;color:var(--text-primary);margin-top:2px}
+nav.toc a.l3{font-size:13px;font-weight:500;color:var(--text-tertiary);padding-left:26px}
+nav.toc a:hover{background:var(--surface-subtle);color:var(--text-strong)}
+nav.toc a:active{transform:scale(.97)}
+nav.toc a.active{background:var(--accent-subtle);color:var(--accent-pressed);font-weight:700}
+main{min-width:0;display:flex;flex-direction:column;gap:var(--card-gap)}
+.card{background:var(--surface);border-radius:var(--r-card);padding:var(--card-padding) 32px}
+h1{font-size:26px;line-height:1.35;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--md)}
+h2{font-size:20px;line-height:1.4;font-weight:700;color:var(--text-strong);letter-spacing:-.6px;margin:0 0 var(--lg)}
+h3{font-size:17px;line-height:1.45;font-weight:700;color:var(--text-strong);letter-spacing:-.3px;margin:0 0 var(--md)}
+h2 .badge,h3 .badge{position:relative;top:-2px}
+.sub{margin-top:var(--xxl);padding-top:var(--xl);border-top:1px solid var(--divider)}
+h2 + .sub{margin-top:0;padding-top:0;border-top:0}
+p{margin:0 0 var(--lg)}
+.card > :last-child,.sub > :last-child{margin-bottom:0}
+.hero p{color:var(--text-secondary);font-size:14px;margin-bottom:var(--sm)}
+ul,ol{margin:0 0 var(--lg);padding-left:20px}
+li{margin:var(--sm) 0}
+li::marker{color:var(--text-tertiary)}
+strong{font-weight:700;color:var(--text-strong)}
+a.ref{color:var(--accent-pressed);text-decoration:none;font-weight:600}
+a.ref:hover{text-decoration:underline}
+a.ref > code{color:var(--accent-pressed)}
+code{font-family:var(--mono);font-size:.88em;letter-spacing:0}
+:not(pre) > code{background:var(--fill);border-radius:var(--r-sm);padding:1px 4px;color:var(--text-primary);overflow-wrap:anywhere;word-break:break-word;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+:not(pre) > code.ko{font-family:var(--font);font-size:.93em;word-break:keep-all;overflow-wrap:normal}
+:not(pre) > code.nw{white-space:nowrap}
+
+/* 배지 (CalmTag). 색과 함께 글자·기호를 둔다 */
+.badge{display:inline-block;font-family:var(--font);font-size:11.5px;font-weight:600;line-height:1.5;letter-spacing:-.1px;border-radius:var(--r-sm);padding:1px 7px;white-space:nowrap;vertical-align:1px;background:var(--fill);color:var(--text-secondary)}
+.badge.fixed{background:var(--fill-hover);color:var(--text-primary)}
+.badge.fixed::before{content:"✓ "}
+.badge.proposed{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.proposed::before{content:"◇ "}
+.badge.pass{background:var(--fill-hover);color:var(--text-primary)}
+.badge.pass::before{content:"✓ "}
+.badge.revise{background:var(--danger);color:var(--on-accent)}
+.badge.revise::before{content:"✕ "}
+.badge.review{background:var(--danger-subtle);color:var(--danger-pressed)}
+.badge.review::before{content:"? "}
+.badge.issue{background:var(--fill);color:var(--text-primary)}
+.badge.doing{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.doing::before{content:"● "}
+.badge.waiting{background:var(--fill-hover);color:var(--text-secondary)}
+.badge.waiting::before{content:"○ "}
+.badge.done::before{content:"✓ "}
+.badge.prov.code{background:var(--text-secondary);color:var(--on-accent)}
+.badge.prov.model{background:var(--accent-subtle);color:var(--accent-pressed)}
+.badge.prov.unmeasured{background:var(--surface);color:var(--text-secondary);outline:1px dashed var(--text-disabled);outline-offset:-1px}
+.marks .badge + .vh + .badge{margin-left:var(--xs)}
+.vh{font-size:0}
+.marks{margin:0 2px}
+
+/* 표 */
+.table-wrap{overflow-x:auto;margin:0 0 var(--lg);background:var(--surface-subtle);border-radius:var(--r-xl);padding:var(--xs) var(--sm)}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--text-tertiary);padding:var(--md);border-bottom:1px solid var(--fill-hover);white-space:nowrap}
+td{padding:var(--md);vertical-align:top;border-bottom:1px solid var(--fill-hover)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--surface)}
+td:first-child{font-weight:600;color:var(--text-strong);min-width:104px}
+td:first-child code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+td.short{white-space:nowrap}
+table.prose td:first-child{font-weight:500;color:var(--text-primary)}
+table.issues td:first-child{min-width:0;width:1%;white-space:nowrap}
+table.issues th:first-child{width:1%}
+table.issues td:nth-child(2){font-weight:600;color:var(--text-strong);width:22%}
+table.issues td:nth-child(3){color:var(--text-secondary);width:37%}
+table.num td:first-child,table.num th:first-child{width:1%;min-width:0;white-space:nowrap}
+table.matrix{font-size:13.5px}
+table.matrix th,table.matrix td{padding:var(--md) var(--sm)}
+table.matrix td:first-child{min-width:0;white-space:nowrap}
+/* 이어지는 표들의 열 위치를 맞춘다 */
+table.schema{table-layout:fixed}
+table.schema th:nth-child(1){width:208px}
+table.schema th:nth-child(2){width:176px}
+table.schema th:nth-child(3){width:28%}
+table.codes th:first-child{width:280px}
+/* 표 이름 줄: 앞 표와는 띄우고 자기 표에는 붙인다 */
+p.tname{margin:var(--xxl) 0 var(--sm);color:var(--text-secondary);font-size:14px}
+p.tname > code:first-child{background:none;padding:0;font-size:15px;font-weight:700;color:var(--text-strong)}
+h3 + p.tname{margin-top:0}
+
+/* 코드 */
+.code{background:var(--surface-subtle);border-radius:var(--r-xl);margin:0 0 var(--lg);overflow:hidden}
+.code-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sm);padding:var(--sm) var(--sm) 0 var(--lg);font-size:12px;font-weight:600;color:var(--text-tertiary)}
+.code pre{margin:0;padding:var(--sm) var(--lg) var(--lg);overflow-x:auto}
+.code code{font-size:13px;line-height:1.75;color:var(--text-primary);word-break:normal;overflow-wrap:normal;white-space:pre}
+.code .badge{font-family:var(--mono);vertical-align:0;line-height:1.4;padding:0 6px}
+.code .q{opacity:.65}
+.t-com{color:var(--text-secondary);font-family:var(--font);letter-spacing:0}
+.t-kw{color:var(--text-strong);font-weight:700}
+.t-str{color:var(--accent-pressed)}
+.t-num,.t-key{color:var(--text-strong);font-weight:600}
+button.soft{font:600 12.5px/1 var(--font);color:var(--text-primary);background:var(--fill);border:0;border-radius:var(--r-md);height:34px;padding:0 var(--md);cursor:pointer;transition:background .14s,transform .11s}
+button.soft:hover{background:var(--fill-hover)}
+button.soft:active{transform:scale(.97)}
+
+/* 다이어그램 */
+.diagram{margin:0 0 var(--xl);padding-top:var(--xs);background:var(--surface);border-radius:var(--r-xl)}
+.diagram-head{display:flex;justify-content:flex-end;margin-bottom:var(--sm)}
+.canvas{overflow-x:auto;text-align:center;color:var(--text-tertiary);font-size:13px}
+.canvas svg{height:auto;display:block;margin:0 auto}
+.diagram.sequence .canvas svg{min-width:880px}
+.canvas.failed{color:var(--danger-pressed);background:var(--danger-subtle);border-radius:var(--r-xl);padding:var(--lg);text-align:left;white-space:pre-wrap}
+dialog{border:0;border-radius:var(--r-dialog);padding:var(--lg);width:96vw;max-width:96vw;height:92vh;background:var(--surface);box-shadow:0 12px 40px var(--shadow-menu)}
+dialog::backdrop{background:var(--scrim)}
+dialog[open]{display:flex;flex-direction:column;gap:var(--md)}
+dialog .bar{display:flex;justify-content:flex-end;gap:var(--sm)}
+dialog .stage{flex:1;overflow:auto;outline:0}
+dialog .stage svg{display:block;margin:0 auto;max-width:none!important;height:auto}
+
+@media (max-width:1200px){
+  .layout{display:flex;flex-direction:column;gap:var(--card-gap);padding:var(--lg)}
+  main{display:contents}
+  header.hero{order:-2}
+  nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:3 200px;column-gap:var(--lg)}
+  nav.toc .toc-title{column-span:all}
+  nav.toc .toc-group{break-inside:avoid}
+}
+/* 넓은 문서: 폭과 상관없이 목차를 위에 */
+body.wide .layout{display:flex;flex-direction:column;gap:var(--card-gap)}
+body.wide main{display:contents}
+body.wide header.hero{order:-2}
+body.wide nav.toc{order:-1;align-self:stretch;position:static;max-height:none;columns:4 200px;column-gap:var(--lg)}
+body.wide nav.toc .toc-title{column-span:all}
+body.wide nav.toc .toc-group{break-inside:avoid}
+@media (max-width:860px){
+  .card{padding:var(--xl) var(--lg)}
+  table{min-width:640px}
+  table.schema{min-width:720px}
+  table.schema th:nth-child(1){width:190px}
+  table.schema th:nth-child(2){width:146px}
+  table.schema th:nth-child(3){width:24%}
+}
+@media print{nav.toc,.diagram-head,.copy{display:none}.layout{display:block;padding:0}.card{padding:var(--lg) 0}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" aria-label="목차"><div class="toc-title">목차</div><div class="toc-group"><a class="l2" href="#s1">1. 실행</a></div><div class="toc-group"><a class="l2" href="#s2">2. 예시 데이터</a><a class="l3" href="#s2-1">2.1 시드 형식</a><a class="l3" href="#s2-2">2.2 저장과 표시</a></div></nav>
+<main><header class="card hero" id="top"><h1>실행과 예시 데이터 설계</h1></header><section class="card" id="s1"><h2>1. 실행</h2><p><strong>지원 환경은 Windows의 WSL2(Ubuntu)뿐이다.</strong> 판정 서버, CLI, Docker 명령은 WSL 안에서 실행하고, 대시보드는 Windows 브라우저에서 <code class="nw">http://127.0.0.1:4310</code>으로 연다. Windows에서 직접 실행하거나 macOS·일반 Linux에서 실행하는 것은 지원하지 않는다.</p><div class="table-wrap"><table class=""><thead><tr><th>준비</th><th>내용</th></tr></thead><tbody><tr><td class="short" data-label="준비">WSL2</td><td data-label="내용">Ubuntu 22.04 이상, <code class="nw">localhostForwarding</code> 기본값(켜짐), Windows 프로그램 실행(interop) 켜짐</td></tr><tr><td class="short" data-label="준비">WSL 안</td><td data-label="내용">Node.js 22.13 이상, npm, Docker(Docker Desktop의 WSL 연동 또는 WSL에 설치한 Docker)</td></tr><tr><td class="short" data-label="준비">저장소 위치</td><td data-label="내용">WSL 홈 폴더 아래. <code class="nw">/mnt/c</code> 같은 Windows 드라이브에서는 실행하지 않음</td></tr></tbody></table></div><ul><li>서버는 시작할 때 환경을 확인한다. Windows이거나 저장소가 <code class="nw">/mnt/</code> 아래면 이유와 WSL 실행 방법을 출력하고 종료한다. 그 밖의 비 WSL 환경(자동 시험용 Linux 컨테이너 등)은 "지원하지 않는 환경" 경고만 출력한다.</li></ul><p>판정 서버가 빌드된 대시보드를 같은 포트로 제공한다.</p><div class="table-wrap"><table class=""><thead><tr><th>명령</th><th>하는 일</th></tr></thead><tbody><tr><td class="short" data-label="명령"><code>npm ci</code></td><td data-label="하는 일">의존성 설치. LLM CLI는 포함하지 않음</td></tr><tr><td class="short" data-label="명령"><code>npm start</code></td><td data-label="하는 일">PostgreSQL 컨테이너 시작(준비될 때까지 대기) → 빌드 → 서버 시작. <code class="nw">http://127.0.0.1:4310</code></td></tr><tr><td class="short" data-label="명령"><code>npm run demo</code></td><td data-label="하는 일"><code>npm start</code>와 같고, 서버 시작 전에 예시 데이터를 적재</td></tr></tbody></table></div><ul><li>개발할 때는 지금처럼 <code>npm run dev:server</code>와 <code>npm run dev:web</code>을 따로 쓴다.</li><li>LLM 설치·로그인 명령은 <a class="ref" href="login-connect.html"><code class="nw">login-connect.md</code></a>에 있다.</li><li><code>npm start</code>와 <code>npm run demo</code>는 형태소 모델(Kiwi, 105MB)이 없으면 고정 버전을 내려받아 SHA-256을 확인한다(<code>npm run setup:kiwi</code>와 같음). 실패하면 원인과 명령을 출력하고 서버는 시작한다. 이때 L4가 미측정이라 다른 위반이 없으면 <span class="badge verdict review">REVIEW</span>가 되며, 상태 API와 화면에 "형태소 자원 미설치"를 보인다.</li></ul><div class="table-wrap"><table class=""><thead><tr><th>요청</th><th>응답</th></tr></thead><tbody><tr><td data-label="요청"><code class="nw">/api/openapi.yaml</code>, <code class="nw">/api/docs</code></td><td class="short" data-label="응답">API 명세와 보기 화면</td></tr><tr><td class="short" data-label="요청">그 밖의 <code class="nw">/api/*</code></td><td data-label="응답">API. 없는 경로는 JSON 404</td></tr><tr><td data-label="요청">대시보드 빌드에 있는 파일</td><td data-label="응답">파일. 이름에 해시가 있는 파일은 오래 캐시, <code class="nw">index.html</code>은 <code class="nw">no-cache</code></td></tr><tr><td data-label="요청">그 밖의 GET(<code class="nw">Accept</code>에 <code class="nw">text/html</code>)</td><td data-label="응답"><code class="nw">index.html</code>(화면 주소로 직접 들어오는 경우)</td></tr><tr><td class="short" data-label="요청">그 밖</td><td class="short" data-label="응답">404</td></tr><tr><td data-label="요청">빌드가 없을 때의 화면 요청</td><td data-label="응답">503과 <code>npm run build</code> 안내</td></tr></tbody></table></div><p>대시보드는 같은 주소의 <code class="nw">/api</code>를 부르므로 CORS 설정이 없다. <code class="nw">Host</code> 검사와 <a class="ref" href="login-connect.html"><code class="nw">login-connect.md</code></a> <a class="ref" href="login-connect.html#s7">§7</a>의 응답 헤더는 화면 응답에도 적용한다.</p></section><section class="card" id="s2"><h2>2. 예시 데이터</h2><p>쇼더스 키와 LLM이 없어도 미리 저장한 판정 결과를 화면에서 볼 수 있게 한다. 예시는 실제 판정에서 내보낸 결과만 쓰고 손으로 고치지 않는다. 시드는 14개 항목 판정 5건(<span class="badge verdict pass">PASS</span> 2, <span class="badge verdict revise">REVISE</span> 2, <span class="badge verdict review">REVIEW</span> 1, 이 중 Claude 1건)이다. <span class="badge verdict review">REVIEW</span>는 공급자 지연으로 L5·L9가 실행 실패한 결과를 그대로 담았다.</p><div class="table-wrap"><table class="prose"><thead><tr><th>명령</th><th>하는 일</th></tr></thead><tbody><tr><td data-label="명령"><code class="ko">npm run demo:export -- &lt;작업 id&gt;</code></td><td data-label="하는 일">완료된 판정 1건을 <code class="ko">demo/seed/&lt;작업 id&gt;.json</code>으로 내보냄</td></tr><tr><td data-label="명령"><code>npm run demo:load</code></td><td data-label="하는 일"><code class="nw">demo/seed/*.json</code>을 DB에 적재. 같은 id는 건너뜀. 시드가 없으면 "예시 데이터 0건"을 출력하고 정상 종료</td></tr><tr><td data-label="명령"><code>npm run demo:clear</code></td><td data-label="하는 일">예시 데이터만 DB에서 삭제</td></tr></tbody></table></div><div class="sub" id="s2-1"><h3>2.1 시드 형식</h3><div class="code"><div class="code-head" data-chrome><span></span><button type="button" class="soft copy">복사</button></div><pre><code>{
+  "format": 1,
+  "job":        evaluation_job (id, input_type, llm_provider, llm_model, created_at)
+  "source":     source_document (title, body, source_type) 또는 null
+  "script":     script_snapshot (sections, generation_params)
+  "policy":     policy_version (id, label, content)
+  "evaluation": evaluation (id, decision, reason_codes, prompt_version, judge_version, validation_scope?, created_at)
+  "checks":     check_result 목록
+  "llm_calls":  llm_call 목록 (call_type, repetition?, attempt, call_status, latency_ms, usage)
+}</code></pre></div><div class="table-wrap"><table class=""><thead><tr><th>항목</th><th>규칙</th></tr></thead><tbody><tr><td class="short" data-label="항목">내보낼 수 있는 작업</td><td data-label="규칙"><code class="nw">done</code>이고 예시가 아니며, 예시 검사(<code class="nw">example_*</code>)가 없는 판정</td></tr><tr><td class="short" data-label="항목">빼는 값</td><td data-label="규칙">쇼더스 대본·원문 ID, 쇼더스 응답 원본, LLM 프롬프트와 원본 출력</td></tr><tr><td class="short" data-label="항목">적재할 때 채우는 값</td><td data-label="규칙"><code class="nw">raw_response</code>는 <code class="nw">{sections}</code>만, <code class="nw">prompt</code>는 빈 문자열, <code class="nw">raw_output</code>·<code class="nw">parsed</code>는 null</td></tr><tr><td class="short" data-label="항목">검증</td><td data-label="규칙">형식 번호, 필수 필드, enum, 결정이 <code class="nw">decide()</code>를 다시 계산한 값과 같은지. 하나라도 틀리면 그 파일 전체를 적재하지 않고 0이 아닌 값으로 종료</td></tr><tr><td class="short" data-label="항목">선택 필드</td><td data-label="규칙"><code class="nw">?</code>가 붙은 값이 없으면 <code class="nw">validation_scope</code>는 null, <code class="nw">repetition</code>은 1</td></tr><tr><td class="short" data-label="항목">적재</td><td class="short" data-label="규칙">파일마다 한 트랜잭션</td></tr><tr><td class="short" data-label="항목">원문</td><td data-label="규칙">우리가 쓴 가상 원문만 시드에 넣는다</td></tr></tbody></table></div><p><code class="nw">decide()</code>를 다시 계산하는 검증은 결정과 항목 결과가 서로 맞는지만 확인한다. 실제로 실행한 판정인지는 내보내기 명령만 쓰는 것으로 지킨다.</p></div><div class="sub" id="s2-2"><h3>2.2 저장과 표시</h3><p class="tname"><code class="nw">evaluation_job</code>에 <code>is_demo boolean not null default false</code>를 더한다(새 마이그레이션). <code class="nw">job</code>, <code class="nw">result</code>, <code class="nw">evaluations</code> 응답에 <code class="nw">is_demo</code>를 넣고, <code>GET /api/evaluations</code>에 <code class="nw">demo=include|only|exclude</code>(기본 <code class="nw">include</code>)를 더한다.</p><div class="table-wrap"><table class=""><thead><tr><th>화면</th><th>표시</th></tr></thead><tbody><tr><td class="short" data-label="화면">판정 목록</td><td data-label="표시">행마다 "예시 데이터" 배지, 전체/예시/내 판정 필터</td></tr><tr><td class="short" data-label="화면">판정 상세</td><td data-label="표시">맨 위에 "미리 저장한 판정 결과입니다. 이 PC에서 실행한 판정이 아닙니다"와 판정 시각, 판정기 버전, LLM 모델</td></tr><tr><td class="short" data-label="화면">새 판정</td><td data-label="표시">키나 LLM이 없어서 시작할 수 없을 때, 예시가 1건 이상이면(<code>GET /api/evaluations?demo=only&amp;page_size=1</code>의 <code class="nw">total</code>) 예시 목록으로 가는 링크. 없거나 조회에 실패하면 링크를 보이지 않음</td></tr></tbody></table></div></div></section></main>
+</div>
+<dialog id="zoom" aria-label="다이어그램 크게 보기">
+<div class="bar"><button type="button" class="soft" data-act="out">− 축소</button><button type="button" class="soft" data-act="in">+ 확대</button><button type="button" class="soft" data-act="close">닫기</button></div>
+<div class="stage" tabindex="-1" autofocus></div>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(() => {
+  // 목차 스크롤 추적
+  const links = [...document.querySelectorAll('nav.toc a')];
+  const targets = links.map(a => document.getElementById(a.hash.slice(1)));
+  let ticking = false;
+  const spy = () => {
+    ticking = false;
+    let i = 0;
+    targets.forEach((t, k) => { if (t.getBoundingClientRect().top <= 120) i = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    links.forEach((a, k) => {
+      const on = k === i;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+    });
+    const nav = document.querySelector('nav.toc'), a = links[i];
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)
+      nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+  addEventListener('resize', spy);
+  spy();
+
+  // 코드 복사
+  document.querySelectorAll('button.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.closest('.code').querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = '복사했어요'; }
+    catch { b.textContent = '복사하지 못했어요'; }
+    setTimeout(() => b.textContent = '복사', 1600);
+  }));
+
+  // 크게 보기
+  const dlg = document.getElementById('zoom'), stage = dlg.querySelector('.stage');
+  let scale = 1, base = 0;
+  const apply = () => { const s = stage.querySelector('svg'); if (s) s.style.width = (base * scale) + 'px'; };
+  document.querySelectorAll('button.zoom').forEach(b => b.addEventListener('click', () => {
+    const svg = b.closest('.diagram').querySelector('.canvas svg');
+    if (!svg) return;
+    stage.replaceChildren();
+    // 같은 id를 유지해야 mermaid가 svg에 넣은 스타일이 적용된다
+    const copy = svg.cloneNode(true);
+    stage.appendChild(copy);
+    base = svg.viewBox.baseVal.width; scale = 1;
+    dlg.showModal(); apply();
+  }));
+  dlg.querySelector('[data-act=in]').onclick = () => { scale *= 1.2; apply(); };
+  dlg.querySelector('[data-act=out]').onclick = () => { scale /= 1.2; apply(); };
+  dlg.querySelector('[data-act=close]').onclick = () => dlg.close();
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+
+  // mermaid
+  async function draw() {
+    const figs = [...document.querySelectorAll('.diagram:not([data-diagram])')];
+    const fail = (fig, msg) => { const c = fig.querySelector('.canvas'); c.classList.add('failed'); c.textContent = msg + '\n\n' + fig.querySelector('.mmd').textContent; };
+    if (!window.mermaid) { figs.forEach(f => fail(f, '다이어그램 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.')); return; }
+    // 글꼴이 준비된 뒤 그려야 글자 폭이 맞는다
+    await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(w + ' 14px CalmPretendard', '가A').catch(() => {})));
+    const css = getComputedStyle(document.documentElement);
+    const v = n => css.getPropertyValue(n).trim();
+    const font = 'CalmPretendard, Pretendard, Malgun Gothic, sans-serif';
+    mermaid.initialize({
+      startOnLoad: false, theme: 'base', securityLevel: 'loose', fontFamily: font,
+      flowchart: { curve: 'basis', htmlLabels: true, nodeSpacing: 28, rankSpacing: 30, padding: 10 },
+      sequence: { mirrorActors: false, wrap: true, actorMargin: 24, width: 132, height: 44, messageMargin: 28, messageFontSize: 13, actorFontSize: 14, noteFontSize: 13, messageFontFamily: font, actorFontFamily: font, noteFontFamily: font },
+      er: { useMaxWidth: true },
+      themeVariables: {
+        fontFamily: font, fontSize: '14px', background: v('--surface'),
+        primaryColor: v('--fill'), primaryTextColor: v('--text-strong'), primaryBorderColor: v('--icon-muted'),
+        secondaryColor: v('--surface-subtle'), secondaryBorderColor: v('--fill-hover'), secondaryTextColor: v('--text-primary'),
+        tertiaryColor: v('--surface-subtle'), tertiaryBorderColor: v('--fill-hover'), tertiaryTextColor: v('--text-secondary'),
+        lineColor: v('--text-disabled'), textColor: v('--text-primary'),
+        mainBkg: v('--fill'), nodeBorder: v('--icon-muted'), clusterBkg: v('--surface-subtle'), clusterBorder: v('--fill-hover'), titleColor: v('--text-secondary'),
+        edgeLabelBackground: v('--surface'),
+        actorBkg: v('--fill'), actorBorder: v('--icon-muted'), actorTextColor: v('--text-strong'), actorLineColor: v('--fill-hover'),
+        signalColor: v('--text-tertiary'), signalTextColor: v('--text-primary'),
+        labelBoxBkgColor: v('--accent-subtle'), labelBoxBorderColor: v('--accent-muted'), labelTextColor: v('--accent-pressed'), loopTextColor: v('--text-secondary'),
+        activationBkgColor: v('--fill-hover'), activationBorderColor: v('--icon-muted'),
+        noteBkgColor: v('--surface-subtle'), noteBorderColor: v('--fill-hover'),
+        attributeBackgroundColorOdd: v('--surface'), attributeBackgroundColorEven: v('--surface-subtle')
+      },
+      themeCSS: '.node rect,.node polygon{rx:10px;ry:10px} .cluster rect{rx:16px;ry:16px} rect.actor{rx:10px;ry:10px} .loopLine{stroke:' + v('--accent-muted') + '} .er.entityBox{rx:10px;ry:10px}'
+    });
+    let n = 0;
+    for (const fig of figs) {
+      const id = 'mmd-' + (++n), canvas = fig.querySelector('.canvas');
+      try {
+        const { svg } = await mermaid.render(id, fig.querySelector('.mmd').textContent);
+        canvas.innerHTML = svg;
+      } catch (e) { fail(fig, '다이어그램을 그리지 못했어요: ' + e.message); }
+    }
+    document.body.dataset.diagrams = document.querySelectorAll('.canvas svg').length;
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    spy();
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
