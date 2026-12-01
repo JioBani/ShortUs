@@ -101,10 +101,10 @@ function parseScript(raw: string): Schema['ScriptInput'] {
   } catch {
     throw new Error('대본 JSON 형식을 확인해 주세요.');
   }
-  if (!script || !Array.isArray(script.sections) || !script.sections.length || script.sections.some(
-    (entry) => !entry || typeof entry.role !== 'string' || typeof entry.text !== 'string' || !entry.text.length,
+  if (!script || !Array.isArray(script.sections) || script.sections.some(
+    (entry) => !entry || typeof entry.role !== 'string' || typeof entry.text !== 'string',
   )) {
-    throw new Error('대본 JSON에 role과 text가 있는 sections를 하나 이상 넣어 주세요.');
+    throw new Error('대본 JSON에 sections 배열을 넣고 각 섹션의 role과 text를 문자열로 입력해 주세요.');
   }
   return script;
 }
@@ -114,6 +114,7 @@ export function HealthPanel({ health, showSettingsLink = true }: {
 }) {
   const data = health.data;
   const shortus = data?.shortus;
+  const missingResources = data?.resources?.filter((resource) => !resource.installed) ?? [];
   return <aside className="su-card health-panel" aria-labelledby="health-title">
     <div className="card-top">
       <h2 id="health-title" className="su-section-title"><Server size={17} aria-hidden="true" /> 연동 상태</h2>
@@ -140,6 +141,10 @@ export function HealthPanel({ health, showSettingsLink = true }: {
         </span>
       </div>)}
       {!data.llm.length && <p className="su-hint">등록된 LLM 공급자가 없습니다.</p>}
+      {missingResources.map((resource) => <div className="su-notice su-notice--warn resource-notice" key={resource.id}>
+        <strong>{resource.id === 'kiwi' ? '형태소 자원 미설치' : `${resource.id} 자원 미설치`}</strong>
+        {resource.setup_command && <code>{resource.setup_command}</code>}
+      </div>)}
       <p className="su-hint">확인 시각 {formatDate(data.checked_at)}</p>
     </>}
     {showSettingsLink && <a className="su-link" href="#/settings">연동 설정</a>}
@@ -154,6 +159,8 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
   const health = useRemote(api.health);
   const selectedProvider = health.data?.llm.some((item) => item.provider === provider)
     ? provider : health.data?.default_provider ?? '';
+  const lockedModel = health.data?.model_locked
+    ? health.data.llm.find((item) => item.provider === selectedProvider)?.default_model : undefined;
   const blocker = health.data ? blockingReason(health.data, mode, selectedProvider) : null;
   const integrationBlocked = Boolean(blocker?.settings);
   const demos = useRemote(useCallback((signal) => integrationBlocked
@@ -277,6 +284,7 @@ export function NewJob({ initialScriptId }: { initialScriptId: string }) {
               </option>)}
             </select>
           </label>
+          {lockedModel && <p className="su-hint">정책 고정 모델 <strong>{lockedModel}</strong></p>}
           {health.data && !health.data.llm_required && <p className="su-hint">현재 정책에서 LLM을 호출하는 검사가 없어요.</p>}
         </section>
         {error && <ErrorNotice>{error}</ErrorNotice>}

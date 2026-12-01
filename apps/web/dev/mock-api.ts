@@ -39,7 +39,7 @@ export function mockApi(contractPath: URL): Plugin {
 
     return {
       ...sample, source, script, job_id: jobId, evaluation_id: jobId,
-      decision: 'REVIEW', reason_codes: ['no_gate_passed'], checks: [], gate_check_ids: [], llm_calls: [],
+      decision: 'REVIEW', reason_codes: ['no_gate_passed'], checks: [], gate_check_ids: [], llm_calls: [], validation_scope: null,
       llm: { provider: job.input.llm_provider ?? sample.llm.provider, model: sample.llm.model },
       created_at: new Date(job.created).toISOString(),
     };

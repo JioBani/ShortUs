@@ -199,11 +199,25 @@ export interface components {
         InputType: "source_text" | "shortus_script_id" | "script_json";
         /** @enum {string} */
         JobStatusValue: "queued" | "collecting" | "judging" | "done" | "failed";
-        /** @enum {string} */
+        /**
+         * @description model_not_validated는 검증한 공급자·모델·effort와 다름, source_title_missing은 제목 없는 원문. 해당하면 항목의 검증 수치를 적용할 수 없다
+         * @enum {string}
+         */
+        ValidationScopeCode: "model_not_validated" | "source_title_missing";
+        /**
+         * @description PASS는 위반 없음, REVISE는 자동 판정 항목의 위반 확인, REVIEW는 확정하지 못해 사람 확인이 필요
+         * @enum {string}
+         */
         Decision: "PASS" | "REVISE" | "REVIEW";
-        /** @enum {string} */
-        CheckUsage: "gate" | "diagnostic";
-        /** @enum {string} */
+        /**
+         * @description gate는 자동 판정(decision에 반영), diagnostic은 참고 지적, measurement는 값 표시. measurement의 pass는 값을 계산했다는 뜻이다
+         * @enum {string}
+         */
+        CheckUsage: "gate" | "diagnostic" | "measurement";
+        /**
+         * @description pass 통과, violation 위반 확인, unresolved 확정 못 함, not_applicable 검사 대상 없음, not_measured 필요한 입력·자원 없음, execution_failed 실행 실패
+         * @enum {string}
+         */
         CheckStatus: "pass" | "violation" | "unresolved" | "not_applicable" | "not_measured" | "execution_failed";
         /** @enum {string} */
         Provenance: "code" | "model" | "unmeasured";
@@ -228,10 +242,12 @@ export interface components {
         ScriptSectionInput: {
             /** @description hook / point / quote / stat / cta. 그 밖의 값은 경고로 표시 */
             role: string;
+            /** @description 빈 문자열은 구조 항목의 위반이 됨 */
             text: string;
         };
         /** @description 쇼더스 대본 JSON. sections 외 필드는 원본으로 그대로 보관 */
         ScriptInput: {
+            /** @description 빈 배열은 구조 항목의 위반이 됨 */
             sections: components["schemas"]["ScriptSectionInput"][];
         } & {
             [key: string]: unknown;
@@ -239,7 +255,7 @@ export interface components {
         JobCreateBase: {
             /** @description 비우면 정책의 llm.provider */
             llm_provider?: components["schemas"]["LlmProvider"] | null;
-            /** @description 비우면 정책의 llm.model(정책과 같은 공급자일 때) 또는 공급자 기본값 */
+            /** @description 비우면 서버가 정한 모델. GET /health/integrations의 model_locked가 true면 default_model과 다른 값은 422 invalid_input(field llm_model) */
             llm_model?: string | null;
             source_type?: components["schemas"]["SourceType"];
         };
@@ -333,10 +349,10 @@ export interface components {
             status: components["schemas"]["CheckStatus"];
             provenance: components["schemas"]["Provenance"];
             reason_code: string | null;
-            /** @description 화면에 보일 요약 */
+            /** @description 사람이 읽는 요약. 측정값과 반복 판정의 일치 수를 포함 */
             summary: string | null;
             evidence: components["schemas"]["Evidence"][];
-            /** @description 항목별 값. 화면에는 쓰지 않음 */
+            /** @description 항목별 원본 값. 형태가 항목마다 다르고 바뀔 수 있음 */
             value: unknown;
         };
         SourceView: {
@@ -387,12 +403,17 @@ export interface components {
             };
             /** @description 판정 1건의 LLM 호출별 소요 시간과 사용량(재시도 포함) */
             llm_calls: components["schemas"]["LlmCallSummary"][];
+            /** @description 검증한 조건과 다른 점. null이면 기록하지 않음(이 필드 전의 판정, 검증 조건이 없는 정책). 빈 배열은 아래 코드에 해당하지 않는다는 뜻이며 정확도를 보증하지 않음 */
+            validation_scope: components["schemas"]["ValidationScopeCode"][] | null;
             /** Format: date-time */
             created_at: string;
         };
         LlmCallSummary: {
             /** @description LLM 호출 id */
             call_type: string;
+            /** @description 다수결 회차 */
+            repetition: number;
+            /** @description 같은 회차 안의 재시도 */
             attempt: number;
             /** @enum {string} */
             call_status: "ok" | "timeout" | "parse_error" | "schema_error" | "process_error";
@@ -456,6 +477,16 @@ export interface components {
         };
         IntegrationHealth: {
             default_provider: components["schemas"]["LlmProvider"];
+            /** @description true면 공급자별 모델이 정책으로 고정되어 요청으로 바꿀 수 없음 */
+            model_locked: boolean;
+            /** @description 검사에 필요한 내려받는 자원 */
+            resources: {
+                id: string;
+                /** @description false면 이 자원을 쓰는 항목은 not_measured(resource_missing) */
+                installed: boolean;
+                /** @description 미설치일 때 실행할 명령 한 줄 */
+                setup_command: string | null;
+            }[];
             /** @description 켜진 LLM 검사가 1개 이상인지. true일 때만 고른 공급자의 로그인이 작업 시작 조건 */
             llm_required: boolean;
             shortus: {
@@ -734,6 +765,7 @@ export interface operations {
                      *       "llm_calls": [
                      *         {
                      *           "call_type": "example_call",
+                     *           "repetition": 1,
                      *           "attempt": 1,
                      *           "call_status": "ok",
                      *           "latency_ms": 7820,
@@ -745,6 +777,7 @@ export interface operations {
                      *           }
                      *         }
                      *       ],
+                     *       "validation_scope": [],
                      *       "is_demo": false,
                      *       "created_at": "2026-11-29T12:00:41Z"
                      *     }
@@ -876,7 +909,15 @@ export interface operations {
                      *           "setup_command": null
                      *         }
                      *       ],
+                     *       "resources": [
+                     *         {
+                     *           "id": "kiwi",
+                     *           "installed": true,
+                     *           "setup_command": null
+                     *         }
+                     *       ],
                      *       "default_provider": "codex",
+                     *       "model_locked": true,
                      *       "llm_required": true,
                      *       "checked_at": "2026-11-29T11:59:30Z"
                      *     }
