@@ -3,7 +3,20 @@ info:
   title: 쇼츠 대본 품질 판정 서버 API
   version: 0.1.0
   description: |
-    판정 작업을 만들고(POST /jobs), 상태를 폴링하고(GET /jobs/{jobId}), 완료되면 결과를 조회한다(GET /jobs/{jobId}/result).
+    이 서비스는 API로 쓴다. 호출 서버가 판정을 요청하고 결과 JSON만으로 결정·이유·근거를 읽는다. 대시보드는 같은 API를 쓰는 확인용 화면이다.
+
+    1. POST /jobs — 판정 작업을 만들고 job_id를 받는다(202).
+    2. GET /jobs/{jobId} — status가 done 또는 failed가 될 때까지 3초 간격으로 조회한다.
+    3. GET /jobs/{jobId}/result — 결정과 항목별 결과를 받는다.
+
+    결과 읽는 법
+    - decision: PASS(제작 진행), REVISE(수정 요청), REVIEW(사람 확인 필요). 이유는 reason_codes, 결정을 만든 항목은 gate_check_ids에 있다.
+    - checks[].usage: gate만 decision에 영향을 준다. diagnostic은 참고 지적, measurement는 값 표시다.
+    - checks[].summary는 사람이 읽는 설명, reason_code는 분기용 코드, evidence는 대본 섹션 번호(1부터)와 인용이다. value는 항목마다 형태가 다르고 바뀔 수 있으므로 분기에 쓰지 않는다.
+    - validation_scope: 검증한 조건과 다른 점의 코드. null이면 기록하지 않은 판정이다.
+
+    작업은 한 번에 하나씩 실행하고 나머지는 queued로 기다린다. 서버가 재시작되면 끝나지 않은 작업은 failed(interrupted)가 된다.
+    인증이 없으므로 127.0.0.1에서만 받는다. GET이 아닌 요청은 Content-Type: application/json이어야 한다.
     스키마 이름과 enum 값은 architecture.md §7 데이터 모델과 같다.
 servers:
   - url: http://127.0.0.1:4310/api
@@ -139,7 +152,8 @@ paths:
                 versions: { policy_version_id: 0d4e7a1b9c2f5e8a3b6c9d2e5f8a1b4c7d0e3f6a9b2c5d8e1f4a7b0c3d6e9f2a, policy_label: v0.1, prompt_version: 1a2b3c4d5e6f, judge_version: 0.1.0+3e5f7a9 }
                 llm: { provider: codex, model: gpt-6.2-sol }
                 llm_calls:
-                  - { call_type: example_call, attempt: 1, call_status: ok, latency_ms: 7820, usage: { input_tokens: 2140, output_tokens: 610, cost_usd: null, model: null } }
+                  - { call_type: example_call, repetition: 1, attempt: 1, call_status: ok, latency_ms: 7820, usage: { input_tokens: 2140, output_tokens: 610, cost_usd: null, model: null } }
+                validation_scope: []
                 is_demo: false
                 created_at: '2026-11-29T12:00:41Z'
         '404':
@@ -202,7 +216,10 @@ paths:
                 llm:
                   - { provider: claude-code, default_model: sonnet, installed: true, logged_in: true, version: 2.1.330, error_code: null, state: connected, verified_at: null, profile: app, methods: [browser], setup_command: null }
                   - { provider: codex, default_model: gpt-6.2-sol, installed: true, logged_in: false, version: 0.171.0, error_code: llm_unavailable, state: disconnected, verified_at: null, profile: app, methods: [device_code], setup_command: null }
+                resources:
+                  - { id: kiwi, installed: true, setup_command: null }
                 default_provider: codex
+                model_locked: true
                 llm_required: true
                 checked_at: '2026-11-29T11:59:30Z'
 
@@ -346,14 +363,21 @@ components:
     JobStatusValue:
       type: string
       enum: [queued, collecting, judging, done, failed]
+    ValidationScopeCode:
+      type: string
+      description: model_not_validated는 검증한 공급자·모델·effort와 다름, source_title_missing은 제목 없는 원문. 해당하면 항목의 검증 수치를 적용할 수 없다
+      enum: [model_not_validated, source_title_missing]
     Decision:
       type: string
+      description: PASS는 위반 없음, REVISE는 자동 판정 항목의 위반 확인, REVIEW는 확정하지 못해 사람 확인이 필요
       enum: [PASS, REVISE, REVIEW]
     CheckUsage:
       type: string
-      enum: [gate, diagnostic]
+      description: gate는 자동 판정(decision에 반영), diagnostic은 참고 지적, measurement는 값 표시. measurement의 pass는 값을 계산했다는 뜻이다
+      enum: [gate, diagnostic, measurement]
     CheckStatus:
       type: string
+      description: pass 통과, violation 위반 확인, unresolved 확정 못 함, not_applicable 검사 대상 없음, not_measured 필요한 입력·자원 없음, execution_failed 실행 실패
       enum: [pass, violation, unresolved, not_applicable, not_measured, execution_failed]
     Provenance:
       type: string
@@ -387,7 +411,7 @@ components:
       required: [role, text]
       properties:
         role: { type: string, description: 'hook / point / quote / stat / cta. 그 밖의 값은 경고로 표시' }
-        text: { type: string, minLength: 1 }
+        text: { type: string, description: 빈 문자열은 구조 항목의 위반이 됨 }
     ScriptInput:
       type: object
       required: [sections]
@@ -396,7 +420,7 @@ components:
       properties:
         sections:
           type: array
-          minItems: 1
+          description: 빈 배열은 구조 항목의 위반이 됨
           items: { $ref: '#/components/schemas/ScriptSectionInput' }
     JobCreateBase:
       type: object
@@ -406,7 +430,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/LlmProvider'
             - type: 'null'
-        llm_model: { type: [string, 'null'], description: '비우면 정책의 llm.model(정책과 같은 공급자일 때) 또는 공급자 기본값' }
+        llm_model: { type: [string, 'null'], description: '비우면 서버가 정한 모델. GET /health/integrations의 model_locked가 true면 default_model과 다른 값은 422 invalid_input(field llm_model)' }
         source_type: { $ref: '#/components/schemas/SourceType' }
     SourceTextJob:
       allOf:
@@ -505,9 +529,9 @@ components:
         status: { $ref: '#/components/schemas/CheckStatus' }
         provenance: { $ref: '#/components/schemas/Provenance' }
         reason_code: { type: [string, 'null'] }
-        summary: { type: [string, 'null'], description: 화면에 보일 요약 }
+        summary: { type: [string, 'null'], description: '사람이 읽는 요약. 측정값과 반복 판정의 일치 수를 포함' }
         evidence: { type: array, items: { $ref: '#/components/schemas/Evidence' } }
-        value: { description: 항목별 값. 화면에는 쓰지 않음 }
+        value: { description: '항목별 원본 값. 형태가 항목마다 다르고 바뀔 수 있음' }
     SourceView:
       type: object
       required: [document_id, title, body, source_type]
@@ -540,7 +564,7 @@ components:
         judge_version: { type: string }
     EvaluationDetail:
       type: object
-      required: [evaluation_id, job_id, decision, reason_codes, gate_check_ids, checks, source, script, versions, llm, llm_calls, is_demo, created_at]
+      required: [evaluation_id, job_id, decision, reason_codes, gate_check_ids, checks, source, script, versions, llm, llm_calls, validation_scope, is_demo, created_at]
       properties:
         is_demo: { type: boolean, description: 미리 저장한 예시 데이터인지 }
         evaluation_id: { type: string, format: uuid }
@@ -562,13 +586,19 @@ components:
             provider: { $ref: '#/components/schemas/LlmProvider' }
             model: { type: string }
         llm_calls: { type: array, items: { $ref: '#/components/schemas/LlmCallSummary' }, description: 판정 1건의 LLM 호출별 소요 시간과 사용량(재시도 포함) }
+        validation_scope:
+          description: 검증한 조건과 다른 점. null이면 기록하지 않음(이 필드 전의 판정, 검증 조건이 없는 정책). 빈 배열은 아래 코드에 해당하지 않는다는 뜻이며 정확도를 보증하지 않음
+          oneOf:
+            - { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/ValidationScopeCode' } }
+            - { type: 'null' }
         created_at: { type: string, format: date-time }
     LlmCallSummary:
       type: object
-      required: [call_type, attempt, call_status, latency_ms, usage]
+      required: [call_type, repetition, attempt, call_status, latency_ms, usage]
       properties:
         call_type: { type: string, description: LLM 호출 id }
-        attempt: { type: integer, minimum: 1 }
+        repetition: { type: integer, minimum: 1, description: 다수결 회차 }
+        attempt: { type: integer, minimum: 1, description: 같은 회차 안의 재시도 }
         call_status: { type: string, enum: [ok, timeout, parse_error, schema_error, process_error] }
         latency_ms: { type: integer }
         usage:
@@ -628,9 +658,20 @@ components:
         error_code: { type: [string, 'null'], enum: [llm_auth_failed, timeout, process_error, null] }
     IntegrationHealth:
       type: object
-      required: [shortus, llm, default_provider, llm_required, checked_at]
+      required: [shortus, llm, resources, default_provider, model_locked, llm_required, checked_at]
       properties:
         default_provider: { $ref: '#/components/schemas/LlmProvider' }
+        model_locked: { type: boolean, description: true면 공급자별 모델이 정책으로 고정되어 요청으로 바꿀 수 없음 }
+        resources:
+          type: array
+          description: 검사에 필요한 내려받는 자원
+          items:
+            type: object
+            required: [id, installed, setup_command]
+            properties:
+              id: { type: string }
+              installed: { type: boolean, description: false면 이 자원을 쓰는 항목은 not_measured(resource_missing) }
+              setup_command: { type: [string, 'null'], description: 미설치일 때 실행할 명령 한 줄 }
         llm_required: { type: boolean, description: '켜진 LLM 검사가 1개 이상인지. true일 때만 고른 공급자의 로그인이 작업 시작 조건' }
         shortus:
           type: object
