@@ -202,12 +202,16 @@ Start-Process -WindowStyle Hidden wsl.exe -ArgumentList '-d', $Distro, '--', 'ba
 준비될 때까지 기다립니다. 첫 실행은 모델 다운로드(약 105MB)와 빌드 때문에 시간이 걸립니다.
 
 ```bash
+READY=
 for _ in $(seq 1 200); do
-  curl -fsS -o /dev/null "$URL/api/health/integrations" 2>/dev/null && break
-  kill -0 "$(cat "$PIDFILE")" 2>/dev/null || { echo "서버가 종료됨"; tail -n 40 "$LOG"; break; }
+  curl -fsS -o /dev/null "$URL/api/health/integrations" 2>/dev/null && { READY=1; break; }
+  kill -0 "$(cat "$PIDFILE")" 2>/dev/null || break
   sleep 3
 done
+[ -n "$READY" ] && echo "서버 준비 완료" || { echo "서버가 준비되지 않음"; tail -n 40 "$LOG"; false; }
 ```
+
+실패하면 6장으로 가지 않고, 로그에서 확인한 원인에 따라 8장을 봅니다.
 
 ## 6. 예시 적재와 확인
 
@@ -259,6 +263,7 @@ kill "$(cat "$PIDFILE")"
 | "Windows 네이티브 환경에서는 실행할 수 없습니다" | WSL에서 실행 (2-가) |
 | "Windows 드라이브(/mnt)에서 실행할 수 없습니다" | WSL 안의 폴더로 복제 (2-나) |
 | `Cannot connect to the Docker daemon` | 3장의 Docker |
+| `all predefined address pools have been fully subnetted` | Docker가 새 네트워크를 만들 주소 범위가 없음. 기존 네트워크를 삭제하지 말고 사용자에게 알림 |
 | 포트 사용 중 | 사용 중인 프로그램을 종료하지 말고 `run.env`의 포트를 바꿔 다시 실행 |
 | "판정 서버를 시작할 수 없습니다" | `$LOG`와 `docker compose ps` 확인. 포트와 PostgreSQL 상태 확인 |
 | `Application profiles are already in use` | 다른 서버가 같은 데이터 폴더를 사용 중. `run.env`의 `SHORTUS_JUDGE_DATA_DIR`을 다른 폴더로 변경 |
