@@ -96,7 +96,9 @@ paths:
       tags: [jobs]
       operationId: getJob
       summary: 작업 상태 조회
-      description: 대시보드가 2초 간격으로 폴링한다. `done`이면 결과를 조회한다.
+      description: |
+        `done`이면 결과를 조회한다. 호출 서버는 3초, 진행률을 보이는 화면은 판정 중 1초 간격을 권한다.
+        `progress`는 판정 중에만 있고 서버 메모리에만 있다. 항목별 통과·위반은 담지 않는다.
       parameters:
         - $ref: '#/components/parameters/JobId'
       responses:
@@ -108,9 +110,9 @@ paths:
                 $ref: '#/components/schemas/JobStatus'
               examples:
                 running:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: judging, failure_code: null, failure_detail: null, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, progress: { total_repetitions: 15, succeeded_repetitions: 4, failed_repetitions: 0, elapsed_ms: 9120, checks: [ { check_id: L2, check_name: '수치·대상·검산', status: done, total_repetitions: 3, succeeded_repetitions: 3, failed_repetitions: 0 }, { check_id: L4, check_name: 명시적 약속 이행, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L5, check_name: 훅의 기대 회수, status: running, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 }, { check_id: L8, check_name: 대본 내부 일관성, status: running, total_repetitions: 3, succeeded_repetitions: 1, failed_repetitions: 0 }, { check_id: L9, check_name: 지시 대상, status: pending, total_repetitions: 3, succeeded_repetitions: 0, failed_repetitions: 0 } ], running: [ { check_id: L8, repetition: 2, attempt: 2, elapsed_ms: 840 }, { check_id: L8, repetition: 3, attempt: 1, elapsed_ms: 3100 }, { check_id: L5, repetition: 1, attempt: 1, elapsed_ms: 3080 }, { check_id: L5, repetition: 2, attempt: 1, elapsed_ms: 2700 } ] }, created_at: '2026-11-29T12:00:00Z' }
                 failed:
-                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, created_at: '2026-11-29T12:00:00Z' }
+                  value: { job_id: 3f1c2b9e-8d41-4c7a-9f0e-2a6b5c1d7e80, input_type: source_text, status: failed, failure_code: shortus_timeout, failure_detail: { stage: collecting, message: 3분 안에 대본 생성이 끝나지 않았습니다., http_status: null, upstream: { status: queued, poll_after_seconds: 5 } }, shortus_script_id: 7a142222-2e2c-430c-88ac-f0afa98b6f1d, evaluation_id: null, is_demo: false, progress: null, created_at: '2026-11-29T12:00:00Z' }
         '404':
           $ref: '#/components/responses/JobNotFound'
 
@@ -485,10 +487,47 @@ components:
       properties:
         job_id: { type: string, format: uuid }
         status: { $ref: '#/components/schemas/JobStatusValue' }
+    JobProgress:
+      type: object
+      description: LLM 검사의 회차 진행. 회차는 다수결의 한 표다. 재시도는 같은 회차이므로 예정 수를 늘리지 않는다. 코드 검사는 담지 않는다. 남은 시간은 제공하지 않는다
+      required: [total_repetitions, succeeded_repetitions, failed_repetitions, elapsed_ms, checks, running]
+      properties:
+        total_repetitions: { type: integer, minimum: 0, description: 예정 회차. 원문 없음·빈 대본처럼 실행하지 않는 검사는 제외하고 자원이 없어 건너뛰면 줄어든다. LLM 검사가 없으면 0 }
+        succeeded_repetitions: { type: integer, minimum: 0, description: 호출과 해석이 끝난 회차. 통과라는 뜻이 아님 }
+        failed_repetitions: { type: integer, minimum: 0, description: 재시도 후에도 실행에 실패한 회차 }
+        elapsed_ms: { type: integer, minimum: 0, description: 예정 회차를 정한 뒤 지난 시간 }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [check_id, check_name, status, total_repetitions, succeeded_repetitions, failed_repetitions]
+            properties:
+              check_id: { type: string }
+              check_name: { type: string }
+              status: { type: string, enum: [pending, running, done], description: pending은 시작한 회차 없음, running은 일부 시작, done은 모든 회차가 끝남(실패 포함) }
+              total_repetitions: { type: integer, minimum: 1 }
+              succeeded_repetitions: { type: integer, minimum: 0 }
+              failed_repetitions: { type: integer, minimum: 0 }
+        running:
+          type: array
+          description: 지금 실행 중인 호출. 동시 실행 자리를 기다리는 호출은 없음
+          items:
+            type: object
+            required: [check_id, repetition, attempt, elapsed_ms]
+            properties:
+              check_id: { type: string }
+              repetition: { type: integer, minimum: 1 }
+              attempt: { type: integer, minimum: 1, description: 2이면 재시도 }
+              elapsed_ms: { type: integer, minimum: 0, description: 이 시도가 시작된 뒤 지난 시간 }
     JobStatus:
       type: object
-      required: [job_id, input_type, status, failure_code, failure_detail, shortus_script_id, evaluation_id, is_demo, created_at]
+      required: [job_id, input_type, status, failure_code, failure_detail, shortus_script_id, evaluation_id, is_demo, progress, created_at]
       properties:
+        progress:
+          description: 판정 진행. status가 judging이고 예정 회차를 정한 뒤에만 있고 그 밖에는 null
+          oneOf:
+            - { $ref: '#/components/schemas/JobProgress' }
+            - { type: 'null' }
         is_demo: { type: boolean, description: 미리 저장한 예시 데이터인지 }
         job_id: { type: string, format: uuid }
         input_type: { $ref: '#/components/schemas/InputType' }
