@@ -19,7 +19,6 @@
     "demo:clear": "npm run check:host && npm run demo:clear -w @shortus/server",
     "setup:codex": "npm run check:host && npm --prefix tools/codex ci",
     "setup:claude": "npm run check:host && npm --prefix tools/claude ci",
-    "login:claude": "node apps/server/dist/llm/auth/claude-login.js",
     "dev:server": "npm run check:host && npm run dev -w @shortus/server",
     "dev:web": "npm run dev -w @shortus/web",
     "build": "npm run build --workspaces --if-present",
