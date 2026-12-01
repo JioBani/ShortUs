@@ -306,7 +306,7 @@ export interface components {
         };
         /** @description LLM 검사의 회차 진행. 회차는 다수결의 한 표다. 재시도는 같은 회차이므로 예정 수를 늘리지 않는다. 코드 검사는 담지 않는다. 남은 시간은 제공하지 않는다 */
         JobProgress: {
-            /** @description 예정 회차. 원문 없음·빈 대본처럼 실행하지 않는 검사는 제외하고 자원이 없어 건너뛰면 줄어든다. LLM 검사가 없으면 0 */
+            /** @description 예정 회차. 원문 없음·빈 대본·자원 없음으로 실행하지 않는 검사는 제외하고 판정 중에 바뀌지 않는다. 실행할 LLM 검사가 없으면 0 */
             total_repetitions: number;
             /** @description 호출과 해석이 끝난 회차. 통과라는 뜻이 아님 */
             succeeded_repetitions: number;
