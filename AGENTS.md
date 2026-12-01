@@ -22,7 +22,7 @@
 ### 지켜야 할 것
 
 - 저장소는 **WSL 안의 폴더(홈 권장)** 에 둡니다. `/mnt` 아래에서는 실행되지 않습니다.
-- LLM 로그인과 쇼더스 API 키는 **사용자가 설정 화면에서 직접** 입력합니다. 대화로 요청하지 않고, 인증 파일과 `.env`의 내용을 읽거나 출력하지 않습니다.
+- LLM 로그인과 쇼더스 API 키는 **사용자가 설정 화면에서 직접** 입력합니다. 대화로 요청하지 않습니다. 인증 파일을 열지 않고 `.env`에서는 4장에 지정한 실행 설정만 확인합니다.
 - 예시 결과를 보는 데에는 로그인과 키가 필요하지 않습니다. 판정 요청은 LLM 사용량과 쇼더스 생성 횟수를 사용하므로 실행하지 않습니다.
 - 다른 폴더에서 만든 컨테이너, 볼륨, 프로세스, 앱 데이터 폴더를 재생성·중지·삭제하지 않습니다. `docker compose down`, `docker volume rm`, `--force-recreate`를 사용하지 않습니다. 이름이나 포트가 겹치면 4장에 따라 다른 값을 사용합니다.
 - 실패하면 로그에서 확인한 원인을 알립니다. 확인하지 않은 성공을 보고하지 않습니다.
@@ -104,7 +104,7 @@ Docker:
 | `SERVER_PORT` | 4310 | API와 대시보드 포트 |
 | `DB_PORT` | 55432 | PostgreSQL 포트 |
 | `COMPOSE_PROJECT_NAME` | `shortus-judge` | 컨테이너와 볼륨 이름의 앞부분 |
-| `SHORTUS_JUDGE_DATA_DIR` | `~/.local/share/shortus-judge` | LLM 로그인 프로필. 서버 하나가 폴더 하나를 사용 |
+| `SHORTUS_JUDGE_DATA_DIR` | `~/.local/share/shortus-judge` | LLM 로그인 프로필. 저장소와 `/mnt` 밖의 절대 경로를 지정하고 서버마다 폴더를 분리 |
 
 저장소 폴더에서 아래 스크립트를 실행합니다. 처음에는 기본값을 쓰되, 다른 설치와 겹치는 값만 바꿔 저장합니다. 다시 실행하면 저장한 값을 그대로 사용합니다.
 
@@ -118,7 +118,7 @@ mkdir -p "$STATE"
 if [ -f "$STATE/run.env" ]; then
   set -a; . "$STATE/run.env"; set +a
 else
-  # .env에서 아래 네 변수만 읽는다(키는 읽지 않음)
+  # .env에서 아래 네 변수만 꺼낸다. 다른 값은 출력하지 않는다.
   for NAME in SERVER_PORT DB_PORT COMPOSE_PROJECT_NAME SHORTUS_JUDGE_DATA_DIR; do
     if [ -z "${!NAME:-}" ] && [ -f .env ]; then
       VALUE=$(NAME="$NAME" node -e 'const n=process.env.NAME;delete process.env[n];process.loadEnvFile(".env");process.stdout.write(process.env[n]??"")')
@@ -148,7 +148,17 @@ fi
 URL="http://127.0.0.1:$SERVER_PORT"
 LOG="$STATE/server.log"
 PIDFILE="$STATE/server.pid"
-running() { [ -s "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null && curl -fsS -o /dev/null "$URL/api/evaluations?page_size=1"; }
+server_pid() {
+  local PID
+  [ -s "$PIDFILE" ] || return 1
+  PID=$(cat "$PIDFILE")
+  [[ "$PID" =~ ^[1-9][0-9]*$ ]] || return 1
+  [ "$(readlink -e "/proc/$PID/cwd")" = "$REPO" ] || return 1
+  [ "$(ps -p "$PID" -o pgid= 2>/dev/null | tr -d ' ')" = "$PID" ] || return 1
+  [ "$(ps -p "$PID" -o args= 2>/dev/null)" = 'npm start' ] || return 1
+  printf '%s\n' "$PID"
+}
+running() { server_pid >/dev/null && curl -fsS -o /dev/null "$URL/api/evaluations?page_size=1"; }
 EOF
 . ~/.local/state/shorts-judge/settings.sh
 echo "주소 $URL / DB 포트 $DB_PORT / Compose $COMPOSE_PROJECT_NAME / 로그 $LOG"
@@ -156,13 +166,15 @@ echo "주소 $URL / DB 포트 $DB_PORT / Compose $COMPOSE_PROJECT_NAME / 로그 
 
 이후 명령은 이 설정을 불러온 셸에서 실행합니다. 새 셸에서는 저장소 폴더에서 nvm과 `. ~/.local/state/shorts-judge/settings.sh`를 다시 실행합니다.
 
+Compose 프로젝트 이름을 미리 지정했다면, `docker ps -a --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME" --format '{{.Label "com.docker.compose.project.working_dir"}}'`로 소유 폴더를 확인합니다. 다른 폴더가 나오면 실행 전에 겹치지 않는 이름을 골라 `run.env`를 갱신합니다.
+
 ## 5. 설치와 실행
 
 ```bash
 running && echo "이미 실행 중: $URL"
 ```
 
-이미 실행 중이면 다시 시작하지 않고 6장으로 갑니다. 아니면 설치합니다.
+이미 실행 중이면 다시 시작하지 않고 6장으로 갑니다. `server_pid`는 성공하지만 `running`은 실패하면 이미 시작 중인 서버를 기다립니다. 둘 다 실패하면 설치합니다.
 
 ```bash
 npm ci
@@ -196,7 +208,8 @@ sleep 2
 Windows에서 시작한 경우에는 숨은 `wsl.exe` 프로세스로 실행해 WSL이 자동 종료되지 않게 합니다.
 
 ```powershell
-Start-Process -WindowStyle Hidden wsl.exe -ArgumentList '-d', $Distro, '--', 'bash', '위에서 출력한 start.sh 경로'
+$StartPath = '위에서 출력한 start.sh 경로'
+Start-Process -WindowStyle Hidden wsl.exe -ArgumentList '-d', $Distro, '--', 'setsid', '--wait', 'bash', ('"{0}"' -f $StartPath)
 ```
 
 준비될 때까지 기다립니다. 첫 실행은 모델 다운로드(약 105MB)와 빌드 때문에 시간이 걸립니다.
@@ -233,7 +246,7 @@ curl -fsS "$URL/api/health/integrations"
 WSL이나 PC를 다시 시작하면 서버가 종료됩니다. 저장소 폴더에서 4장의 설정을 불러오고 5장의 실행 파일로 다시 시작합니다(`npm ci`와 CLI 설치는 생략). 컨테이너와 데이터는 유지됩니다. 서버를 멈출 때는 이 절차로 실행한 프로세스만 멈춥니다.
 
 ```bash
-kill "$(cat "$PIDFILE")"
+PID=$(server_pid) && kill -TERM -- "-$PID"
 ```
 
 ## 7. 완료 보고
@@ -245,7 +258,7 @@ kill "$(cat "$PIDFILE")"
 - 대시보드: <URL>  (판정 목록에서 "예시"를 선택하면 실제 판정 결과 5건을 볼 수 있습니다)
 - API 문서: <URL>/api/docs
 - 저장소: <WSL 경로>
-- 로그: <LOG>   중지: kill $(cat <PIDFILE>)
+- 로그: <LOG>   중지: 6장의 종료 명령
 - 기본값과 다르게 설정한 것: <포트·프로젝트 이름·데이터 폴더, 없으면 "없음">
 - 설치한 프로그램: <목록, 없으면 "없음">
 
@@ -263,9 +276,17 @@ kill "$(cat "$PIDFILE")"
 | "Windows 네이티브 환경에서는 실행할 수 없습니다" | WSL에서 실행 (2-가) |
 | "Windows 드라이브(/mnt)에서 실행할 수 없습니다" | WSL 안의 폴더로 복제 (2-나) |
 | `Cannot connect to the Docker daemon` | 3장의 Docker |
-| `all predefined address pools have been fully subnetted` | Docker가 새 네트워크를 만들 주소 범위가 없음. 기존 네트워크를 삭제하지 말고 사용자에게 알림 |
+| `all predefined address pools have been fully subnetted` | Docker가 새 네트워크를 만들 주소 범위가 없음. 아래 방법으로 새 설치만 다시 시작 |
 | 포트 사용 중 | 사용 중인 프로그램을 종료하지 말고 `run.env`의 포트를 바꿔 다시 실행 |
 | "판정 서버를 시작할 수 없습니다" | `$LOG`와 `docker compose ps` 확인. 포트와 PostgreSQL 상태 확인 |
 | `Application profiles are already in use` | 다른 서버가 같은 데이터 폴더를 사용 중. `run.env`의 `SHORTUS_JUDGE_DATA_DIR`을 다른 폴더로 변경 |
 | 형태소 모델 설치 실패 | `npm run setup:kiwi` 실행 후 서버를 다시 시작. 모델이 없어도 예시는 볼 수 있음 |
 | 브라우저 로그인 창이 열리지 않음 | WSL의 Windows 프로그램 실행(interop)과 Windows 기본 브라우저 확인 |
+
+주소 범위 오류가 발생했고 현재 Compose 프로젝트에 컨테이너가 하나도 없으면, 저장소에 `docker-compose.override.yml`을 아래 내용으로 만들어 PostgreSQL이 Docker 기본 브리지를 쓰게 합니다. 기존 오버라이드가 있으면 덮어쓰지 않습니다. 기존 네트워크 삭제 없이 5장의 실행 명령으로 다시 시작합니다.
+
+```yaml
+services:
+  postgres:
+    network_mode: bridge
+```
