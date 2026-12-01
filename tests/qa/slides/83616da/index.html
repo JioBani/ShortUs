@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대본 품질 판정 · 83616da 실제 Claude E2E QA</title>
+<style>
+  /* 시각 토큰 출처: packages/ui-tokens/shortus.css · 로컬 열기를 위해 필요한 값만 포함 */
+  :root {
+    --su-bg:#f7f8fa; --su-card:#fff; --su-line:#e5e7eb; --su-ink:#1a1a1a; --su-ink-600:#57606f;
+    --su-navy-900:#0f1117; --su-accent:#e8112d; --su-accent-tint:#fce8eb;
+    --su-success-text:#187534; --su-success-bg:#e3f4e9;
+    --design:#365987; --design-bg:#e9eff9;
+    font:16px Pretendard,'Segoe UI','Malgun Gothic',sans-serif; color:var(--su-ink);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--su-navy-900); }
+  #viewport { position:relative; display:grid; place-items:center; height:calc(100dvh - 54px); }
+  #deck { position:absolute; width:1280px; height:720px; transform:scale(var(--scale,1)); }
+  .slide { width:1280px; height:720px; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:6px; padding:10px 16px 8px; border-top:4px solid var(--su-accent); background:var(--su-bg); word-break:keep-all; overflow-wrap:anywhere; }
+  .slide[hidden] { display:none; }
+  h1, p, figure, ol { margin:0; }
+  .scenario { color:var(--su-ink-600); font-size:14px; font-weight:700; }
+  h1 { font-size:24px; line-height:1.15; letter-spacing:-.035em; margin-top:1px; }
+  .content { display:grid; grid-template-columns:minmax(0,1fr) 238px; gap:12px; min-height:0; }
+  figure { min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto; gap:4px; }
+  .stage { display:grid; place-items:center; min-height:0; background:#edf0f5; border-radius:10px; }
+  .artifact { position:relative; display:block; width:min(100%,var(--fit)); line-height:0; box-shadow:0 0 0 1px var(--su-line); }
+  .artifact img { width:100%; height:auto; }
+  .artifact svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
+  .outline { fill:none; stroke:currentColor; stroke-width:3; vector-effect:non-scaling-stroke; }
+  .marker-number { position:absolute; display:grid; place-items:center; width:22px; height:22px; border:1.5px solid #fff; border-radius:50%; transform:translate(-50%,-50%); background:currentColor; pointer-events:none; }
+  .marker-number b { color:#fff; font:800 14px/1 'Segoe UI',sans-serif; }
+  .function { color:var(--su-success-text); --tone-bg:var(--su-success-bg); }
+  .design { color:var(--design); --tone-bg:var(--design-bg); }
+  .defect { color:#a02a36; --tone-bg:var(--su-accent-tint); }
+  figcaption { display:flex; justify-content:space-between; gap:8px; color:var(--su-ink-600); font-size:12px; }
+  figcaption a { color:inherit; }
+  .brief { display:flex; flex-direction:column; gap:10px; background:var(--su-card); border:1px solid var(--su-line); border-radius:10px; padding:12px; min-height:0; }
+  .purpose { font-size:17px; line-height:1.35; font-weight:750; letter-spacing:-.015em; }
+  .checks { padding:0; list-style:none; display:grid; gap:9px; }
+  .checks li { font-size:14px; line-height:1.35; }
+  .label { display:inline-flex; align-items:center; gap:5px; padding:2px 7px; background:var(--tone-bg); margin-bottom:4px; border-radius:999px; font-size:12px; font-weight:800; }
+  .label b { min-width:11px; text-align:center; }
+  .comparison { display:grid; gap:8px; margin-top:auto; border-top:1px solid var(--su-line); padding-top:9px; font-size:13px; line-height:1.35; }
+  .comparison strong { display:block; margin-bottom:2px; color:var(--su-ink-600); }
+  .result { font-weight:800; }
+  .footer { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--su-line); padding-top:4px; color:var(--su-ink-600); font-size:12px; }
+  nav { display:flex; align-items:center; justify-content:center; gap:12px; height:54px; color:#fff; }
+  nav button { font:inherit; border:0; border-radius:6px; padding:6px 13px; color:var(--su-ink); background:#fff; cursor:pointer; }
+  nav button:disabled { opacity:.4; cursor:default; }
+  #position { min-width:55px; text-align:center; }
+  :focus-visible { outline:3px solid var(--su-accent); outline-offset:2px; }
+  @page { size:13.333333in 7.5in; margin:0; }
+  @media print {
+    body { background:#fff; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    #viewport,#deck { display:block; position:static; width:1280px; height:auto; transform:none; }
+    .slide,.slide[hidden] { display:grid; break-inside:avoid; break-after:page; }
+    .slide:last-child { break-after:auto; }
+    nav { display:none; }
+  }
+
+  .summary { display:grid; align-content:start; gap:18px; padding:22px 32px; }
+  .summary h2 { margin:0; font-size:39px; letter-spacing:-.045em; }
+  .summary .notes { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .summary article { background:#fff; border:1px solid var(--su-line); border-radius:12px; padding:16px 18px; }
+  .summary article h3 { margin:0 0 6px; font-size:17px; }
+  .summary article p { line-height:1.45; }
+  .counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:0; list-style:none; }
+  .counts li { border:1px solid var(--su-line); border-radius:12px; padding:14px; background:#fff; }
+  .counts b { display:block; font-size:37px; }
+
+</style>
+</head>
+<body>
+<main id="viewport"><div id="deck"></div></main>
+<nav aria-label="슬라이드 탐색">
+  <button id="previous" type="button">← 이전</button>
+  <output id="position" aria-live="polite"></output>
+  <button id="next" type="button">다음 →</button>
+</nav>
+<script>
+  const categories = { function:'기능 QA', design:'디자인 QA', defect:'결함' };
+  const slides = [
+  {
+    "id": "제출 후보 · 실제 E2E",
+    "title": "쇼츠 대본 판정 API",
+    "line": "Claude로 실행한 원문부터 화면까지",
+    "notes": [
+      [
+        "환경",
+        "83616da · 2026-12-01 · Ubuntu 22.04 WSL · PostgreSQL · Headless Chromium."
+      ],
+      [
+        "완료 작업",
+        "519d93bb · 정책 shorts-quality-1.2 · API와 화면 REVISE. 당시 섹션 규칙에 따라 C1만 위반이었다."
+      ],
+      [
+        "실제 호출",
+        "생성 1회, Claude 호출 15/15 성공, 재시도 0, 시간 초과 0, 전체 38.591초."
+      ],
+      [
+        "비용 확인",
+        "일일 T2S 잔여 35 → 34/100. 크레딧은 50으로 유지. 재시작한 뒤 일시 설정 키가 사라졌다."
+      ]
+    ],
+    "counts": [
+      [
+        1,
+        "실제 E2E 완료"
+      ],
+      [
+        5,
+        "예시 조회 확인"
+      ],
+      [
+        0,
+        "생성 재시도"
+      ]
+    ]
+  },
+  {
+    "id": "API 요청·응답 · 실제",
+    "title": "README 예시를 API로 실행",
+    "line": "Origin 헤더 없이 같은 작업을 조회",
+    "notes": [
+      [
+        "1 · POST /api/jobs",
+        "README의 가상 원문 요청에 llm_provider=claude-code를 넣었다. HTTP 202, job_id의 앞자리 519d93bb."
+      ],
+      [
+        "2 · GET /api/jobs/{id}",
+        "3초 간격으로 collecting → judging → done을 관찰했다. 대본 ID의 실제 값은 화면에서 가렸다."
+      ],
+      [
+        "3 · GET /api/jobs/{id}/result",
+        "HTTP 200 · decision=REVISE · reason_codes=[gate_violation] · gate_check_ids=[C1]."
+      ],
+      [
+        "검증 범위",
+        "validation_scope=[model_not_validated]. 화면에 검증한 모델과 다른 모델을 사용했다는 안내가 나왔다."
+      ]
+    ]
+  },
+  {
+    "id": "QA-J00 · 실제 쇼더스",
+    "title": "원문에서 대본 수집 중",
+    "image": "collecting",
+    "height": 900,
+    "job": "작업 519d93bb",
+    "purpose": "원문으로 시작한 작업의 진행을 확인하고 싶다.",
+    "expected": "API에서 collecting일 때 화면에서 대본 수집 중을 읽을 수 있다.",
+    "observed": "같은 작업이 대본 수집 중으로 보였다. 외부 서비스 ID를 가렸다.",
+    "outcome": "경로 통과 · 실제 생성",
+    "masked": true,
+    "capture": "쇼더스 대본 ID 가림",
+    "checks": [
+      {
+        "kind": "function",
+        "rect": [
+          240,
+          160,
+          760,
+          184
+        ],
+        "label": "수집 표시",
+        "detail": "대본을 수집하고 있다는 상태가 표시된다."
+      }
+    ]
+  },
+  {
+    "id": "QA-J10·11 · 실제 Claude",
+    "title": "같은 작업의 판정과 이유",
+    "image": "result",
+    "height": 900,
+    "job": "작업 519d93bb",
+    "purpose": "결과 JSON의 수정 이유와 검증 범위를 화면에서 확인하고 싶다.",
+    "expected": "결정, 원문, 대본과 14개 검사 결과가 일치한다.",
+    "observed": "정책 1.2에서 섹션 3개는 C1 위반이었다. API와 화면은 REVISE로 일치했다.",
+    "outcome": "경로 통과 · 실제 Claude",
+    "masked": false,
+    "capture": "전체 화면",
+    "checks": [
+      {
+        "kind": "function",
+        "rect": [
+          1084,
+          258,
+          300,
+          290
+        ],
+        "label": "REVISE 이유",
+        "detail": "당시 구조 규격의 섹션 범위 4~7개에 해당하지 않았다."
+      },
+      {
+        "kind": "function",
+        "rect": [
+          240,
+          160,
+          1144,
+          73
+        ],
+        "label": "검증 범위",
+        "detail": "Claude는 검증 당시 모델과 다르다고 안내한다."
+      }
+    ]
+  },
+  {
+    "id": "QA-25 · 실제 판정 예시",
+    "title": "로그인과 키 없이 예시 보기",
+    "image": "demo",
+    "height": 900,
+    "job": "예시 목록",
+    "purpose": "외부 서비스를 연결하기 전에 예시 결과를 보고 싶다.",
+    "expected": "로컬 시드 다섯 건이 예시 목록에 보이고 결과를 열 수 있다.",
+    "observed": "PASS 2건, REVISE 2건, REVIEW 1건. 읽기 과정에 외부 호출은 없었다.",
+    "outcome": "통과 · 저장된 예시 조회",
+    "masked": false,
+    "capture": "전체 화면",
+    "checks": [
+      {
+        "kind": "function",
+        "rect": [
+          265,
+          270,
+          1094,
+          313
+        ],
+        "label": "예시 5건",
+        "detail": "목록 배지와 API is_demo가 일치했다."
+      }
+    ]
+  },
+  {
+    "id": "C1 변경 확인 · 실제 Claude JSON",
+    "title": "같은 세 섹션을 다시 판정",
+    "image": "policy13",
+    "height": 900,
+    "job": "작업 f71ef003",
+    "commit": "제품 7f9b7c0",
+    "capture": "기존 대본 재사용 · 외부 호출은 Claude만",
+    "purpose": "섹션 수 기준을 바꾼 뒤 같은 대본이 어떻게 판정되는지 알고 싶다.",
+    "expected": "세 섹션의 원문과 대본을 JSON으로 보내면 C1을 통과한다.",
+    "observed": "C1 pass와 전체 PASS가 API·화면에서 일치했다. 쇼더스 생성은 0회였다.",
+    "outcome": "통과 · 정책 1.3 확인",
+    "checks": [
+      {
+        "kind": "function",
+        "rect": [
+          1084,
+          258,
+          300,
+          241
+        ],
+        "label": "같은 대본의 새 결과",
+        "detail": "정책 1.3의 결정은 PASS다."
+      },
+      {
+        "kind": "function",
+        "rect": [
+          265,
+          773,
+          777,
+          56
+        ],
+        "label": "섹션 3개",
+        "detail": "C1이 세 섹션의 역할과 글자 수를 통과시켰다."
+      }
+    ]
+  },
+  {
+    "id": "관찰 · 정책 1.2 이력",
+    "title": "시간과 정책 적용 범위",
+    "line": "이 커밋에서 실제로 확인한 범위",
+    "notes": [
+      [
+        "실제 E2E 시간",
+        "첫 collecting 3.208초, judging 23.338초, done 38.591초. 상태를 처음 읽은 시각이다."
+      ],
+      [
+        "저장된 REVIEW 예시",
+        "이전 실제 Codex 판정 5a9296cb는 약 8.4분, 13/20 시도 시간 초과. 원문 없음과 참고 항목 실행 실패를 보존했다."
+      ],
+      [
+        "후속 결정",
+        "실제 3섹션 사례에서 4~7개의 근거를 다시 확인했다. 정책 1.3에는 최소 1개만 유지한다."
+      ],
+      [
+        "보존 범위",
+        "83616da의 E2E는 정책 1.2 당시 결과다. 같은 대본의 정책 1.3 재판정은 다른 커밋과 작업으로 표시했다."
+      ]
+    ]
+  }
+];
+
+  function mark(check) {
+    const [x,y,w,h] = check.rect;
+    return '<rect class="outline ' + check.kind + '" x="' + (x-5) + '" y="' + (y-5) + '" width="' + (w+10) + '" height="' + (h+10) + '" rx="7"/>';
+  }
+  function marker(check, index, height) {
+    const [x,y,,h] = check.rect;
+    const badgeX = Math.max(20, x - 28);
+    const badgeY = Math.max(20, y + Math.min(Math.round(h / 2), 18));
+    return '<span class="marker-number ' + check.kind + '" aria-hidden="true" style="left:' + (badgeX / 14.4) + '%;top:' + (badgeY / height * 100) + '%"><b>' + (index+1) + '</b></span>';
+  }
+
+  function render(slide, index) {
+
+    if (slide.notes) {
+      const cards = slide.notes.map(note => '<article><h3>' + note[0] + '</h3><p>' + note[1] + '</p></article>').join('');
+      const counts = slide.counts ? '<ul class="counts">' + slide.counts.map(value => '<li><b>' + value[0] + '</b>' + value[1] + '</li>').join('') + '</ul>' : '';
+      return '<section class="slide" aria-label="' + slide.title + '"' + (index ? ' hidden' : '') + '><header><p class="scenario">' + slide.id + ' · 제품 83616da · 2026-12-01 KST</p><h1>' + slide.title + '</h1></header><div class="summary"><h2>' + slide.line + '</h2>' + counts + '<div class="notes">' + cards + '</div></div><footer class="footer"><span>WSL Ubuntu 22.04 · Headless Chromium</span><span>' + (index+1) + ' / ' + slides.length + '</span></footer></section>';
+    }
+
+    const asset = 'images/' + slide.image + '.png';
+    const marks = slide.checks.map(mark).join('');
+    const markers = slide.checks.map((check,n) => marker(check,n,slide.height)).join('');
+    const checks = slide.checks.map((check, n) => '<li><span class="label ' + check.kind + '"><b>' + (n+1) + '</b>' + categories[check.kind] + '</span><p><b>' + check.label + '</b> · ' + check.detail + '</p></li>').join('');
+    const fit = Math.min(998, 1440 / slide.height * 601);
+    const full = slide.full ? 'images/' + slide.full + '.png' : asset;
+    const commit = slide.commit ?? '제품 83616da';
+    const captureLink = slide.masked ? '외부 ID를 가린 캡처 ↗' : '전체 페이지 원본 ↗';
+    return '<section class="slide" aria-label="' + slide.title + '"' + (index ? ' hidden' : '') + '><header><p class="scenario">' + slide.id + ' · 2026-12-01 KST · ' + commit + '</p><h1>' + slide.title + '</h1></header><div class="content"><figure><div class="stage"><a class="artifact" style="--fit:' + fit + 'px" href="' + asset + '" target="_blank" rel="noopener" aria-label="' + slide.title + ' 전체 화면"><img src="' + asset + '" width="1440" height="' + slide.height + '" alt="' + slide.title + ' 전체 화면"><svg viewBox="0 0 1440 ' + slide.height + '" aria-hidden="true">' + marks + '</svg>' + markers + '</a></div><figcaption><span>Headless Chromium · 1440px · ' + slide.job + ' · ' + slide.capture + '</span><a href="' + full + '" target="_blank" rel="noopener">' + captureLink + '</a></figcaption></figure><aside class="brief"><p class="purpose">' + slide.purpose + '</p><ol class="checks">' + checks + '</ol><div class="comparison"><p><strong>기대</strong>' + slide.expected + '</p><p><strong>실제</strong>' + slide.observed + '</p><p class="result ' + (slide.defect ? 'defect' : 'function') + '">' + slide.outcome + '</p></div></aside></div><footer class="footer"><span>고정 회귀 QA · 전체 화면</span><span>' + (index+1) + ' / ' + slides.length + '</span></footer></section>';
+  }
+
+  const deck = document.querySelector('#deck');
+  const viewport = document.querySelector('#viewport');
+  const previous = document.querySelector('#previous');
+  const next = document.querySelector('#next');
+  const position = document.querySelector('#position');
+  deck.innerHTML = slides.map(render).join('');
+  const pages = [...deck.querySelectorAll('.slide')];
+  let current = 0;
+  function show(index) {
+    current = Math.max(0, Math.min(index, pages.length - 1));
+    pages.forEach((page, number) => { page.hidden = number !== current; });
+    previous.disabled = current === 0;
+    next.disabled = current === pages.length - 1;
+    position.textContent = (current + 1) + ' / ' + pages.length;
+    history.replaceState(null, '', '#' + (current + 1));
+  }
+  function openHash() {
+    const match = /^#(\d+)$/.exec(location.hash);
+    show(match ? Number(match[1]) - 1 : 0);
+  }
+  function resize() {
+    deck.style.setProperty('--scale', Math.min((viewport.clientWidth - 12) / 1280, (viewport.clientHeight - 6) / 720));
+  }
+  previous.addEventListener('click', () => show(current - 1));
+  next.addEventListener('click', () => show(current + 1));
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    show(current + (event.key === 'ArrowRight' ? 1 : -1));
+  });
+  window.addEventListener('resize', resize);
+  window.addEventListener('hashchange', openHash);
+  resize();
+  openHash();
+</script>
+</body>
+</html>
