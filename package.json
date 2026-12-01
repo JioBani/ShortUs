@@ -18,6 +18,8 @@
     "demo:load": "npm run check:host && npm run demo:load -w @shortus/server",
     "demo:clear": "npm run check:host && npm run demo:clear -w @shortus/server",
     "setup:codex": "npm run check:host && npm --prefix tools/codex ci",
+    "setup:kiwi": "node tools/setup-kiwi.mjs",
+    "setup:kiwi:optional": "node tools/setup-kiwi.mjs --optional",
     "setup:claude": "npm run check:host && npm --prefix tools/claude ci",
     "dev:server": "npm run check:host && npm run dev -w @shortus/server",
     "dev:web": "npm run dev -w @shortus/web",

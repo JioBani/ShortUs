@@ -1,0 +1,8 @@
+{
+  "url": "https://github.com/bab2min/Kiwi/releases/download/v0.25.0/kiwi_model_v0.25.0_base.tgz",
+  "sha256": "2b32096ce9f48da6aaaf486db01ff46834e7e3dcb92f507879d35e3d2180a2dc",
+  "files": [
+    "combiningRule.txt", "cong.mdl", "contraction.dict", "default.dict",
+    "dialect.dict", "extract.mdl", "multi.dict", "nounchr.mdl", "sj.morph", "typo.dict"
+  ]
+}
