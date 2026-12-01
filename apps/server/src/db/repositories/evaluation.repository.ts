@@ -11,6 +11,7 @@ export class EvaluationRepository {
     await this.database.transaction(async (manager) => {
       const evaluation = await manager.save(Evaluation, {
         jobId, decision: judgement.decision, reasonCodes: judgement.reasonCodes,
+        validationScope: judgement.validationScope,
         policyVersionId: judgement.policyVersionId, promptVersion: judgement.promptVersion, judgeVersion: judgement.judgeVersion,
       });
       await manager.save(CheckResult, judgement.rows.map((row) => ({
@@ -25,7 +26,7 @@ export class EvaluationRepository {
       decision: Decision;
       checks: Array<{ check_id: string; status: CheckStatus; usage: CheckUsage }>;
     }[]>(`
-      SELECT e.id AS evaluation_id, e.job_id, e.decision, e.reason_codes, e.created_at, j.is_demo,
+      SELECT e.id AS evaluation_id, e.job_id, e.decision, e.reason_codes, e.validation_scope, e.created_at, j.is_demo,
         CASE WHEN d.id IS NOT NULL THEN jsonb_build_object(
           'document_id', d.id, 'title', d.title, 'body', d.body, 'source_type', d.source_type) END AS source,
         jsonb_build_object('snapshot_id', s.id, 'shortus_script_id', j.shortus_script_id, 'sections', s.sections) AS script,
@@ -34,8 +35,8 @@ export class EvaluationRepository {
         jsonb_build_object('provider', j.llm_provider, 'model', j.llm_model) AS llm,
         COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'evaluation_id' - 'id' ORDER BY c.check_id)
           FROM check_result c WHERE c.evaluation_id = e.id), '[]'::jsonb) AS checks,
-        COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.call_type, l.attempt)
-          FROM (SELECT call_type, attempt, call_status, latency_ms, usage FROM llm_call WHERE job_id = j.id) l), '[]'::jsonb) AS llm_calls
+        COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.call_type, l.repetition, l.attempt)
+          FROM (SELECT call_type, repetition, attempt, call_status, latency_ms, usage FROM llm_call WHERE job_id = j.id) l), '[]'::jsonb) AS llm_calls
       FROM evaluation e JOIN evaluation_job j ON j.id = e.job_id
         JOIN policy_version p ON p.id = e.policy_version_id
         JOIN script_snapshot s ON s.id = j.script_snapshot_id

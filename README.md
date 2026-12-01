@@ -1,6 +1,6 @@
 # 쇼츠 대본 품질 판정기
 
-쇼더스 대본을 수집해 판정하고, 결과와 근거를 로컬 대시보드에서 조회합니다. 원문 입력, 쇼더스 대본 ID, 대본 JSON을 받을 수 있습니다.
+중간 서버가 원문, 쇼더스 대본 ID, 대본 JSON 중 하나를 판정 API에 보내고 결과 JSON에서 결정과 근거를 읽습니다. 로컬 대시보드에서 같은 결과를 확인할 수 있습니다.
 
 ## 실행
 
@@ -13,19 +13,90 @@ npm ci
 npm start
 ```
 
-`npm start`는 WSL에서 Docker Compose로 PostgreSQL을 준비한 뒤 서버와 대시보드를 빌드합니다. Windows 브라우저에서 [http://127.0.0.1:4310](http://127.0.0.1:4310)을 엽니다. 첫 부팅 때 PostgreSQL 스키마를 마이그레이션합니다.
+`npm start`는 PostgreSQL을 준비하고 형태소 모델을 확인한 뒤 서버와 대시보드를 빌드합니다. 첫 부팅 때 DB 스키마를 마이그레이션합니다. API는 `127.0.0.1`에서만 수신하며 중간 서버도 같은 PC의 로컬 환경(WSL 포함)에서 호출해야 합니다.
 
-새 판정에서 **대본 JSON**을 선택하면 쇼더스 키 없이 아래 입력으로 시작할 수 있습니다. 기본 정책은 켜진 검사가 없으므로 `REVIEW`와 이유 코드 `no_gate_passed`를 저장합니다.
+## API로 판정하기
 
-```json
+기본 정책은 14개 항목을 검사합니다. 판정을 요청하기 전에 사용할 LLM CLI를 [연결](#llm-연결)하세요. 원문이나 쇼더스 대본 ID를 쓰려면 대시보드 설정에서 쇼더스 API 키를 연결합니다. 키를 재시작 후에도 쓰려면 루트에 `.env.example`을 `.env`로 복사하고 `SHORTUS_API_KEY`를 채웁니다. 원문 입력은 쇼더스에 대본 초안만 요청합니다.
+
+### 1. 작업 생성
+
+아래 세 입력 중 하나를 보냅니다. 응답은 HTTP 202이며 `job_id`가 포함됩니다. `llm_provider`를 생략하면 정책의 기본 공급자를 사용합니다.
+
+대본 JSON은 쇼더스 키 없이 요청할 수 있습니다. 원문 근거도 검사하려면 같은 요청에 `source`를 넣습니다.
+
+```sh
+API=http://127.0.0.1:4310/api
+curl --fail-with-body -sS "$API/jobs" -H 'Content-Type: application/json' -d @- <<'JSON'
 {
-  "sections": [
-    { "role": "hook", "text": "새봄도서관이 이번 주말에 무료 수리 교실을 엽니다." }
-  ]
+  "input_type": "script_json",
+  "source": {
+    "title": "새봄도서관 무료 수리 교실",
+    "body": "새봄도서관이 이번 토요일 오전 10시에 무료 수리 교실을 엽니다."
+  },
+  "script": {
+    "sections": [
+      { "role": "hook", "text": "고장 난 물건이 있나요? 이번 주말에 도서관에 가 보세요." },
+      { "role": "point", "text": "새봄도서관이 무료 수리 교실을 엽니다." },
+      { "role": "stat", "text": "수리 교실은 토요일 오전 10시에 시작합니다." },
+      { "role": "cta", "text": "방문하실 분은 토요일 오전 10시를 기억해 두세요." }
+    ]
+  }
 }
+JSON
 ```
 
-**원문 입력**과 **쇼더스 대본 ID**를 쓰려면 대시보드 설정에서 쇼더스 API 키를 검증해 연결합니다. 재시작 후에도 키를 사용하려면 `.env.example`을 루트의 `.env`로 복사한 뒤 `SHORTUS_API_KEY`를 채웁니다. 원문 입력은 쇼더스에 대본 초안만 요청하고 자동 영상 제작은 끕니다.
+원문에서 쇼더스 대본을 생성한 뒤 판정하려면 다음처럼 요청합니다.
+
+```sh
+curl --fail-with-body -sS "$API/jobs" -H 'Content-Type: application/json' -d @- <<'JSON'
+{
+  "input_type": "source_text",
+  "source": {
+    "title": "새봄도서관 무료 수리 교실",
+    "body": "새봄도서관이 이번 토요일 오전 10시에 무료 수리 교실을 엽니다."
+  }
+}
+JSON
+```
+
+이미 만든 쇼더스 대본은 응답에서 받았던 대본 ID를 사용합니다.
+
+```sh
+curl --fail-with-body -sS "$API/jobs" -H 'Content-Type: application/json' \
+  -d '{"input_type":"shortus_script_id","shortus_script_id":"실제 쇼더스 대본 ID"}'
+```
+
+### 2. 상태 조회
+
+```sh
+JOB_ID='작업 생성 응답의 job_id'
+curl --fail-with-body -sS "$API/jobs/$JOB_ID"
+```
+
+`status`가 `done` 또는 `failed`가 될 때까지 3초 간격으로 조회합니다. 작업은 한 번에 하나씩 실행되며 나머지 작업은 `queued`에서 기다립니다. `failed`면 `failure_code`와 `failure_detail`을 확인합니다. 재시작으로 중단된 작업의 코드는 `interrupted`입니다.
+
+### 3. 결과 조회
+
+```sh
+curl --fail-with-body -sS "$API/jobs/$JOB_ID/result"
+```
+
+`decision`은 `PASS`(제작 진행), `REVISE`(수정 요청), `REVIEW`(사람 확인 필요) 중 하나입니다. `reason_codes`와 `gate_check_ids`에서 결정 이유와 관련 항목을 확인합니다. `checks[]`에는 자동 판정(`gate`), 참고 지적(`diagnostic`), 값 표시(`measurement`)가 포함됩니다. 항목의 `reason_code`는 호출 측의 분기 조건에 쓸 수 있고, `summary`와 `evidence`에서 설명과 인용 구절을 읽을 수 있습니다. `validation_scope`에는 실험 조건과 다른 점이 기록됩니다. `null`은 범위를 기록하지 않은 판정입니다.
+
+| HTTP | 오류 코드 | 확인할 값 |
+| --- | --- | --- |
+| 422 | `invalid_input` | `error.details.field`에 표시된 입력. 공급자별 고정 모델을 쓰므로 `llm_model`은 생략할 수 있습니다. |
+| 409 | `llm_unavailable` | 선택한 공급자의 설치·로그인 상태 |
+| 409 | `shortus_key_missing`, `shortus_auth_failed`, `shortus_quota_exhausted` | 쇼더스 키와 일일 생성 가능 횟수 |
+| 409 | `job_not_done`, `job_failed` | 작업 상태 및 실패 코드 |
+| 404 | `job_not_found` | 요청한 작업 ID |
+
+API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4310/api/docs)와 [OpenAPI YAML](http://127.0.0.1:4310/api/openapi.yaml)에서 확인할 수 있습니다. [대시보드](http://127.0.0.1:4310)는 같은 API 응답을 보여 줍니다.
+
+### 형태소 자원
+
+`npm start`는 모델이 빠졌으면 [Kiwi v0.25.0 공식 릴리스](https://github.com/bab2min/Kiwi/releases/tag/v0.25.0)의 Apache-2.0 모델을 받아 SHA-256을 확인합니다. 설치 실패 시 출력된 원인을 확인하고 `npm run setup:kiwi`를 실행하세요. 모델이 없는 동안 L4·C7·C8·C13은 `not_measured`와 `resource_missing`을 반환합니다. `GET /api/health/integrations`의 `resources`에서 설치 상태를 확인할 수 있습니다. 어휘 등급 자료는 국립국어원 연구의 첨부 목록을 가공한 것으로, 공공누리 제1유형 출처를 명시합니다. [어휘 자료 출처](apps/server/resources/nikl/SOURCE.md)
 
 ## 예시 데이터
 

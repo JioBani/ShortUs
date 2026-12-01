@@ -17,6 +17,7 @@ export class LlmCallRepository {
   async append(request: LlmRequest, record: CallRecord) {
     await this.database.manager.save(LlmCall, {
       jobId: request.jobId, callType: request.callId, prompt: request.prompt,
+      repetition: request.repetition ?? 1,
       attempt: record.attempt, rawOutput: record.rawOutput, parsed: record.parsed,
       callStatus: record.status, latencyMs: record.latencyMs, usage: record.usage,
     });

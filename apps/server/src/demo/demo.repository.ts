@@ -16,11 +16,12 @@ export class DemoRepository {
         'script', jsonb_build_object('sections', s.sections, 'generation_params', s.generation_params),
         'policy', jsonb_build_object('id', p.id, 'label', p.label, 'content', p.content),
         'evaluation', jsonb_build_object('id', e.id, 'decision', e.decision, 'reason_codes', e.reason_codes,
-          'prompt_version', e.prompt_version, 'judge_version', e.judge_version, 'created_at', e.created_at),
+          'validation_scope', e.validation_scope, 'prompt_version', e.prompt_version,
+          'judge_version', e.judge_version, 'created_at', e.created_at),
         'checks', COALESCE((SELECT jsonb_agg(to_jsonb(c) - 'id' - 'evaluation_id' ORDER BY c.check_id)
           FROM check_result c WHERE c.evaluation_id = e.id), '[]'::jsonb),
-        'llm_calls', COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.call_type, l.attempt)
-          FROM (SELECT call_type, attempt, call_status, latency_ms, usage FROM llm_call WHERE job_id = j.id) l), '[]'::jsonb)
+        'llm_calls', COALESCE((SELECT jsonb_agg(to_jsonb(l) ORDER BY l.call_type, l.repetition, l.attempt)
+          FROM (SELECT call_type, repetition, attempt, call_status, latency_ms, usage FROM llm_call WHERE job_id = j.id) l), '[]'::jsonb)
       ) AS seed
       FROM evaluation e JOIN evaluation_job j ON j.id = e.job_id
         JOIN policy_version p ON p.id = e.policy_version_id
@@ -53,6 +54,7 @@ export class DemoRepository {
       await manager.update(EvaluationJob, job.id, { sourceDocumentId: document?.id ?? null, scriptSnapshotId: snapshot.id });
       await manager.insert(Evaluation, {
         id: evaluation.id, jobId: job.id, decision: evaluation.decision, reasonCodes: evaluation.reason_codes,
+        validationScope: evaluation.validation_scope ?? null,
         promptVersion: evaluation.prompt_version, judgeVersion: evaluation.judge_version,
         policyVersionId: policy.id, createdAt: new Date(evaluation.created_at),
       });
@@ -63,6 +65,7 @@ export class DemoRepository {
       })));
       await manager.save(LlmCall, seed.llm_calls.map(call => ({
         jobId: job.id, callType: call.call_type, attempt: call.attempt, callStatus: call.call_status,
+        repetition: call.repetition ?? 1,
         latencyMs: call.latency_ms, usage: call.usage, prompt: '', rawOutput: null, parsed: null,
       })));
       return true;

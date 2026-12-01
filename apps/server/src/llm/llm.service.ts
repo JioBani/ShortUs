@@ -33,7 +33,7 @@ export class LlmService implements LlmPort {
     if (!provider) throw new Error('Unknown LLM provider');
     const validate = this.validator.compile(request.schema);
 
-    if (this.active < 2) this.active++;
+    if (this.active < 4) this.active++;
     else await new Promise<void>((resolve) => this.waiting.push(resolve));
 
     try {

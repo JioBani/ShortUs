@@ -11,6 +11,7 @@ export type LlmUsage = {
 export interface LlmRequest {
   jobId: string;
   callId: string;
+  repetition?: number;
   provider: string;
   model: string;
   prompt: string;

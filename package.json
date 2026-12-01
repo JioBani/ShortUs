@@ -9,10 +9,13 @@
   "engines": {
     "node": ">=22.13"
   },
+  "scarfSettings": {
+    "enabled": false
+  },
   "scripts": {
     "check:host": "node tools/check-host.cjs",
     "db:start": "npm run check:host && docker compose up -d --wait",
-    "start": "npm run db:start && npm run build && npm run start -w @shortus/server",
+    "start": "npm run db:start && npm run setup:kiwi:optional && npm run build && npm run start -w @shortus/server",
     "demo": "npm run db:start && npm run build && npm run demo:load && npm run start -w @shortus/server",
     "demo:export": "npm run check:host && npm run demo:export -w @shortus/server --",
     "demo:load": "npm run check:host && npm run demo:load -w @shortus/server",

@@ -24,7 +24,15 @@ export class JobService {
     const provider = input.llm_provider || defaults.provider;
     const configured = this.llm.getProvider(provider);
     if (!configured) throw new ApiError(422, 'invalid_input', '등록된 LLM 공급자를 선택하세요.', { field: 'llm_provider' });
-    const model = input.llm_model || (provider === defaults.provider ? defaults.model : configured.defaultModel);
+    const requestedModel = input.llm_model;
+    const fixedModel = defaults.provider_models?.[provider];
+    if (defaults.provider_models && !fixedModel) {
+      throw new ApiError(422, 'invalid_input', '현재 정책에서 사용할 수 있는 LLM 공급자를 선택하세요.', { field: 'llm_provider' });
+    }
+    if (fixedModel && requestedModel != null && requestedModel !== fixedModel) {
+      throw new ApiError(422, 'invalid_input', '현재 정책에서 설정한 LLM 모델을 사용하세요.', { field: 'llm_model' });
+    }
+    const model = fixedModel ?? (requestedModel || (provider === defaults.provider ? defaults.model : configured.defaultModel));
     if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,63}$/.test(model)) {
       throw new ApiError(422, 'invalid_input', 'LLM 모델 식별자를 확인하세요.', { field: 'llm_model' });
     }

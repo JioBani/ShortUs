@@ -3,6 +3,7 @@ import { static as serveStatic, type Request, type Response, type NextFunction }
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readPort } from './config';
+import { configureApiDocs } from './api-docs';
 
 function localOrigin(host: string | undefined) {
   return /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/i.test(host ?? '') ? `http://${host}` : undefined;
@@ -39,6 +40,7 @@ export function configureHttp(app: NestExpressApplication, webDirectory: string)
     });
   });
 
+  configureApiDocs(app);
   const staticFiles = serveStatic(webDirectory, {
     index: false, redirect: false,
     setHeaders(response, filename) {

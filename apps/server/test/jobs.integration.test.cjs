@@ -131,6 +131,16 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.match(await home.text(), /ShortUs fixture/);
     assert.match((await fetch(web + '/assets/entry-12345678.js')).headers.get('cache-control'), /immutable/);
     assert.equal((await fetch(base + '/not-found', { headers: { Accept: 'text/html' } })).status, 404);
+    const spec = await fetch(base + '/openapi.yaml');
+    assert.match(spec.headers.get('content-type'), /^application\/yaml\b/);
+    assert.equal(await spec.text(), await readFile(join(__dirname, '../../../design/openapi.yaml'), 'utf8'));
+    const docs = await fetch(base + '/docs');
+    assert.equal(docs.status, 200);
+    assert.match(docs.headers.get('content-security-policy'), /connect-src 'self'/);
+    assert.match(await docs.text(), /\/api\/docs\/swagger-ui-bundle\.js/);
+    assert.match(await (await fetch(base + '/docs/init.js')).text(), /url: '\/api\/openapi\.yaml'/);
+    assert.equal((await fetch(base + '/docs/swagger-ui.css')).status, 200);
+    assert.equal((await fetch(base + '/docs/swagger-ui-bundle.js')).status, 200);
     for (const headers of [
       { 'Content-Type': 'text/plain' },
       { 'Content-Type': 'application/json', Origin: 'https://example.com' },
@@ -142,10 +152,12 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     }
     const health = await http('/health/integrations');
     assert.equal(health.data.llm_required, true);
+    assert.equal(health.data.model_locked, false);
+    assert.equal(health.data.resources[0].id, 'kiwi');
     assert.equal(health.data.shortus.credits, 50);
     assert.equal((await http('/settings/shortus-key', 'PUT', { api_key: 'bad-key' })).status, 422);
     assert.equal((await http('/settings/shortus-key', 'PUT', { api_key: fakeKey })).status, 204);
-    assert.equal((await http('/jobs', 'POST', { input_type: 'script_json', script: { sections: [] } })).status, 422);
+    assert.equal((await http('/jobs', 'POST', { input_type: 'script_json', script: { sections: [{}] } })).status, 422);
 
     const generation = await http('/jobs', 'POST', { input_type: 'source_text', source: { body }, source_type: 'product' });
     assert.equal(generation.status, 202);
@@ -162,6 +174,8 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.equal(generated.source.source_type, 'product');
     assert.equal(generated.script.shortus_script_id, fixture.id);
     assert.equal(generated.llm_calls.length, 1);
+    assert.equal(generated.llm_calls[0].repetition, 1);
+    assert.equal(generated.validation_scope, null);
     assert.equal(generated.llm_calls[0].usage.output_tokens, 10);
     const [record] = await db.query('SELECT raw_response, generation_params FROM script_snapshot WHERE id = $1', [generated.script.snapshot_id]);
     assert.deepEqual(record.raw_response, fixture);
@@ -182,7 +196,11 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     const listing = await http('/evaluations?decision=PASS&page_size=1');
     assert.equal(listing.data.total, 2);
     assert.equal(listing.data.items.length, 1);
-    assert.equal(listing.data.items[0].job_id, lookedUp.data.job_id);
+    const secondPage = await http('/evaluations?decision=PASS&page_size=1&page=2');
+    assert.deepEqual(
+      new Set([listing.data.items[0].job_id, secondPage.data.items[0].job_id]),
+      new Set([id, lookedUp.data.job_id]),
+    );
     assert.equal((await http('/evaluations?from=2099-01-01T00:00:00Z')).data.total, 0);
 
     const missing = await http('/jobs', 'POST', { input_type: 'shortus_script_id', shortus_script_id: randomUUID() });
@@ -217,14 +235,28 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     assert.deepEqual(await Promise.all(cliPids.map(living)), [false, false]);
     cliPids = [];
 
-    await start('default', { llmProviders: [{ ...provider, status: async () => status(false) }], shortusKey: '' });
+    await start('default', { shortusKey: '' });
     assert.equal((await http('/jobs/' + queued.id)).data.failure_code, 'interrupted');
     const stopped = (await http('/jobs/' + active.data.job_id)).data;
     assert.deepEqual([stopped.status, stopped.failure_code, stopped.evaluation_id], ['failed', 'interrupted', null]);
-    const next = await http('/jobs', 'POST', { input_type: 'script_json', script: fixture });
+    const locked = await http('/health/integrations');
+    assert.equal(locked.data.model_locked, true);
+    assert.equal(locked.data.llm[0].default_model, 'gpt-6.2-sol');
+    const next = await http('/jobs', 'POST', { input_type: 'script_json', script: { sections: [] }, source: { body } });
+    assert.equal(next.status, 202);
     assert.equal((await settled(next.data.job_id)).status, 'done');
     const blank = (await http('/jobs/' + next.data.job_id + '/result')).data;
-    assert.deepEqual([blank.reason_codes, blank.checks, blank.llm_calls], [['no_gate_passed'], [], []]);
+    assert.equal(blank.decision, 'REVISE');
+    assert.equal(blank.checks.length, 14);
+    assert.equal(blank.checks.find(check => check.check_id === 'C1').reason_code, 'structure_invalid');
+    assert.deepEqual(blank.llm_calls, []);
+    assert.deepEqual(blank.validation_scope, ['source_title_missing']);
+    const blankText = await http('/jobs', 'POST', { input_type: 'script_json', script: { sections: [{ role: 'hook', text: '' }] } });
+    assert.equal(blankText.status, 202);
+    assert.equal((await settled(blankText.data.job_id)).status, 'done');
+    const blankTextResult = (await http('/jobs/' + blankText.data.job_id + '/result')).data;
+    assert.equal(blankTextResult.checks.find(check => check.check_id === 'C1').reason_code, 'structure_invalid');
+    assert.deepEqual(blankTextResult.validation_scope, []);
     assert.equal((await http('/jobs/' + id + '/result')).data.checks.length, 2);
     assert.equal((await http('/jobs', 'POST', { input_type: 'source_text', source: { body } })).data.error.code, 'shortus_key_missing');
     assert.equal(createRequests.length, 1);
@@ -237,13 +269,21 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     await assert.rejects(demos.export(id), /예시 검사/);
     const imported = {
       ...seed, job: { ...seed.job, id: randomUUID() }, evaluation: { ...seed.evaluation, id: randomUUID() },
+      llm_calls: [
+        { call_type: 'L2', repetition: 3, attempt: 1, call_status: 'ok', latency_ms: 2, usage: null },
+        { call_type: 'L2', attempt: 1, call_status: 'ok', latency_ms: 2, usage: null },
+      ],
     };
     await assert.rejects(demos.load({ ...imported, evaluation: { ...imported.evaluation, decision: 'PASS' } }), /일치하지/);
     assert.equal((await http('/jobs/' + imported.job.id)).status, 404);
     assert.equal(await demos.load(imported), true);
     assert.equal(await demos.load(imported), false);
     assert.equal((await http('/jobs/' + imported.job.id)).data.is_demo, true);
-    assert.equal((await http('/jobs/' + imported.job.id + '/result')).data.is_demo, true);
+    const demoResult = (await http('/jobs/' + imported.job.id + '/result')).data;
+    assert.equal(demoResult.is_demo, true);
+    assert.deepEqual(demoResult.validation_scope, ['source_title_missing']);
+    assert.deepEqual(demoResult.llm_calls.map(call => call.repetition), [1, 3]);
+    assert.equal(demoResult.checks.filter(check => check.usage === 'measurement').length, 6);
     assert.deepEqual((await http('/evaluations?demo=only')).data.items.map(item => item.job_id), [imported.job.id]);
     assert.equal((await http('/evaluations?demo=exclude')).data.items.some(item => item.job_id === imported.job.id), false);
     assert.equal(await demos.clear(), 1);
@@ -253,9 +293,12 @@ test('API, queue and PostgreSQL with saved ShortUs and LLM responses', { timeout
     const seedDirectory = join(fixtureDir, 'seed');
     assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /0건/);
     await mkdir(seedDirectory);
-    await writeFile(join(seedDirectory, 'fixture.json'), JSON.stringify(imported));
+    const legacy = { ...imported, evaluation: { ...imported.evaluation } };
+    delete legacy.evaluation.validation_scope;
+    await writeFile(join(seedDirectory, 'fixture.json'), JSON.stringify(legacy));
     assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /1건/);
     assert.match(await runDemoCommand(demos, seedDirectory, ['load']), /0건/);
+    assert.equal((await http('/jobs/' + legacy.job.id + '/result')).data.validation_scope, null);
     assert.equal((await http('/evaluations?demo=only')).data.total, 1);
     assert.match(await runDemoCommand(demos, seedDirectory, ['clear']), /1건/);
   } finally {

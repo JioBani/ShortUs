@@ -188,7 +188,7 @@ export class ShortusService {
 
   private requireSections(raw: unknown) {
     const sections = toSections(raw);
-    if (!sections) {
+    if (!sections?.length || sections.some(({ text }) => !text.length)) {
       throw new CollectionError('shortus_generation_failed', '쇼더스 대본의 섹션이 비어 있거나 형식이 잘못됐습니다.', null, raw);
     }
     return sections;

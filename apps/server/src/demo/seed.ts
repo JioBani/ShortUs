@@ -17,13 +17,18 @@ export interface DemoSeed {
   source: { title: string | null; body: string; source_type: SourceType | null } | null;
   script: { sections: Section[]; generation_params: Record<string, unknown> | null };
   policy: { id: string; label: string; content: Record<string, unknown> };
-  evaluation: { id: string; decision: Decision; reason_codes: DecisionReason[]; prompt_version: string; judge_version: string; created_at: string };
+  evaluation: {
+    id: string; decision: Decision; reason_codes: DecisionReason[]; validation_scope?: string[] | null;
+    prompt_version: string; judge_version: string; created_at: string;
+  };
   checks: SeedCheck[];
-  llm_calls: { call_type: string; attempt: number; call_status: LlmCallStatus; latency_ms: number; usage: LlmUsage | null }[];
+  llm_calls: {
+    call_type: string; repetition?: number; attempt: number; call_status: LlmCallStatus; latency_ms: number; usage: LlmUsage | null;
+  }[];
 }
 
-const object = (properties: Record<string, unknown>) => ({
-  type: 'object', additionalProperties: false, required: Object.keys(properties), properties,
+const object = (properties: Record<string, unknown>, optional: string[] = []) => ({
+  type: 'object', additionalProperties: false, required: Object.keys(properties).filter(key => !optional.includes(key)), properties,
 });
 const string = { type: 'string' };
 const text = (maxLength: number) => ({ ...string, minLength: 1, maxLength });
@@ -43,30 +48,31 @@ const checkSeed = addFormats(new Ajv()).compile<DemoSeed>(object({
     source_type: { enum: ['news', 'blog', 'community', 'product', 'other', null] },
   })),
   script: object({
-    sections: { ...array(object({ index: { type: 'integer', minimum: 1 }, role: string, text: { ...string, minLength: 1 } })), minItems: 1 },
+    sections: array(object({ index: { type: 'integer', minimum: 1 }, role: string, text: string })),
     generation_params: nullable({ type: 'object' }),
   }),
   policy: object({ id: { ...string, pattern: '^[a-f0-9]{64}$' }, label: text(40), content: { type: 'object' } }),
   evaluation: object({
     id: uuid, decision: { enum: ['PASS', 'REVISE', 'REVIEW'] },
     reason_codes: array({ enum: ['gate_violation', 'gate_unresolved', 'gate_not_measured', 'gate_execution_failed', 'no_gate_passed', 'all_gates_passed'] }),
+    validation_scope: nullable(array({ enum: ['model_not_validated', 'source_title_missing'] })),
     prompt_version: { ...string, pattern: '^[a-f0-9]{12}$' }, judge_version: text(40), created_at: date,
-  }),
+  }, ['validation_scope']),
   checks: array(object({
-    check_id: text(64), check_name: text(100), usage: { enum: ['gate', 'diagnostic'] },
+    check_id: text(64), check_name: text(100), usage: { enum: ['gate', 'diagnostic', 'measurement'] },
     status: { enum: ['pass', 'violation', 'unresolved', 'not_applicable', 'not_measured', 'execution_failed'] },
     provenance: { enum: ['code', 'model', 'unmeasured'] }, reason_code: nullable(text(40)), summary: nullable(string),
     evidence: array(object({ kind: { enum: ['script', 'source'] }, section: nullable({ type: 'integer', minimum: 1 }), quote: nullable(string) })),
     value: {},
   })),
   llm_calls: array(object({
-    call_type: text(64), attempt: { enum: [1, 2] },
+    call_type: text(64), repetition: { enum: [1, 2, 3] }, attempt: { enum: [1, 2] },
     call_status: { enum: ['ok', 'timeout', 'parse_error', 'schema_error', 'process_error'] }, latency_ms: integer,
     usage: nullable(object({
       input_tokens: nullable(integer), output_tokens: nullable(integer),
       cost_usd: nullable({ type: 'number', minimum: 0 }), model: nullable(string),
     })),
-  })),
+  }, ['repetition'])),
 }));
 
 export function parseSeed(input: unknown): DemoSeed {

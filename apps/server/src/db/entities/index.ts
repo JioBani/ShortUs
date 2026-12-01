@@ -68,6 +68,7 @@ export class Evaluation {
   @Column('uuid', { name: 'job_id' }) jobId!: string;
   @Column('enum', { enumName: 'decision', enum: ['PASS', 'REVISE', 'REVIEW'] }) decision!: Decision;
   @Column('text', { name: 'reason_codes', array: true }) reasonCodes!: DecisionReason[];
+  @Column('text', { name: 'validation_scope', array: true, nullable: true }) validationScope!: string[] | null;
   @Column('char', { name: 'policy_version_id', length: 64 }) policyVersionId!: string;
   @Column('char', { name: 'prompt_version', length: 12 }) promptVersion!: string;
   @Column('varchar', { name: 'judge_version', length: 40 }) judgeVersion!: string;
@@ -89,7 +90,7 @@ export class CheckResult {
   @Column('uuid', { name: 'evaluation_id' }) evaluationId!: string;
   @Column('varchar', { name: 'check_id', length: 64 }) checkId!: string;
   @Column('varchar', { name: 'check_name', length: 100 }) checkName!: string;
-  @Column('enum', { enumName: 'check_usage', enum: ['gate', 'diagnostic'] }) usage!: CheckUsage;
+  @Column('enum', { enumName: 'check_usage', enum: ['gate', 'diagnostic', 'measurement'] }) usage!: CheckUsage;
   @Column('enum', {
     enumName: 'check_status',
     enum: ['pass', 'violation', 'unresolved', 'not_applicable', 'not_measured', 'execution_failed'],
@@ -108,10 +109,12 @@ export class CheckResult {
 @Entity('llm_call')
 @Index('llm_call_job_id_idx', ['jobId'])
 @Check('llm_call_attempt_check', '(attempt = ANY (ARRAY[1, 2]))')
+@Check('llm_call_repetition_check', '(repetition = ANY (ARRAY[1, 2, 3]))')
 export class LlmCall {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column('uuid', { name: 'job_id' }) jobId!: string;
   @Column('varchar', { name: 'call_type', length: 64 }) callType!: string;
+  @Column('smallint', { default: 1 }) repetition!: number;
   @Column('smallint') attempt!: number;
   @Column('text') prompt!: string;
   @Column('text', { name: 'raw_output', nullable: true }) rawOutput!: string | null;

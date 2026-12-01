@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { JobService } from '../job/job.service';
 import { JudgeService } from '../judge/judge.service';
+import { kiwiResourceStatus } from '../judge/shared/kiwi';
 import { LlmAuthService } from '../llm/auth/llm-auth.service';
 import { ShortusService } from '../shortus/shortus.service';
 import { ApiError } from './api-error';
@@ -44,8 +45,13 @@ export class HealthController {
   @Get('integrations')
   async integrations() {
     const [shortus, llm] = await Promise.all([this.shortus.status(), this.auth.health()]);
+    const { provider, provider_models: fixedModels } = this.judge.policy.content.llm;
     return {
-      shortus, llm, default_provider: this.judge.policy.content.llm.provider,
+      shortus,
+      llm: llm.map(status => ({
+        ...status, default_model: fixedModels?.[status.provider] ?? status.default_model,
+      })),
+      default_provider: provider, model_locked: Boolean(fixedModels), resources: [kiwiResourceStatus()],
       llm_required: this.judge.llmRequired, checked_at: new Date().toISOString(),
     };
   }

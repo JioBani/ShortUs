@@ -44,10 +44,9 @@ const checkJob = ajv.compile({
             properties: {
               sections: {
                 type: 'array',
-                minItems: 1,
                 items: {
                   type: 'object',
-                  properties: { role: string, text: { ...string, minLength: 1 } },
+                  properties: { role: string, text: string },
                   required: ['role', 'text'],
                 },
               },
