@@ -35,7 +35,8 @@ export interface paths {
         };
         /**
          * 작업 상태 조회
-         * @description 대시보드가 2초 간격으로 폴링한다. `done`이면 결과를 조회한다.
+         * @description `done`이면 결과를 조회한다. 호출 서버는 3초, 진행률을 보이는 화면은 판정 중 1초 간격을 권한다.
+         *     `progress`는 판정 중에만 있고 서버 메모리에만 있다. 항목별 통과·위반은 담지 않는다.
          */
         get: operations["getJob"];
         put?: never;
@@ -303,7 +304,41 @@ export interface components {
             job_id: string;
             status: components["schemas"]["JobStatusValue"];
         };
+        /** @description LLM 검사의 회차 진행. 회차는 다수결의 한 표다. 재시도는 같은 회차이므로 예정 수를 늘리지 않는다. 코드 검사는 담지 않는다. 남은 시간은 제공하지 않는다 */
+        JobProgress: {
+            /** @description 예정 회차. 원문 없음·빈 대본처럼 실행하지 않는 검사는 제외하고 자원이 없어 건너뛰면 줄어든다. LLM 검사가 없으면 0 */
+            total_repetitions: number;
+            /** @description 호출과 해석이 끝난 회차. 통과라는 뜻이 아님 */
+            succeeded_repetitions: number;
+            /** @description 재시도 후에도 실행에 실패한 회차 */
+            failed_repetitions: number;
+            /** @description 예정 회차를 정한 뒤 지난 시간 */
+            elapsed_ms: number;
+            checks: {
+                check_id: string;
+                check_name: string;
+                /**
+                 * @description pending은 시작한 회차 없음
+                 * @enum {string}
+                 */
+                status: "pending" | "running" | "done";
+                total_repetitions: number;
+                succeeded_repetitions: number;
+                failed_repetitions: number;
+            }[];
+            /** @description 지금 실행 중인 호출. 동시 실행 자리를 기다리는 호출은 없음 */
+            running: {
+                check_id: string;
+                repetition: number;
+                /** @description 2이면 재시도 */
+                attempt: number;
+                /** @description 이 시도가 시작된 뒤 지난 시간 */
+                elapsed_ms: number;
+            }[];
+        };
         JobStatus: {
+            /** @description 판정 진행. status가 judging이고 예정 회차를 정한 뒤에만 있고 그 밖에는 null */
+            progress: components["schemas"]["JobProgress"] | null;
             /** @description 미리 저장한 예시 데이터인지 */
             is_demo: boolean;
             /** Format: uuid */

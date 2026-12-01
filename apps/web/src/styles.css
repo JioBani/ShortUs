@@ -57,6 +57,11 @@ select.su-input { appearance: none; padding-right: 32px; background-image: linea
 .notice-stack p { margin-top: 4px; }
 .progress-card { gap: 14px; max-width: 760px; }
 .progress-card ol { list-style: none; padding: 0; margin: 0; }
+.llm-progress { display: grid; gap: 10px; border-top: 1px solid var(--su-line); padding-top: 14px; }
+.llm-progress-checks, .llm-progress-attempts { padding: 0; margin: 0; list-style: none; }
+.llm-progress-checks > li { border-top: 1px solid var(--su-line); padding: 9px 0; overflow-wrap: anywhere; }
+.llm-progress-meta, .llm-progress-attempts { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.llm-progress-attempts { margin-top: 5px; }
 .job-id, .failure-code, .check-id { font-family: var(--su-font-mono); overflow-wrap: anywhere; }
 .failure-code, .check-id { font-size: .75rem; }
 .result-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; }

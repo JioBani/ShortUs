@@ -135,6 +135,10 @@ export function mockApi(contractPath: URL): Plugin {
             if (job) {
               const elapsed = Date.now() - job.created;
               const status = elapsed < 1000 ? 'queued' : elapsed < 3000 ? 'collecting' : elapsed < 5000 ? 'judging' : 'done';
+              const progress: Schema['JobStatus']['progress'] = status === 'judging' ? {
+                total_repetitions: 0, succeeded_repetitions: 0, failed_repetitions: 0,
+                elapsed_ms: elapsed - 3000, checks: [], running: [],
+              } : null;
               if (match[2]) {
                 return status === 'done' ? send(response, 200, detail(match[1], job)) :
                   send(response, 409, { error: { code: 'job_not_done', message: '작업이 아직 진행 중입니다.' } });
@@ -142,7 +146,7 @@ export function mockApi(contractPath: URL): Plugin {
               return send(response, 200, {
                 job_id: match[1], input_type: job.input.input_type, status, failure_code: null, failure_detail: null,
                 shortus_script_id: null, evaluation_id: status === 'done' ? match[1] : null,
-                is_demo: false, created_at: new Date(job.created).toISOString(),
+                is_demo: false, progress, created_at: new Date(job.created).toISOString(),
               });
             }
           }

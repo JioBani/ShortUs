@@ -63,7 +63,7 @@ export const api = {
   health: async (signal?: AbortSignal) => unwrap(await client.getIntegrationHealth({ signal })),
   create: async (body: Schema['JobCreateRequest']) => unwrap(await client.createJob({ body })),
   job: async (jobId: string, signal?: AbortSignal) =>
-    unwrap(await client.getJob({ params: { path: { jobId } }, signal })),
+    unwrap(await client.getJob({ params: { path: { jobId } }, signal, cache: 'no-store' })),
   result: async (jobId: string, signal?: AbortSignal) =>
     unwrap(await client.getJobResult({ params: { path: { jobId } }, signal })),
   evaluations: async (query: EvaluationQuery, signal?: AbortSignal) =>
