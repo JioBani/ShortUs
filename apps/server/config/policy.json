@@ -1,5 +1,5 @@
 {
-  "label": "shorts-quality-1.1",
+  "label": "shorts-quality-1.2",
   "usage": {
     "C1": "gate",
     "C4": "gate",
@@ -26,7 +26,7 @@
     "provider": "codex",
     "model": "gpt-6.2-sol",
     "effort": "low",
-    "timeout_ms": 60000,
+    "timeout_ms": 120000,
     "provider_models": { "codex": "gpt-6.2-sol", "claude-code": "sonnet" },
     "repeats": 3,
     "validated": { "provider": "codex", "model": "gpt-6.2-sol", "effort": "low", "timeout_ms": 240000 }
