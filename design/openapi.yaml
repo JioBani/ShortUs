@@ -410,7 +410,7 @@ components:
       type: object
       required: [role, text]
       properties:
-        role: { type: string, description: 'hook / point / quote / stat / cta. 그 밖의 값은 경고로 표시' }
+        role: { type: string, description: 'hook / point / quote / stat / cta. 그 밖의 값은 구조 항목(C1)의 위반' }
         text: { type: string, description: 빈 문자열은 구조 항목의 위반이 됨 }
     ScriptInput:
       type: object
