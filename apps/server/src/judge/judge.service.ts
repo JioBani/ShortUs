@@ -10,6 +10,7 @@ export interface Judgement extends Verdict {
   policyVersionId: string;
   promptVersion: string;
   judgeVersion: string;
+  validationScope: string[] | null;
 }
 
 export class JudgeService {
@@ -26,8 +27,9 @@ export class JudgeService {
   ) {
     this.active = enabledChecks(policy.content, checks);
     this.llmRequired = requiresLlm(policy.content, checks);
-    this.promptVersion = getPromptVersion(checks);
-    this.params = compileParameters(policy.content, this.active.map(({ check }) => check));
+    const activeChecks = this.active.map(({ check }) => check);
+    this.promptVersion = getPromptVersion(activeChecks);
+    this.params = compileParameters(policy.content, activeChecks);
   }
 
   async judge(input: JudgeInput, options: JudgeOptions): Promise<Judgement> {
@@ -46,6 +48,21 @@ export class JudgeService {
     return {
       ...decide(rows), rows, policyVersionId: this.policy.id,
       promptVersion: this.promptVersion, judgeVersion: this.judgeVersion,
+      validationScope: this.validationScope(input, options),
     };
+  }
+
+  private validationScope(input: JudgeInput, options: JudgeOptions) {
+    const { validated, effort, provider_models } = this.policy.content.llm;
+    if (!validated) return null;
+    const scope: string[] = [];
+    if (this.llmRequired) {
+      const model = provider_models?.[options.provider] ?? options.model;
+      if (validated.provider !== options.provider || validated.model !== model || validated.effort !== effort) {
+        scope.push('model_not_validated');
+      }
+      if (input.source && input.source.title === null) scope.push('source_title_missing');
+    }
+    return scope;
   }
 }

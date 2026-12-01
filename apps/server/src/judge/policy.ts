@@ -4,13 +4,22 @@ import Ajv from 'ajv';
 import type { Check, CheckUsage } from '@shortus/contract';
 import type { CheckContext } from './check-context';
 import { LlmCheck } from './checks/llm-check';
+import { MeasurementCheck } from './checks/measurement-check';
 import type { LlmCall } from './calls/llm-call';
 
 export interface Policy {
   label: string;
   usage: Record<string, CheckUsage>;
   params: { checks: Record<string, unknown>; calls: Record<string, unknown> };
-  llm: { provider: string; model: string; effort: string; timeout_ms: number };
+  llm: {
+    provider: string;
+    model: string;
+    effort: string;
+    timeout_ms: number;
+    provider_models?: Record<string, string>;
+    repeats?: 1 | 3;
+    validated?: { provider: string; model: string; effort: string };
+  };
 }
 
 export interface PolicyVersion {
@@ -30,7 +39,7 @@ const policyValidator = new Ajv().compile({
   additionalProperties: false,
   properties: {
     label: { type: 'string', minLength: 1, maxLength: 40 },
-    usage: { ...map, additionalProperties: { enum: ['gate', 'diagnostic'] } },
+    usage: { ...map, additionalProperties: { enum: ['gate', 'diagnostic', 'measurement'] } },
     params: { ...map, required: ['checks', 'calls'], properties: { checks: map, calls: map } },
     llm: {
       ...map,
@@ -38,11 +47,33 @@ const policyValidator = new Ajv().compile({
       properties: {
         provider: { type: 'string', minLength: 1, maxLength: 20 },
         model: { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,63}$' },
+        provider_models: {
+          type: 'object',
+          required: ['codex', 'claude-code'],
+          additionalProperties: false,
+          properties: {
+            codex: { const: 'gpt-6.2-sol' },
+            'claude-code': { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,63}$' },
+          },
+        },
+        repeats: { enum: [1, 3] },
+        validated: {
+          ...map,
+          required: ['provider', 'model', 'effort'],
+          additionalProperties: false,
+          properties: {
+            provider: { const: 'codex' },
+            model: { const: 'gpt-6.2-sol' },
+            effort: { const: 'low' },
+          },
+        },
         effort: { enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
         timeout_ms: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
       },
     },
   },
+  if: { properties: { llm: { type: 'object', required: ['provider_models'] } } },
+  then: { properties: { llm: { type: 'object', properties: { model: { const: 'gpt-6.2-sol' }, effort: { const: 'low' } } } } },
 });
 
 export function loadPolicy(path: string, checks: Check<CheckContext>[]): PolicyVersion {
@@ -50,6 +81,8 @@ export function loadPolicy(path: string, checks: Check<CheckContext>[]): PolicyV
   const content: unknown = JSON.parse(raw.toString('utf8'));
   if (!policyValidator(content)) throw new Error('Invalid policy file');
   const policy = content as Policy;
+  const { provider_models, provider, model } = policy.llm;
+  if (provider_models && provider_models[provider] !== model) throw new Error('Default LLM model differs from provider_models');
   enabledChecks(policy, checks);
   return { id: createHash('sha256').update(raw).digest('hex'), content: policy };
 }
@@ -60,6 +93,7 @@ export function enabledChecks(policy: Policy, checks: Check<CheckContext>[]) {
   return Object.entries(policy.usage).map(([id, usage]) => {
     const check = registered.get(id);
     if (!check) throw new Error(`Unknown policy check: ${id}`);
+    if ((usage === 'measurement') !== (check instanceof MeasurementCheck)) throw new Error(`Invalid measurement usage: ${id}`);
     return { check, usage };
   });
 }

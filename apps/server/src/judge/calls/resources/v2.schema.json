@@ -1,0 +1,1 @@
+{"type":"object","properties":{"status":{"type":"string","enum":["pass","violation","unresolved","not_applicable"]},"script_quotes":{"type":"array","items":{"type":"string"}},"source_quotes":{"type":"array","items":{"type":"string"}},"reason":{"type":"string"}},"required":["status","script_quotes","source_quotes","reason"],"additionalProperties":false}

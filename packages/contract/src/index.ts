@@ -1,5 +1,5 @@
 export type CheckStatus = 'pass' | 'violation' | 'unresolved' | 'not_applicable' | 'not_measured' | 'execution_failed';
-export type CheckUsage = 'gate' | 'diagnostic';
+export type CheckUsage = 'gate' | 'diagnostic' | 'measurement';
 export type Provenance = 'code' | 'model' | 'unmeasured';
 export type Decision = 'PASS' | 'REVISE' | 'REVIEW';
 export type DecisionReason = 'gate_violation' | 'gate_unresolved' | 'gate_not_measured' | 'gate_execution_failed' | 'no_gate_passed' | 'all_gates_passed';

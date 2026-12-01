@@ -27,19 +27,24 @@ export class CheckContext {
     return this.params.checks.get(id);
   }
 
-  callLlm(call: LlmCall) {
-    let pending = this.calls.get(call.id);
+  get repetitions() {
+    return this.llmSettings.repeats ?? 1;
+  }
+
+  callLlm(call: LlmCall, repetition = 1) {
+    const key = JSON.stringify([call.id, repetition]);
+    let pending = this.calls.get(key);
     if (!pending) {
-      pending = this.runCall(call);
-      this.calls.set(call.id, pending);
+      pending = this.runCall(call, repetition);
+      this.calls.set(key, pending);
     }
     return pending;
   }
 
-  private async runCall(call: LlmCall) {
+  private async runCall(call: LlmCall, repetition: number) {
     if (this.input.source === null && call.inputs.includes('source')) throw new SourceMissing();
     const outputs: CallOutputs = Object.create(null);
-    const dependencies = await Promise.allSettled(call.after.map((dependency) => this.callLlm(dependency)));
+    const dependencies = await Promise.allSettled(call.after.map((dependency) => this.callLlm(dependency, repetition)));
     for (const [index, result] of dependencies.entries()) {
       if (result.status === 'fulfilled') {
         outputs[call.after[index].id] = result.value;
@@ -58,7 +63,9 @@ export class CheckContext {
 
     const result = await this.llm.run({
       ...this.options,
+      model: this.llmSettings.provider_models?.[this.options.provider] ?? this.options.model,
       callId: call.id,
+      repetition,
       prompt: await call.buildPrompt(visible),
       schema: call.schema,
       effort: this.llmSettings.effort,

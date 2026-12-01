@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { JsonSchema, LlmRequest, RawOutput } from '../llm-types';
-import { CliLlmProvider, systemInstruction, type ProcessResult } from './cli-llm-provider';
+import { CliLlmProvider, type ProcessResult } from './cli-llm-provider';
 
 const disabled = [
   'shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'browser_use', 'computer_use',
@@ -48,7 +48,6 @@ export class CodexProvider extends CliLlmProvider {
       '--ignore-user-config', '--ignore-rules', '-c', 'mcp_servers={}', '-c', 'web_search="disabled"', '-c', 'agents.enabled=false',
       ...disabled.flatMap((flag) => ['--disable', flag]),
       '-m', request.model, '-c', `model_reasoning_effort=${JSON.stringify(request.effort)}`,
-      '-c', `developer_instructions=${JSON.stringify(systemInstruction)}`,
       '--color', 'never', '--json', '--output-schema', schema, '-o', join(cwd, 'last.json'), '-',
     ];
   }

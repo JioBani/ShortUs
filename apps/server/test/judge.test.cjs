@@ -90,7 +90,7 @@ test('check registration supports addition, same-ID replacement, and removal via
 });
 
 test('concurrent checks share a call only inside a judgement', async () => {
-  const calls = devChecks[1].calls;
+  const calls = devChecks.find(check => check.id === 'example_llm').calls;
   let invocations = 0;
   class AnotherCheck extends LlmCheck {
     id = 'another';
@@ -135,7 +135,7 @@ test('validates model output and records each retry', async () => {
     },
   };
   const service = new LlmService([provider], { append: async (_, record) => attempts.push(record) });
-  const [call] = devChecks[1].calls;
+  const [call] = devChecks.find(check => check.id === 'example_llm').calls;
   const result = await service.run({ ...options, callId: call.id, prompt: 'prompt', schema: call.schema });
   assert.deepEqual(result, { ok: true, output: response });
   assert.deepEqual(attempts.map(record => [record.attempt, record.status]), [[1, 'schema_error'], [2, 'ok']]);

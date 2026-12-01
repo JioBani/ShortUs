@@ -1,0 +1,382 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "promises",
+    "hook",
+    "internal_pairs",
+    "references",
+    "repetitions",
+    "written_phrases",
+    "term_reviews"
+  ],
+  "properties": {
+    "promises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "promise_id",
+          "sections",
+          "promise_text",
+          "promised_count",
+          "category",
+          "medium",
+          "delivered_units",
+          "status"
+        ],
+        "properties": {
+          "promise_id": {
+            "type": "string",
+            "description": "P1, P2 ... 순서대로"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "promise_text": {
+            "type": "string"
+          },
+          "promised_count": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "category": {
+            "type": "string"
+          },
+          "medium": {
+            "type": "string",
+            "enum": [
+              "script",
+              "offscreen",
+              "unclear"
+            ]
+          },
+          "delivered_units": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "text",
+                "sections"
+              ],
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "fulfilled",
+              "unfulfilled",
+              "unclear"
+            ]
+          }
+        }
+      }
+    },
+    "hook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hook_sections",
+        "hook_type",
+        "expectation",
+        "score",
+        "resolving_sections",
+        "reason"
+      ],
+      "properties": {
+        "hook_sections": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "hook_type": {
+          "type": "string",
+          "enum": [
+            "specific_expectation",
+            "situation_intro",
+            "none",
+            "unclear"
+          ]
+        },
+        "expectation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "score": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "enum": [
+            0,
+            1,
+            2,
+            null
+          ]
+        },
+        "resolving_sections": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "internal_pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "left",
+          "right",
+          "reason"
+        ],
+        "properties": {
+          "left": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity",
+              "attribute",
+              "time",
+              "condition",
+              "value",
+              "span",
+              "section"
+            ],
+            "properties": {
+              "entity": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribute": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "time": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "condition": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "span": {
+                "type": "string"
+              },
+              "section": {
+                "type": "integer"
+              }
+            }
+          },
+          "right": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity",
+              "attribute",
+              "time",
+              "condition",
+              "value",
+              "span",
+              "section"
+            ],
+            "properties": {
+              "entity": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribute": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "time": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "condition": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "span": {
+                "type": "string"
+              },
+              "section": {
+                "type": "integer"
+              }
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "section",
+          "span",
+          "core",
+          "resolved_section",
+          "resolved_span",
+          "reason"
+        ],
+        "properties": {
+          "section": {
+            "type": "integer"
+          },
+          "span": {
+            "type": "string"
+          },
+          "core": {
+            "type": "boolean"
+          },
+          "resolved_section": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resolved_span": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "repetitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "section",
+          "span",
+          "reason"
+        ],
+        "properties": {
+          "section": {
+            "type": "integer"
+          },
+          "span": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "written_phrases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "section",
+          "span",
+          "reason"
+        ],
+        "properties": {
+          "section": {
+            "type": "integer"
+          },
+          "span": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "term_reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "candidate_id",
+          "core",
+          "status",
+          "reason"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string"
+          },
+          "core": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "explained",
+              "unexplained",
+              "unclear"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
