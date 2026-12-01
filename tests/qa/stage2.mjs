@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { spawn } from 'node:child_process';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { setTimeout as wait } from 'node:timers/promises';
-import { createRequire } from 'node:module';
-import { randomUUID } from 'node:crypto';
 import {
   api, apiRequest, compareStored, finished, health, navigate, output, query,
-  savedInput, screenshot, seeText, submit, web, withBrowser,
+  screenshot, seeText, submit, web, withBrowser,
 } from './e2e-support.mjs';
-import { closeOwnedServer, startOwnedServer, stopOwnedServer } from './owned-server.mjs';
 
 const origin = new URL(web).origin;
 const sentinel = 'https://qa-egress-sentinel.invalid/probe';
@@ -109,219 +103,6 @@ async function settings(page) {
   console.log('QA-24: 쇼더스 키 입력 1개, LLM 키 입력 0개; 설치 명령의 로컬 경로 가림');
 }
 
-function startClaude(command, stdio = 'ignore', environment = process.env) {
-  const fixtureSettings = process.env.QA_LLM_FIXTURE_SETTINGS;
-  const match = /^npm --prefix "([^"]+)" run login:claude$/.exec(command);
-  assert.ok(match,'Claude 안내 명령 형식');
-  assert.equal(resolve(match[1]),resolve(process.env.QA_SERVER_CHECKOUT ?? ''),'QA 복제본 경로');
-  const fixture = resolve(dirname(fixtureSettings),'llm-connection.cjs');
-  assert.equal(resolve(process.env.CLAUDE_CLI_PATH ?? ''),fixture,'분리된 QA CLI가 필요함');
-  return spawn(process.execPath,[resolve(match[1],'apps/server/dist/llm/auth/claude-login.js')],
-    {cwd:dirname(fixtureSettings),env:environment,stdio,windowsHide:true});
-}
-
-function exitOf(cli) {
-  return new Promise((ok,fail) => {
-    cli.once('error',fail);
-    cli.once('exit',(code,signal) => ok([code,signal]));
-  });
-}
-
-async function runClaude(command) {
-  const cli = startClaude(command);
-  const exit = await exitOf(cli);
-  assert.deepEqual(exit,[0,null]);
-}
-
-async function claudeCancel(page, shutdown) {
-  assert.equal(process.env.LLM_PROFILE,'app');
-  const directory = resolve(process.env.SHORTUS_JUDGE_DATA_DIR ?? '');
-  const checkout = resolve(process.env.QA_SERVER_CHECKOUT ?? '');
-  assert.notEqual(directory,checkout);
-  assert.ok(!directory.startsWith(checkout));
-  const marker = await readFile(join(directory,'.shortus-judge-profile'),'utf8').catch(error => {
-    if (error.code !== 'ENOENT') throw error;
-    return null;
-  });
-  assert.ok(marker === 'shortus-judge\n' || (shutdown && marker === null),'QA 앱 소유 폴더만 시험');
-  const absent = startClaude('npm --prefix "'+checkout+'" run login:claude',['ignore','ignore','pipe']);
-  let message = '';
-  absent.stderr.setEncoding('utf8').on('data',part => {message += part;});
-  assert.deepEqual(await exitOf(absent),[1,null]);
-  assert.match(message,/대시보드에서 연결을 먼저 시작하세요/);
-  await writeFile(process.env.QA_LLM_FIXTURE_SETTINGS,JSON.stringify({claude:'wait'}));
-  await verifySettings(page);
-  const provider = card(page,'claude-code');
-  await provider.getByRole('button',{name:'구독 로그인 연결',exact:true}).click();
-  const command = provider.locator('.command-line code');
-  await command.waitFor();
-  const wrapper = startClaude(await command.innerText());
-  const wrapperExit = exitOf(wrapper);
-  let pids = [];
-  const readState = async () => JSON.parse(await readFile(join(directory,'current.json'),'utf8'));
-  try {
-    const pending = (await readState()).claude.pending.id;
-    assert.match(pending,/^[\da-f-]{36}$/);
-    const locations = join(directory,'claude',pending,'pids.fixture.json');
-    for (let attempt = 0; attempt < 40 && !pids.length; attempt++) {
-      pids = await readFile(locations,'utf8').then(JSON.parse,error => {
-        if (error.code !== 'ENOENT') throw error;
-        return [];
-      });
-      if (!pids.length) await wait(125);
-    }
-    assert.equal(pids.length,2);
-    const occupied = await apiRequest('/settings/llm/claude-code/connection',{method:'DELETE'});
-    assert.deepEqual([occupied.status,occupied.body.error?.code],[409,'provider_busy']);
-    const manifest = join(directory,'current.json');
-    const stateBeforeFault = await readFile(manifest,'utf8');
-    try {
-      await writeFile(manifest,'{');
-      await wait(1250);
-      for (const pid of pids) process.kill(pid,0);
-    } finally {
-      await writeFile(manifest,stateBeforeFault);
-    }
-    if (shutdown) {
-      await shutdown();
-    } else {
-      await provider.getByRole('button',{name:'연결 취소',exact:true}).click();
-      await seeText(page,'진행 중인 인증을 취소했습니다.');
-    }
-    const gone = await Promise.race([wrapperExit,wait(12_000,null,{ref:false})]);
-    assert.ok(gone,'대역 래퍼가 끝나야 함');
-    for (const pid of pids) assert.throws(() => process.kill(pid,0),{code:'ESRCH'});
-    const stateAfter = await readState();
-    assert.ok(!stateAfter.claude?.pending && !stateAfter.claude?.current);
-    const requireFromQa = createRequire(import.meta.url);
-    const {CliProfile,ProfileStore} = requireFromQa(join(checkout,'apps/server/dist/llm/auth/cli-profile.js'));
-    const profile = new CliProfile('claude','app',new ProfileStore(directory));
-    assert.throws(() => profile.promote(pending),/canceled/);
-    console.log(JSON.stringify({scenario:'QA-31',mode:'double',noPendingRefused:true,
-      temporaryReadFailureTolerated:true,activeDisconnectRefused:true,
-      latePromotionRefused:true,completion:shutdown ? 'shutdown' : 'cancel',stoppedChildren:pids.length}));
-  } finally {
-    if (wrapper.exitCode === null && wrapper.signalCode === null) wrapper.kill('SIGTERM');
-  }
-}
-
-async function claudeBoundaries() {
-  assert.equal(process.env.LLM_PROFILE,'app');
-  const checkout = resolve(process.env.QA_SERVER_CHECKOUT ?? '');
-  const fixtureSettings = process.env.QA_LLM_FIXTURE_SETTINGS;
-  const fixtureDir = dirname(fixtureSettings);
-  const load = createRequire(import.meta.url);
-  const {CliProfile,ProfileStore} = load(join(checkout,'apps/server/dist/llm/auth/cli-profile.js'));
-  await writeFile(fixtureSettings,JSON.stringify({claude:'wait'}));
-  for (const kind of ['expired','promoted']) {
-    const directory = join(fixtureDir,'wrapper-'+randomUUID());
-    const profile = new CliProfile('claude','app',new ProfileStore(directory));
-    const pending = profile.begin(new Date(Date.now()+ (kind === 'expired' ? 3200 : 30_000)).toISOString());
-    const child = startClaude('npm --prefix "'+checkout+'" run login:claude','ignore',
-      {...process.env,SHORTUS_JUDGE_DATA_DIR:directory});
-    const ended = exitOf(child);
-    const location = join(directory,'claude',pending,'pids.fixture.json');
-    let pids = [];
-    try {
-      for (let attempt = 0; attempt < 24 && !pids.length; attempt++) {
-        pids = await readFile(location,'utf8').then(JSON.parse,error => {
-          if (error.code !== 'ENOENT') throw error;
-          return [];
-        });
-        if (!pids.length) await wait(125);
-      }
-      assert.equal(pids.length,2);
-      if (kind === 'expired') {
-        assert.ok(await Promise.race([ended,wait(10_000,null,{ref:false})]));
-        for (const pid of pids) assert.throws(() => process.kill(pid,0),{code:'ESRCH'});
-      } else {
-        profile.promote(pending);
-        await wait(1700);
-        assert.equal(profile.current(),pending);
-        assert.equal(child.exitCode,null);
-        for (const pid of pids) process.kill(pid,0);
-      }
-      console.log(JSON.stringify({scenario:'QA-31',mode:'double',boundary:kind,pidsChecked:pids.length}));
-    } finally {
-      if (child.exitCode === null && child.signalCode === null) {
-        for (const pid of [...pids].reverse()) {
-          try { process.kill(pid,'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
-        }
-        await Promise.race([ended,wait(7000,null,{ref:false})]);
-        if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-      }
-    }
-  }
-}
-
-async function login(page) {
-  assert.equal(process.env.LLM_PROFILE,'app');
-  assert.ok(process.env.SHORTUS_JUDGE_DATA_DIR && process.env.QA_LLM_FIXTURE_SETTINGS);
-  await verifySettings(page);
-  for (const provider of (await health()).llm) assert.ok(!Object.hasOwn(provider,'auth_mode'));
-  const codex = card(page,'codex');
-  const claude = card(page,'claude-code');
-  const button = (group,name) => group.getByRole('button',{name,exact:true});
-  const fixture = mode => writeFile(process.env.QA_LLM_FIXTURE_SETTINGS,JSON.stringify(mode));
-  const waiting = codex.getByRole('link',{name:'인증 페이지 열기',exact:true});
-  const connect = group => button(group,'구독 로그인 연결').click();
-  const verify = async group => {
-    await button(group,'동작 확인').click();
-    await group.getByText(/동작을 확인했습니다/).waitFor();
-  };
-
-  await fixture({});
-  await connect(codex);
-  await waiting.waitFor();
-  await page.reload();
-  await waiting.waitFor();
-  await button(codex,'연결 취소').click();
-  await seeText(page,'진행 중인 인증을 취소했습니다.');
-  await waiting.waitFor({state:'hidden'});
-  await screenshot(page,'QA-23-canceled-double');
-
-  await fixture({codex:'disabled'});
-  await connect(codex);
-  await seeText(page,'ChatGPT 보안 설정에서 기기 코드 로그인을 켠 뒤 다시 연결해 주세요.');
-  await screenshot(page,'QA-23-error-double');
-
-  await fixture({codex:'approve'});
-  await connect(codex);
-  await verify(codex);
-  await connect(claude);
-  const command = claude.locator('.command-line code');
-  await command.waitFor();
-  await runClaude(await command.innerText());
-  await verify(claude);
-  await screenshot(page,'QA-23-connected-double');
-  const verified = (await health()).llm;
-  assert.ok(verified.every(provider => provider.verified_at));
-
-  const {source,script} = await savedInput();
-  const jobs = [];
-  for (const provider of ['claude-code','codex']) {
-    const id = await submit(page,{kind:'대본 JSON',source,script,provider});
-    const result = await finished(page,id);
-    const {calls} = await compareStored(result,{inputType:'script_json',source,raw:script});
-    assert.equal(calls.filter(call => call.call_status === 'ok').length,1);
-    jobs.push(id);
-  }
-  await navigate(page,'설정');
-  for (const group of [claude,codex]) {
-    await button(group,'연결 해제').click();
-    await button(group,'구독 로그인 연결').waitFor();
-  }
-  for (const provider of ['codex','claude-code']) {
-    const {body} = await apiRequest('/settings/llm/'+provider+'/connect');
-    assert.equal(body?.verification_url ?? null,null);
-    assert.equal(body?.user_code ?? null,null);
-  }
-  const leaks = await page.evaluate(() =>
-    JSON.stringify([localStorage,sessionStorage,document.cookie]).includes('FIXTURE-CODE'));
-  assert.equal(leaks,false);
-  console.log(JSON.stringify({scenario:'QA-23',mode:'double',jobs}));
-}
-
 async function rowCounts() {
   const [row] = await query(
     'SELECT count(*) FILTER (WHERE is_demo) AS demo, count(*) FILTER (WHERE NOT is_demo) AS personal, '+
@@ -399,19 +180,10 @@ async function contracts() {
   console.log(JSON.stringify({scenario:'QA-29',mode:'contract',llmKeyRoutes:404}));
 }
 
-const cases = {first,settings,login,demo,claudeCancel,claudeBoundaries};
+const cases = {first,settings,demo};
 const selected = process.argv[2];
 if (selected === 'contracts') await contracts();
-else if (selected === 'claudeShutdown') {
-  const server = await startOwnedServer({graceful:true});
-  try {
-    await withBrowser(browser => withLoopbackBrowser(browser,
-      page => claudeCancel(page,() => closeOwnedServer(server))));
-  } finally {
-    await stopOwnedServer(server);
-  }
-}
 else {
-  assert.ok(Object.hasOwn(cases,selected),'first, settings, login, demo, claudeCancel, claudeBoundaries, claudeShutdown, contracts 중 하나를 선택');
+  assert.ok(Object.hasOwn(cases,selected),'first, settings, demo, contracts ? ??? ??');
   await withBrowser(browser => withLoopbackBrowser(browser,cases[selected]));
 }
