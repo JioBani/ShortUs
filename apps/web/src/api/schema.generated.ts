@@ -773,7 +773,7 @@ export interface operations {
                      *       },
                      *       "script": {
                      *         "snapshot_id": "6c7d8e9f-0a1b-4c2d-9e3f-4a5b6c7d8e9f",
-                     *         "shortus_script_id": "7a142222-2e2c-430c-88ac-f0afa98b6f1d",
+                     *         "shortus_script_id": "00000000-0000-4000-8000-000000000001",
                      *         "sections": [
                      *           {
                      *             "index": 1,
@@ -867,7 +867,7 @@ export interface operations {
                      *           "reason_codes": [
                      *             "gate_violation"
                      *           ],
-                     *           "shortus_script_id": "7a142222-2e2c-430c-88ac-f0afa98b6f1d",
+                     *           "shortus_script_id": "00000000-0000-4000-8000-000000000001",
                      *           "source_title": "무선 충전 패드 소개",
                      *           "source_type": "product",
                      *           "policy_label": "v0.1",
