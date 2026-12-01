@@ -1,0 +1,823 @@
+{
+  "format": 1,
+  "job": {
+    "id": "5df77de4-b6fa-45e2-9c06-1da9f93a60b5",
+    "input_type": "source_text",
+    "llm_provider": "codex",
+    "llm_model": "gpt-6.2-sol",
+    "created_at": "2026-12-01T12:37:08.744Z"
+  },
+  "source": {
+    "title": "푸른마을 책 교환 행사",
+    "body": "푸른마을도서관은 오는 토요일 오전 10시부터 정오까지 1층 로비에서 어린이 책 교환 행사를 연다. 읽은 어린이 책을 최대 3권까지 가져오면 같은 수의 책으로 바꿀 수 있다. 참가비는 없고 별도 신청도 필요 없다. 훼손이 심한 책은 교환할 수 없다. 비가 와도 행사는 실내에서 예정대로 열린다.",
+    "source_type": null
+  },
+  "script": {
+    "sections": [
+      {
+        "index": 1,
+        "role": "hook",
+        "text": "푸른마을도서관 책 교환 행사엔 바꿀 수 없는 책도 있어요."
+      },
+      {
+        "index": 2,
+        "role": "point",
+        "text": "오는 토요일 오전 10시부터 정오까지 1층 로비에서 어린이 책을 바꿉니다."
+      },
+      {
+        "index": 3,
+        "role": "point",
+        "text": "최대 3권까지 같은 수의 책으로 바꾸지만 훼손이 심한 책은 교환할 수 없죠."
+      },
+      {
+        "index": 4,
+        "role": "cta",
+        "text": "비가 와도 어린이 책 교환 행사는 실내에서 예정대로 열린대요."
+      }
+    ],
+    "generation_params": null
+  },
+  "policy": {
+    "id": "9a04a648db7598fa6b3d20302e9ac7685272aa7243b3360feaa87fe091a56ccd",
+    "label": "shorts-quality-1.2",
+    "content": {
+      "label": "shorts-quality-1.2",
+      "usage": {
+        "C1": "gate",
+        "C4": "gate",
+        "L2": "gate",
+        "L4": "gate",
+        "L8": "gate",
+        "C3": "diagnostic",
+        "L5": "diagnostic",
+        "L9": "diagnostic",
+        "C5": "measurement",
+        "C6": "measurement",
+        "C7": "measurement",
+        "C8": "measurement",
+        "C9": "measurement",
+        "C13": "measurement"
+      },
+      "params": {
+        "checks": {
+          "C1": {
+            "sections_min": 4,
+            "sections_max": 7,
+            "chars_min": 5,
+            "chars_max": 300,
+            "roles": [
+              "hook",
+              "point",
+              "quote",
+              "stat",
+              "cta"
+            ]
+          }
+        },
+        "calls": {}
+      },
+      "llm": {
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "effort": "low",
+        "timeout_ms": 120000,
+        "provider_models": {
+          "codex": "gpt-6.2-sol",
+          "claude-code": "sonnet"
+        },
+        "repeats": 3,
+        "validated": {
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "effort": "low",
+          "timeout_ms": 240000
+        }
+      }
+    }
+  },
+  "evaluation": {
+    "id": "64ea0203-ae66-45fa-a81c-82ef70044120",
+    "decision": "PASS",
+    "reason_codes": [
+      "all_gates_passed"
+    ],
+    "validation_scope": [],
+    "prompt_version": "e15beceb08c4",
+    "judge_version": "0.1.0+adb7ec7",
+    "created_at": "2026-12-01T12:39:06.449Z"
+  },
+  "checks": [
+    {
+      "check_id": "C1",
+      "check_name": "구조 규격",
+      "usage": "gate",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "섹션 4개의 역할과 글자 수가 규격에 맞습니다.",
+      "evidence": [],
+      "value": {
+        "invalid_roles": [],
+        "out_of_length": [],
+        "section_count": 4,
+        "empty_sections": []
+      }
+    },
+    {
+      "check_id": "C13",
+      "check_name": "관형절",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "한 문장에 관형형 전성어미가 최대 3개 있습니다.",
+      "evidence": [
+        {
+          "kind": "script",
+          "quote": "최대 3권까지 같은 수의 책으로 바꾸지만 훼손이 심한 책은 교환할 수 없죠.",
+          "section": 3
+        }
+      ],
+      "value": {
+        "max": 3,
+        "sentences": [
+          {
+            "id": "T1-1",
+            "count": 2,
+            "section": 1
+          },
+          {
+            "id": "T2-1",
+            "count": 1,
+            "section": 2
+          },
+          {
+            "id": "T3-1",
+            "count": 3,
+            "section": 3
+          },
+          {
+            "id": "T4-1",
+            "count": 0,
+            "section": 4
+          }
+        ]
+      }
+    },
+    {
+      "check_id": "C3",
+      "check_name": "길이 필드 일치",
+      "usage": "diagnostic",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "예상 길이 21.285714285714285초와 계산값이 일치합니다.",
+      "evidence": [],
+      "value": {
+        "max_sec": 100,
+        "target_sec": 35,
+        "computed_sec": 21.29,
+        "reported_sec": 21.29,
+        "formula_match": true
+      }
+    },
+    {
+      "check_id": "C4",
+      "check_name": "읽으면 안 되는 글자",
+      "usage": "gate",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "낭독을 방해하는 표기가 없습니다.",
+      "evidence": [],
+      "value": {
+        "hits": [],
+        "excluded_as_source_quote": []
+      }
+    },
+    {
+      "check_id": "C5",
+      "check_name": "읽기 음절과 필요 발화율",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "읽기형 108음절, 예상 25.7초입니다. 35초에 읽으려면 초당 3.09음절이 필요합니다.",
+      "evidence": [],
+      "value": {
+        "est_sec": 25.7,
+        "target_sec": 35,
+        "raw_syllables": 105,
+        "required_rate": 3.09,
+        "read_syllables": 108,
+        "unresolved_readings": []
+      }
+    },
+    {
+      "check_id": "C6",
+      "check_name": "말투와 종결형",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "합쇼체 1문장, 해요체 3문장, 반말·해라체 0문장, 기타 0문장입니다.",
+      "evidence": [],
+      "value": {
+        "switches": [
+          {
+            "to": "T2-1",
+            "from": "T1-1",
+            "to_style": "hapsyo",
+            "from_style": "haeyo"
+          },
+          {
+            "to": "T3-1",
+            "from": "T2-1",
+            "to_style": "haeyo",
+            "from_style": "hapsyo"
+          }
+        ],
+        "distribution": {
+          "haeyo": 3,
+          "other": 0,
+          "banmal": 0,
+          "hapsyo": 1
+        }
+      }
+    },
+    {
+      "check_id": "C7",
+      "check_name": "어휘 등급",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "일반명사 26개 중 목록에 있는 것은 25개입니다(1등급 16개, 2등급 5개, 3등급 3개, 4등급 1개, 5등급 0개). 제목의 주제어를 제외하면 미등록 1개, 5등급 0개입니다.",
+      "evidence": [
+        {
+          "kind": "script",
+          "quote": "층",
+          "section": 2
+        }
+      ],
+      "value": {
+        "grade5": [],
+        "matched": 25,
+        "unlisted": [
+          {
+            "word": "층",
+            "section": 2
+          }
+        ],
+        "ambiguous": [
+          {
+            "word": "교환",
+            "grades": [
+              2,
+              4
+            ],
+            "section": 1
+          },
+          {
+            "word": "행사",
+            "grades": [
+              1,
+              4
+            ],
+            "section": 1
+          },
+          {
+            "word": "수",
+            "grades": [
+              4,
+              5
+            ],
+            "section": 3
+          },
+          {
+            "word": "교환",
+            "grades": [
+              2,
+              4
+            ],
+            "section": 3
+          },
+          {
+            "word": "비",
+            "grades": [
+              1,
+              3,
+              5
+            ],
+            "section": 4
+          },
+          {
+            "word": "교환",
+            "grades": [
+              2,
+              4
+            ],
+            "section": 4
+          },
+          {
+            "word": "행사",
+            "grades": [
+              1,
+              4
+            ],
+            "section": 4
+          }
+        ],
+        "grade_dist": {
+          "1": 16,
+          "2": 5,
+          "3": 3,
+          "4": 1,
+          "5": 0
+        },
+        "nouns_total": 26
+      }
+    },
+    {
+      "check_id": "C8",
+      "check_name": "명사 최대 연속",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "명사는 최대 6개 연속으로 나오고, 명사형 전성어미는 0개입니다.",
+      "evidence": [
+        {
+          "kind": "script",
+          "quote": "푸른마을도서관 책 교환 행사",
+          "section": 1
+        },
+        {
+          "kind": "script",
+          "quote": "토요일 오전 10시",
+          "section": 2
+        },
+        {
+          "kind": "script",
+          "quote": "어린이 책 교환 행사",
+          "section": 4
+        }
+      ],
+      "value": {
+        "max_run": 6,
+        "runs_ge_4": [
+          {
+            "span": "푸른마을도서관 책 교환 행사",
+            "length": 6,
+            "section": 1
+          },
+          {
+            "span": "토요일 오전 10시",
+            "length": 4,
+            "section": 2
+          },
+          {
+            "span": "어린이 책 교환 행사",
+            "length": 4,
+            "section": 4
+          }
+        ],
+        "max_run_span": "푸른마을도서관 책 교환 행사",
+        "max_run_section": 1,
+        "nominal_endings": 0
+      }
+    },
+    {
+      "check_id": "C9",
+      "check_name": "문장 길이",
+      "usage": "measurement",
+      "status": "pass",
+      "provenance": "code",
+      "reason_code": null,
+      "summary": "4문장, 평균 10어절(최대 12), 평균 27음절(최대 30)입니다.",
+      "evidence": [],
+      "value": {
+        "max_id": "T3-1",
+        "sentences": [
+          {
+            "id": "T1-1",
+            "eojeol": 9,
+            "syllables": 23
+          },
+          {
+            "id": "T2-1",
+            "eojeol": 10,
+            "syllables": 30
+          },
+          {
+            "id": "T3-1",
+            "eojeol": 12,
+            "syllables": 30
+          },
+          {
+            "id": "T4-1",
+            "eojeol": 9,
+            "syllables": 25
+          }
+        ],
+        "max_eojeol": 12,
+        "mean_eojeol": 10,
+        "max_syllables": 30,
+        "mean_syllables": 27
+      }
+    },
+    {
+      "check_id": "L2",
+      "check_name": "수치·대상·검산",
+      "usage": "gate",
+      "status": "pass",
+      "provenance": "model",
+      "reason_code": null,
+      "summary": "행사 날짜와 시간, 장소는 원문과 일치한다. 교환 한도는 최대 3권이며, 교환받는 권수 = 교환에 내는 권수다. 직전 문장에서 어린이 책 교환임을 밝혔고, 훼손이 심한 책은 교환할 수 없다는 조건도 유지했다.",
+      "evidence": [],
+      "value": {
+        "votes": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "repetitions": [
+          {
+            "reason": "행사 날짜와 시간, 장소는 원문과 일치한다. 교환 한도는 최대 3권이며, 교환받는 권수 = 교환에 내는 권수다. 직전 문장에서 어린이 책 교환임을 밝혔고, 훼손이 심한 책은 교환할 수 없다는 조건도 유지했다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "오는 토요일 오전 10시부터 정오까지라는 일정과 1층 로비라는 장소가 일치한다. 교환 한도는 최대 3권이고, 교환 가능 도서를 가져온 권수와 받는 권수의 비율은 1:1이다. 심하게 훼손된 책의 교환 제외와 우천 시 실내 진행 조건도 일치한다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "행사 날짜(오는 토요일), 시간(오전 10시~정오), 장소(1층 로비)가 원문과 일치한다. 교환 한도는 최대 3권이고, 교환받는 책 수 = 가져온 교환 가능 도서 수(최대 3권) × 1로 원문과 같다. 훼손이 심한 책의 교환 제외 조건과 우천 시 실내 진행 조건도 유지된다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          }
+        ]
+      }
+    },
+    {
+      "check_id": "L4",
+      "check_name": "명시적 약속 이행",
+      "usage": "gate",
+      "status": "not_applicable",
+      "provenance": "model",
+      "reason_code": null,
+      "summary": "명시적으로 답을 약속한 구절이 없습니다.",
+      "evidence": [],
+      "value": {
+        "votes": [
+          "not_applicable",
+          "not_applicable",
+          "not_applicable"
+        ],
+        "repetitions": [
+          {
+            "promises": [],
+            "issue_ids": []
+          },
+          {
+            "promises": [],
+            "issue_ids": []
+          },
+          {
+            "promises": [],
+            "issue_ids": []
+          }
+        ]
+      }
+    },
+    {
+      "check_id": "L5",
+      "check_name": "훅의 기대 회수",
+      "usage": "diagnostic",
+      "status": "pass",
+      "provenance": "model",
+      "reason_code": null,
+      "summary": "기대는 어떤 책을 교환할 수 없는지 아는 것이다. T3에서 훼손이 심한 책은 교환할 수 없다고 직접 답한다.",
+      "evidence": [
+        {
+          "kind": "script",
+          "quote": "푸른마을도서관 책 교환 행사엔 바꿀 수 없는 책도 있어요.",
+          "section": 1
+        },
+        {
+          "kind": "script",
+          "quote": "최대 3권까지 같은 수의 책으로 바꾸지만 훼손이 심한 책은 교환할 수 없죠.",
+          "section": 3
+        }
+      ],
+      "value": {
+        "votes": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "repetitions": [
+          {
+            "reason": "기대는 어떤 책을 교환할 수 없는지 아는 것이다. T3에서 훼손이 심한 책은 교환할 수 없다고 직접 답한다.",
+            "status": "pass",
+            "script_quotes": [
+              "푸른마을도서관 책 교환 행사엔 바꿀 수 없는 책도 있어요.",
+              "최대 3권까지 같은 수의 책으로 바꾸지만 훼손이 심한 책은 교환할 수 없죠."
+            ],
+            "source_quotes": []
+          },
+          {
+            "reason": "훅은 어떤 책을 교환할 수 없는지 알려줄 것이라는 기대를 만든다. T3에서 훼손이 심한 책은 교환할 수 없다고 직접 답한다.",
+            "status": "pass",
+            "script_quotes": [
+              "푸른마을도서관 책 교환 행사엔 바꿀 수 없는 책도 있어요.",
+              "최대 3권까지 같은 수의 책으로 바꾸지만 훼손이 심한 책은 교환할 수 없죠."
+            ],
+            "source_quotes": []
+          },
+          {
+            "reason": "훅은 어떤 책을 교환할 수 없는지 알려줄 것이라는 기대를 만든다. T3에서 훼손이 심한 책은 교환할 수 없다고 직접 답한다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          }
+        ]
+      }
+    },
+    {
+      "check_id": "L8",
+      "check_name": "대본 내부 일관성",
+      "usage": "gate",
+      "status": "pass",
+      "provenance": "model",
+      "reason_code": null,
+      "summary": "어린이 책 교환은 최대 3권까지 가능하며, 훼손이 심한 책은 교환 대상에서 제외됩니다. 우천 시에도 실내에서 예정대로 열린다는 안내는 1층 로비에서 진행한다는 설명과 일치합니다.",
+      "evidence": [],
+      "value": {
+        "votes": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "repetitions": [
+          {
+            "reason": "어린이 책 교환은 최대 3권까지 가능하며, 훼손이 심한 책은 교환 대상에서 제외됩니다. 우천 시에도 실내에서 예정대로 열린다는 안내는 1층 로비에서 진행한다는 설명과 일치합니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "어린이 책을 교환한다는 안내와 훼손이 심한 책은 교환할 수 없다는 예외는 양립합니다. 우천 시에도 실내에서 행사를 진행한다는 안내는 1층 로비에서 열린다는 설명과 일치합니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "어린이 책을 교환한다는 안내와 훼손이 심한 책은 교환할 수 없다는 조건은 양립합니다. 비가 와도 실내에서 예정대로 열린다는 안내 역시 1층 로비에서 진행한다는 설명과 일치합니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          }
+        ]
+      }
+    },
+    {
+      "check_id": "L9",
+      "check_name": "지시 대상",
+      "usage": "diagnostic",
+      "status": "pass",
+      "provenance": "model",
+      "reason_code": null,
+      "summary": "교환 대상은 어린이 책으로 특정되고, ‘같은 수’는 교환에 내는 책의 권수를 가리킵니다. 첫 문장의 ‘바꿀 수 없는 책’은 T3에서 훼손이 심한 책으로 구체화됩니다.",
+      "evidence": [],
+      "value": {
+        "votes": [
+          "pass",
+          "pass",
+          "pass"
+        ],
+        "repetitions": [
+          {
+            "reason": "교환 대상은 어린이 책으로 특정되고, ‘같은 수’는 교환에 내는 책의 권수를 가리킵니다. 첫 문장의 ‘바꿀 수 없는 책’은 T3에서 훼손이 심한 책으로 구체화됩니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "책을 바꾸는 행동은 푸른마을도서관의 어린이 책 교환 행사로 일관되게 연결됩니다. ‘같은 수’는 교환에 내는 책의 권수를 가리키며, 첫 문장의 ‘바꿀 수 없는 책’은 T3에서 훼손이 심한 책으로 구체화됩니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          },
+          {
+            "reason": "T1에서 언급한 바꿀 수 없는 책은 T3에서 훼손이 심한 책으로 구체화됩니다. T2와 T4의 장소와 진행 안내도 T1에서 소개한 푸른마을도서관 책 교환 행사로 연결됩니다.",
+            "status": "pass",
+            "script_quotes": [],
+            "source_quotes": []
+          }
+        ]
+      }
+    }
+  ],
+  "llm_calls": [
+    {
+      "call_type": "L2",
+      "repetition": 1,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 6050,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9650,
+        "output_tokens": 112
+      }
+    },
+    {
+      "call_type": "L2",
+      "repetition": 2,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 6673,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9650,
+        "output_tokens": 121
+      }
+    },
+    {
+      "call_type": "L2",
+      "repetition": 3,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 8762,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9648,
+        "output_tokens": 135
+      }
+    },
+    {
+      "call_type": "L5",
+      "repetition": 1,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 27816,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9419,
+        "output_tokens": 130
+      }
+    },
+    {
+      "call_type": "L5",
+      "repetition": 2,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 27116,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9419,
+        "output_tokens": 132
+      }
+    },
+    {
+      "call_type": "L5",
+      "repetition": 3,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 21568,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9417,
+        "output_tokens": 79
+      }
+    },
+    {
+      "call_type": "L8",
+      "repetition": 1,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 5830,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9436,
+        "output_tokens": 94
+      }
+    },
+    {
+      "call_type": "L8",
+      "repetition": 2,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 5831,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9432,
+        "output_tokens": 96
+      }
+    },
+    {
+      "call_type": "L8",
+      "repetition": 3,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 5570,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9432,
+        "output_tokens": 95
+      }
+    },
+    {
+      "call_type": "L9",
+      "repetition": 1,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 22302,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9430,
+        "output_tokens": 96
+      }
+    },
+    {
+      "call_type": "L9",
+      "repetition": 2,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 8316,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9430,
+        "output_tokens": 114
+      }
+    },
+    {
+      "call_type": "L9",
+      "repetition": 3,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 6444,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 9428,
+        "output_tokens": 97
+      }
+    },
+    {
+      "call_type": "call3",
+      "repetition": 1,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 8611,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 11470,
+        "output_tokens": 213
+      }
+    },
+    {
+      "call_type": "call3",
+      "repetition": 2,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 61278,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 11468,
+        "output_tokens": 221
+      }
+    },
+    {
+      "call_type": "call3",
+      "repetition": 3,
+      "attempt": 1,
+      "call_status": "ok",
+      "latency_ms": 56958,
+      "usage": {
+        "model": null,
+        "cost_usd": null,
+        "input_tokens": 11472,
+        "output_tokens": 226
+      }
+    }
+  ]
+}

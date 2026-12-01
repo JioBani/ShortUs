@@ -100,7 +100,7 @@ API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4
 
 ## 예시 데이터
 
-`npm run demo`는 빌드 후 `demo/seed/*.json`을 적재하고 같은 주소에서 대시보드를 시작합니다. 예시 데이터가 있으면 판정 목록에서 **예시** 필터로 조회할 수 있습니다. 시드가 비어 있으면 0건을 적재한 뒤 서버가 정상 시작합니다.
+`npm run demo`는 `demo/seed/*.json`의 완료 판정 5건을 적재하고 같은 주소에서 대시보드를 시작합니다. 쇼더스 키나 LLM 연결 없이 판정 목록의 **예시** 필터에서 실제 14항목 정책의 결과와 근거를 볼 수 있습니다. [예시 데이터 출처와 추출 방법](demo/README.md)
 
 빌드와 PostgreSQL 시작을 마쳤다면 `npm run demo:export -- <작업 UUID>`로 완료된 판정을 내보낼 수 있습니다. 직접 작성한 가상 원문을 쓴 완료 판정만 예시로 배포합니다. `npm run demo:load`를 다시 실행하면 같은 작업 ID를 건너뜁니다. `npm run demo:clear`는 DB에서 예시 판정만 지웁니다.
 
@@ -122,7 +122,7 @@ API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4
 | `SHORTUS_API_KEY` | 빈 값 | 쇼더스 API 키 |
 | `SERVER_PORT` | `4310` | API 포트 |
 | `DB_PORT` | `55432` | Docker Compose가 공개하는 PostgreSQL 포트와 서버 연결 포트 |
-| `APP_PROFILE` | 기본 정책 | `dev`일 때 예시 코드·LLM 검사 두 개를 켭니다. |
+| `APP_PROFILE` | 기본 14항목 정책 | `dev`에서만 개발·확장 예제용 코드·LLM 검사 두 개를 켭니다. |
 | `LLM_PROFILE` | `app` | 앱 전용 연결. 개발용 `system`은 기존 CLI 로그인으로 실행 |
 | `SHORTUS_JUDGE_DATA_DIR` | `${XDG_DATA_HOME:-~/.local/share}/shortus-judge` | 앱 전용 CLI 프로필의 WSL 절대 경로. 저장소, `/mnt`, 기존 CLI 프로필 밖의 폴더 |
 | `CLAUDE_CLI_PATH` | `tools/claude` 설치본 | Claude Code 실행 파일 경로 |
@@ -132,7 +132,7 @@ API 스키마와 요청·응답 형식은 [로컬 API 문서](http://127.0.0.1:4
 
 개발 중 화면과 API를 별도로 실행하려면 `npm run db:start` 후 두 터미널에서 `npm run dev:server`와 `npm run dev:web`을 각각 실행합니다. API 포트를 `4320`으로 바꾸면 웹 터미널에도 `API_PROXY_TARGET=http://127.0.0.1:4320`을 설정합니다. 웹 포트를 바꾸면 두 터미널에 같은 `WEB_PORT`를 적용합니다. PostgreSQL 포트를 바꿀 때는 Docker Compose와 서버에 같은 `DB_PORT`를 적용합니다.
 
-개발 정책은 `APP_PROFILE=dev`를 설정하고 API를 재시작하면 적용됩니다. 개발 정책의 검사 동작을 확인할 때 대시보드에서 Claude Code 또는 Codex를 선택합니다. 각 CLI의 설치 및 인증 상태는 설정에서 확인할 수 있습니다. 같은 대본을 다시 제출하면 새 작업과 판정이 생성됩니다.
+개발 정책은 검사 확장 예제와 개발 시험에 사용합니다. `APP_PROFILE=dev`로 API를 재시작하면 두 예시 검사를 켭니다. 기본 14항목 정책의 실제 판정에는 이 예시 검사들을 쓰지 않습니다. 개발 정책의 검사 동작을 확인할 때 대시보드에서 Claude Code 또는 Codex를 선택합니다. 각 CLI의 설치 및 인증 상태는 설정에서 확인할 수 있습니다. 같은 대본을 다시 제출하면 새 작업과 판정이 생성됩니다.
 
 ## 개발 정책에서 검사 바꾸기
 
