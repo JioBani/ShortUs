@@ -10,18 +10,41 @@ const categories = {
 };
 const scopeCodes = ['model_not_validated', 'source_title_missing'];
 
+function verifyDecision({ checks, decision, reason_codes, gate_check_ids }) {
+  const gates = checks.filter(check => check.usage === 'gate');
+  const violations = gates.filter(check => check.status === 'violation');
+  const reviewReasons = new Map([
+    ['unresolved', 'gate_unresolved'],
+    ['not_measured', 'gate_not_measured'],
+    ['execution_failed', 'gate_execution_failed'],
+  ]);
+  const undecided = gates.filter(check => reviewReasons.has(check.status));
+  const needsReview = [...reviewReasons].filter(([status]) => undecided.some(check => check.status === status));
+  if (violations.length) {
+    assert.equal(decision, 'REVISE');
+    assert.deepEqual(reason_codes, ['gate_violation']);
+    assert.deepEqual([...gate_check_ids].sort(), violations.map(check => check.check_id).sort());
+    return;
+  }
+  if (needsReview.length) {
+    assert.equal(decision, 'REVIEW');
+    assert.deepEqual([...reason_codes].sort(), needsReview.map(([, reason]) => reason).sort());
+    assert.deepEqual([...gate_check_ids].sort(), undecided.map(check => check.check_id).sort());
+    return;
+  }
+  const passed = gates.some(check => check.status === 'pass');
+  assert.equal(decision, passed ? 'PASS' : 'REVIEW');
+  assert.deepEqual(reason_codes, [passed ? 'all_gates_passed' : 'no_gate_passed']);
+  assert.deepEqual(gate_check_ids, []);
+}
+
 export function verifyResult(result) {
   for (const [usage, ids] of Object.entries(categories)) {
     const checks = result.checks.filter(check => check.usage === usage);
     assert.deepEqual(checks.map(check => check.check_id).sort(), [...ids].sort());
   }
-  const checksById = new Map(result.checks.map(check => [check.check_id, check]));
-  assert.equal(checksById.size, 14);
   assert.equal(result.checks.length, 14);
-  assert.ok(result.reason_codes.length > 0);
-  for (const id of result.gate_check_ids) {
-    assert.equal(checksById.get(id)?.usage, 'gate');
-  }
+  verifyDecision(result);
   assert.ok(result.validation_scope === null ||
     (Array.isArray(result.validation_scope) && result.validation_scope.every(code => scopeCodes.includes(code))));
   for (const check of result.checks) {
